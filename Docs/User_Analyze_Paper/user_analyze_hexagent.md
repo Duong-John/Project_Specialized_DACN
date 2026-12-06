@@ -30,3 +30,8 @@ Trong công thức tính độ khẩn cấp (Projected Ratio). Least-Slack-Time-
 Độ dài sinh token được ước lượng bằng mô hình proxy (Giải thích sơ một chút nữa), kết hợp mô hình chi phí kiểu Roofline.
 => Roofline: (Xem kỹ lại) Phương trình ước lượng thời gian chạy của GPU, để xác định bottleneck.
 => Proxy Mode: https://github.com/James-QiuHaoran/LLM-serving-with-proxy-models
+
+Update: Cách mà ta có thể dùng Roofline và Proxy Model trong bài toán
+- Phía Dataset / Simulator (Sự thật — Ground Truth): Cặp (L_in, L_out) thật nên lấy trực tiếp từ các bộ trace có sẵn (như ShareGPT, BFCL-v3, LATS, SWE-bench — nơi LLM thật đã chạy và ghi lại số token đầu vào/đầu ra thật) hoặc sinh từ phân phối thống kê thực nghiệm. Sau đó, đưa (L_in, L_out) thật này vào Roofline model (hoặc Simulator) để tính thời gian chạy GPU thật.
+
+- Phía Scheduler (Ước lượng — Estimator): Lúc này Proxy Model mới phát huy tác dụng — hoặc đơn giản hơn trong Tầng 1 Simulator, ta giả lập Proxy Model bằng cách lấy L_out hật cộng thêm sai số nhân 10%–30% (đúng kỹ thuật của HexAGenT §7.6), rồi đưa L_out_mũ vào Roofline để ra thời gian ước lượng cho Scheduler ra quyết định
