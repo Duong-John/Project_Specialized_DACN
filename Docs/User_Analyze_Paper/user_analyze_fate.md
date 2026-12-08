@@ -30,3 +30,8 @@ Hạn chế:
 - Các baseline chỉ là bản phỏng theo (Policy Adaptations) trong khung chung (Section 6, Appendix B): Ngoại trừ Halo, các phương pháp đối chứng như KVFlow, Helix và HEFT được cài đặt phỏng theo ý tưởng chính bên trong cùng một tầng thực thi chứ không phải dựng lại toàn bộ hệ thống gốc. => chưa đáng tin về chỗ so sánh với các baseline khác
 
 - Tập trung vào bài toán phân bổ đa mô hình không đồng nhất (Placement), không giải quyết công bằng/bỏ đói và tối giản trạng thái
+
+Update:
+Những đường link tới các repo có sinh DAG tĩnh, tuy không thuần Agent DAG nhưng là DAG Computation Node
+https://github.com/frs69wq/daggen
+https://github.com/perarnau/ggen
