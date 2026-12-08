@@ -13,3 +13,8 @@ Cung cấp luận cứ thực nghiệm rằng tỷ lệ trúng KV-cache cao mộ
 ( Chỉ để tham khảo ) Đo thực tế trên máy cục bộ thấy độ trễ HTTP qua OpenAI API chỉ tốn 3.1 ms và load balancer nhẹ chỉ tốn 89 µs/request (không đáng kể so với thời gian tính toán GPU) — là bằng chứng thực nghiệm cực tốt để bảo vệ kiến trúc External Router gọi OpenAI-compatible HTTP API sang vLLM của nhóm bạn! 
 
 (Dataset) 5 mẫu workflow nguyên thủy của Helium (Section 7.1, Figure 2: Map-Reduce, Multi-Agent Debate, Multi-Agent Reflection, Iterative Refinement, Parallel Chains) là tài liệu tham khảo chuẩn mực để bạn định danh và phân loại các dạng topology DAG (Linear, Fork-Join, Diamond, Iterative) trong bộ workload của Đồ án. 
+
+Update:
+- Dùng Helium §9 để chứng minh trình tối ưu DAG tĩnh thất bại trước dynamic branching & unpredictable tool latency; 
+- dùng Helium Appendix D (Table 7) & Table 3 để bảo vệ việc tập trung vào Scheduling thay vì chỉ tối ưu KV hit rate; 
+- dùng Helium §7.5 để bảo vệ kiến trúc External Scheduler gọi OpenAI API sang vLLM.
