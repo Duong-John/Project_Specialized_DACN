@@ -103,6 +103,29 @@ Trong mô phỏng *iteration-level continuous batching* (ghép mẻ liên tục 
    - Mọi vòng tối ưu Optuna TPE và CMA-ES đều in log thời gian thực theo từng trial (`flush=True`: số trial, loss hiện tại, best loss, thời gian vòng và tổng thời gian đã chạy) để quan sát rõ tiến độ, tránh hiện tượng màn hình im lặng dễ nhầm lẫn là treo tiến trình.
    - Cờ `--quick` mặc định giới hạn `max_workflows = 50` workflow/kịch bản (6 kịch bản đại diện, 10 trial) giúp kiểm tra toàn luồng trong ~40–60 giây/chặng, trong khi chạy thực nghiệm chính thức (không có `--quick`) luôn giữ **nguyên 100% tất cả 200 workflow/kịch bản** (có thể tùy chỉnh bằng `--max-workflows N` nếu cần thử nghiệm riêng).
 
+### 3.5. Hiệu chuẩn Giới hạn Batch TBT-SLO & Hệ số Tải *Continuous Batching* (`--batch-size-cap`, `--load-multiplier`)
+
+- **Cơ sở vật lý của khoảng cách tải (*Batch-1 Proxy vs. Continuous Batching*):**
+  - Ở Mục 3.1 ([burstgpt_loader.py](file:///extend/Project_Specialized/Dataset/dataset_builder/burstgpt_loader.py#L244)), mốc thời gian đến của các workflow trong `Dataset/processed/` được chuẩn hóa theo năng lực phục vụ nối tiếp ở **batch size = 1**: $\text{mean\_iat} = \overline{W}_{\text{batch}=1} / \rho$.
+  - Trên GPU **A100 80GB** chạy **Meta-Llama-3-8B** (`GQA-8` dùng KV-cache rất gọn, ~60 GB VRAM trống) với **Sarathi Continuous Batching**:
+    1. Nếu để trần batch tối đa thô `batch_size_cap = 128` cùng tải nhỏ (`M = 1x–6x`), kích thước batch trung bình chỉ đạt `5–6 / 118` (~5% sức chứa). Dù `gpu_utilization` lên ~99%, mọi request mới vẫn vào batch ngay sau ~10–20 ms → hàng đợi chờ `_request_queue` gần như luôn rỗng trên Tier 1 và Tier 3.
+    2. Trong vận hành thực tế các hệ thống LLM Agent tương tác (*Sarathi-Serve*, *vLLM*, *Continuum*), cụm GPU luôn áp trần số chuỗi chạy song song `batch_size_cap` (`max_num_seqs`) để bảo vệ **TBT-SLO** (*Time-Between-Tokens*).
+  - Khi đặt trần chuẩn tương tác **`batch_size_cap = B`** (`B = 16`, tham số chuẩn nguyên bản của `SarathiSchedulerConfig`), năng lực phục vụ thực của GPU tăng theo công thức lý thuyết hàng đợi:
+    $$\mu_{\text{eff}}(B) \approx \frac{B}{\gamma(B)} \cdot \mu_{\text{batch}=1} \implies M_{\text{batch}} = \frac{B}{\gamma(B)}$$
+    với $\gamma(B) \approx 1.15\text{--}1.35$ là hệ số chậm hóa nhẹ của mỗi bước decode khi tăng batch từ $1 \to B$. Với $B = 16$, giá trị chuẩn hóa **`--load-multiplier 14.0`** đưa tải thực $\rho_{\text{real}}$ của *Continuous Batching* khớp trở lại đúng dải mục tiêu $\rho \in \{0.4, 0.7, 0.9\}$ trên cả 3 tầng:
+    - $\rho = 0.4$: tải nhẹ (batch dưới trần, ít xếp hàng);
+    - $\rho = 0.7$: tải trung bình có cạnh tranh hàng đợi rõ rệt;
+    - $\rho = 0.9$: cận bão hòa, tạo hàng đợi chờ nhiều giây trên cả Tier 1, Tier 2, Tier 3 và kích hoạt trọn dải áp lực $\rho_t \in [0, 1]$ mà không làm nổ hàng đợi (*strictly stable*).
+- **Giải pháp chuẩn hóa ở tầng Simulator (0% rò rỉ tập Test, giữ nguyên 100% lõi Vidur & `Dataset/processed/`):**
+  - Điểm vào [run_vidur_experiments.py](file:///extend/Project_Specialized/Simulator/run_vidur_experiments.py) cung cấp 2 cờ CLI đồng bộ cho toàn bộ các chặng:
+    - `--batch-size-cap` (mặc định **`16`**, truyền thẳng vào `SarathiSchedulerConfig` gốc; đặt `128` nếu muốn trần tối đa thô).
+    - `--load-multiplier` (mặc định **`14.0`** trên 1× A100; Bước 4.5 đa GPU tự động nhân tuyến tính `M_batch * num_gpus` để bảo toàn tuyệt đối *weak-scaling invariance*).
+  - **Các bất biến khoa học được bảo toàn 100%:**
+    1. Tỷ lệ tải tương đối giữa $\rho \in \{0.4, 0.7, 0.9\}$ trên mọi tầng và mọi họ workflow giữ nguyên tuyệt đối;
+    2. Cấu trúc xung lưu lượng thực từ `BurstGPT` (*burstiness / CV*) giữ nguyên tuyệt đối;
+    3. Hằng số nội tại `H_age_s`, `isolated_wct_proxy_s`, và bộ nhớ VRAM A100 80GB (`MemoryPlanner`) nguyên bản của Vidur hoàn toàn không bị bóp méo;
+    4. **Đầu dò hiệu chuẩn chỉ dùng tập Calibration (`run_load_calibration_probe`):** Chặng `--stage equivalence` tự động quét $M_{\text{batch}} \in \{1.0, 8.0, 12.0, 14.0, 16.0\}$ bằng FIFO trên 3 kịch bản **Calibration** $\rho = 0.9$ (Tier 1, Tier 2, Tier 3) và ghi bảng bão hòa thực nghiệm vào `equivalence_check.json` (0% rò rỉ tập Test). Cả `batch_size_cap` và `load_multiplier` đều được ghi tường minh vào mọi tệp JSON kết quả từng chặng.
+
 ---
 
 ## 4. Hướng dẫn Tạo Môi trường Ảo (`vidur_venv`) & Chạy Thủ công trên Ubuntu
@@ -125,13 +148,14 @@ pip install -e Simulator/vidur --no-deps
 ```
 *(Lưu ý Git: nên bổ sung `Simulator/vidur_venv/` và `Simulator/vidur_cache/` vào `.gitignore` ở thư mục gốc để không commit thư viện ảo lên Git).*
 
-### Bước 1 (BẮT BUỘC — Chặng 1): Chạy Cổng Kiểm định Tương đương 100% & Đo Tốc độ + Microbenchmark RQ6
+### Bước 1 (BẮT BUỘC — Chặng 1): Chạy Cổng Kiểm định Tương đương 100%, Đầu dò Bão hòa Tải & Microbenchmark RQ6
 ```bash
-python Simulator/run_vidur_experiments.py --stage equivalence
+python Simulator/run_vidur_experiments.py --stage equivalence --workers 8
 ```
 **Tiêu chí vượt cổng (kiểm tra trong `Results/vidur/Full_DAG/equivalence_check.json`):**
 - `equivalence_passed: true` và mọi `max_abs_diffs` bằng `0.0`.
 - `zero_oracle_leakage_passed: true`.
+- Xem bảng `continuous_batching_load_probe` (`batch_size_cap = 16`, $M_{\text{batch}} \in \{1, 8, 12, 14, 16\}$ trên tập Calibration $\rho=0.9$) để xác nhận cặp thông số `--batch-size-cap` (mặc định `16`) và `--load-multiplier` (mặc định `14.0`) tạo hàng đợi cạnh tranh rõ rệt trên cả 3 tầng mà vẫn ổn định.
 - Xem thời gian chạy 1 kịch bản 200 workflows (`wall_clock_s`, `amortized_online_overhead_us`) và bảng `uncached_overhead_microbenchmark` ($v \in \{4..64\}, |\mathcal{R}_t| \in \{4, 16, 32\}$).
 
 ### Bước 2 — Chạy kiểm thử nhanh toàn luồng (`--quick`, ~40–60 giây/chặng) trước khi chạy Full
