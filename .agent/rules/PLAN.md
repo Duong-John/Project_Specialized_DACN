@@ -23,5 +23,23 @@
         b) Về vấn đề Dataset nói chung từ phần c) của 2.1: Nếu Dataset chưa có sẵn có thông số các State thì nên formalize như thế nào ? Trường hợp dùng những bộ sinh thì cũng phân tích. Phần b) này có ý trong Giai đoạn 1 theo Thesis. Phần này bạn có thể ra Internet và khảo sát, và nếu ra Internet, chỉ cần trả về đường dẫn hợp lệ, ví dụ mặt mũi đại điện Dataset như thế nào, còn lại nếu chốt tui sẽ tự tải về sau. Đặt tên file là "Dataset_Benchmark_Resolution.md"
         c) Về vấn đề Simulator, phần này chúng ta cần xây dựng, hoặc dùng những Simulator sẵn để profilling hay chạy Abalation. Tui có suggestion là LLMServingSim. Hoặc chúng ta có thể thử tìm các bài khác ? Vì chúng ta sẽ chưa chạy trên phần cứng thật trong giai đoạn này. Phần này cũng sẽ cần xem xét phần e) của 2.1 nên ta có thể tham khảo với 1 số công cụ mà bài báo trước đã dùng. Phần c) này là Giai đoạn 1 theo Thesis. Đặt tên file là "Simulator_Resolution.md"
         d) Từ "Methodology_Resolution.md", "Dataset_Benchmark_Resolution.md" và "Simulator_Resolution.md", chúng ta sẽ đối sánh lại với Thesis để rà soát xem 3 file Markdown Resolution này của chúng ta đã bao phủ xong Thesis chưa, có những điểm nào cần bổ sung, có những điểm nào cần lưu ý, có những điểm nào cần điều chỉnh trong 3 file Resolution hay trong chính file Thesis, lưu ý là rà soát từ đầu tới cuối nhé. Remind là chuyên đề gốc mà Thesis hướng tới một cách chung nhất, là "Nghiên cứu và phát triển giải thuật lập lịch dựa trên đặc điểm thực thi của workflow AI agent trên hạ tầng tính toán hiệu năng cao" nhé. Chỉ ghi thành file "Self_Review.md" khi người dùng yêu cầu.
-        
->Lưu ý: Hiện tại chỉ có 2 nhiệm vụ là 0., 1. và 2. và những nhiệm vụ khác sẽ được cập nhật sau khi người dùng tuyên bố đi tiếp
+
+3. Hiện thực:
+    Phần hiện thực sẽ bao gồm 2 công việc chính: Hiện thực kiểm tra sơ và viết tài liệu sơ về hiện thực. Thư mục bạn ghi tài Document đặt tại [Technical Document](../../Docs/Techincal_Docs/)
+    3.1. Hiện thực chuẩn bị cho Dataset và các thông số cần thiết cho Simulator, bám sát [Data Benchmark Resolution](../../Docs/Methodology/Resolution/Dataset_Benchmark_Resolution.md) và [Simulator Resolution](../../Docs/Methodology/Resolution/Simulator_Resolution.md). Lưu ý: bạn không thủ công đọc và ghi từ một Dataset sang cái của chúng ta, mà bạn phải code ra file tường minh. Không cần thiết kế testcase mà chỉ đọc logic code để kiểm tra nếu cần. Song song với hiện thực, chúng ta sẽ cần Document cho cách hiện thực đó:
+        + Về những thư mục liên quan đã tải: [WfInstances](../../Dataset/WfInstances/) là repo đã tải từ Github và [BurstGPT](../../Dataset/BurstGPT/) trong đó hiện tại có "BurstGPT_3.csv" đã tải từ tag 2.0 từ Github. Source code sẽ nằm đặt tại [Source code](../../Dataset/) luôn ngang cấp với WfInstances và BurstGPT.
+        + Về BurstGPT, dạng bảng nó là CSV cụ thể các dòng đầu: 
+        ```
+            Timestamp,Session ID,Elapsed time,Model,Request tokens,Response tokens,Total tokens,Log Type
+            19440110.0,1722ac82-0a46-4bf0-aa08-89794e7a2b3f,43,GPT-4,906,446,1352,Conversation log
+            19440161.0,d5983bf9-4b48-497b-892b-a58995247443,2,ChatGPT,36,29,65,Conversation log
+        ```
+        + Với WfInstances. bạn hãy đọc qua thư mục để rõ về cấu trúc thành phần.
+        + Sau khi rõ WfInstances vả BurstGPT thì mới tiến hành code/hiện thực theo kế hoạch
+        + Document thiết kế cần ghi lại sẽ đặt tại [Technical Document](../../Docs/Techincal_Docs/Dataset/) với tên là "Dataset_Implementation.md"
+    3.2. Hiện thực chỉnh sửa cho Simulator để hiện thực Scheduler đã định nghĩa trong [Methodology Resolution](../../Docs/Methodology/Resolution/Methodology_Resolution.md), bám sát [Data Benchmark Resolution](../../Docs/Methodology/Resolution/Dataset_Benchmark_Resolution.md) và [Simulator Resolution](../../Docs/Methodology/Resolution/Simulator_Resolution.md).ong song với hiện thực, chúng ta sẽ cần Document cho cách hiện thực đó. Không ghi testcase mà chỉ cần check logic code.
+        + Về những thư mục đã tải: mã nguồn Vidur tại [Vidur](../../Simulator/vidur/)
+        + Với Vidur, bạn hãy đọc qua thư mục để nắm rõ thư mục của Vidur và các thành phần, sau mới mới tiến hành code/hiện thực
+        + Document thiết kế cần ghi lại sẽ đặt tại [Vidur Technical Document](../../Docs/Techincal_Docs/Simulator/vidur/) với tên là "Vidur_Implementation.md"
+
+>Lưu ý: Hiện tại chỉ có 2 nhiệm vụ là 0., 1., 2. và 3. và những nhiệm vụ khác sẽ được cập nhật sau khi người dùng tuyên bố đi tiếp

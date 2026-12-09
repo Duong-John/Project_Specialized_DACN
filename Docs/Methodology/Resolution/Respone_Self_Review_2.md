@@ -1,0 +1,33 @@
+# Phản hồi & Chốt Phương án Xử lý cho `Self_Review_2` (`Respone_Self_Review_2`)
+
+- **Tài liệu nguồn được phản hồi:** [Self_Review_2.md](file:///d:/Visual_Studio_Code_New/BTL/Project_Specialized_DACN/Docs/Methodology/Resolution/Self_Review_2.md) (bản rà soát chuyên sâu trước giai đoạn hiện thực).
+- **Tài liệu đã được đồng bộ hóa theo kết quả chốt:**
+  - [Methodology_Resolution.md](file:///d:/Visual_Studio_Code_New/BTL/Project_Specialized_DACN/Docs/Methodology/Resolution/Methodology_Resolution.md)
+  - [Dataset_Benchmark_Resolution.md](file:///d:/Visual_Studio_Code_New/BTL/Project_Specialized_DACN/Docs/Methodology/Resolution/Dataset_Benchmark_Resolution.md)
+  - [Simulator_Resolution.md](file:///d:/Visual_Studio_Code_New/BTL/Project_Specialized_DACN/Docs/Methodology/Resolution/Simulator_Resolution.md)
+  - [Limitation.md](file:///d:/Visual_Studio_Code_New/BTL/Project_Specialized_DACN/Docs/Methodology/Resolution/Limitation.md) *(tạo mới để quản lý tập trung mọi giới hạn nghiên cứu)*.
+- **Trạng thái:** Đã xác minh 100% các lỗ hổng (`A1–A3`, `B1–B3`), bổ sung các điều kiện khóa biên toán học và chốt xong toàn bộ **6 quyết định (`R1–R6`)** với người dùng.
+
+---
+
+## 1. Kết quả Xác minh Tổng thể
+
+Toàn bộ **6 hạng mục** nêu trong `Self_Review_2.md` (**3 lỗ hổng toán học/logic `A1–A3`** và **3 điểm kỹ thuật triển khai `B1–B3`**) đều được xác nhận **tồn tại có thật** trong bộ tài liệu Resolution trước đó. Trong quá trình rà soát lại chính các đề xuất vá lỗi, ta bổ sung thêm **2 điều kiện khóa biên an toàn** (*small-tail guard* tránh chia `0/0` ở `A1`, và *dead-zone* chống rung dấu $\hat{\eta}_{\text{emp}}$ quanh $0$ ở `B1`).
+
+---
+
+## 2. Bảng Chốt Chi tiết 6 Quyết định (`R1–R6`)
+
+| Mã | Hạng mục từ `Self_Review_2` | Phương án đã chốt chính thức | File đã cập nhật |
+| :-: | :--- | :--- | :--- |
+| **R1** | **A1 — Lỗ hổng `U_struct` (*Oracle Leakage* & miền Entropy)** | • **Chế độ `Partial / Dynamic`:** Tách riêng entropy chuẩn hóa của nhánh chọn **OR** ($\sum P=1$) và entropy nhị phân vòng lặp $H_2(p_{\text{retry}}) = -p\log_2 p - (1-p)\log_2(1-p) \in [0,1]$, lấy $\max$; nút **Fork (AND)** tất định không có retry đặt $U_{\text{struct}} = 0$.<br>• **Chế độ `Frontier-only`:** Bỏ `1 - revealed_ratio`, thay bằng **xác suất sống sót thực nghiệm** $\hat{\mathbb{P}}(N > k \mid N \ge k)$ (0% rò rỉ tương lai), **kèm khóa biên an toàn**: khi $\text{count}(N \ge k) < 5$ (gồm *cold-start* và vùng đuôi chưa gặp) thì đặt mặc định $U_{\text{struct}} = 1.0$ để tránh lỗi chia `0/0` và nhiễu mẫu nhỏ. | `Methodology_Resolution.md` (§3.2.1)<br>`Dataset_Benchmark_Resolution.md` (§2.4) |
+| **R2** | **A2 — Đứt gãy logic $S_{\min}$ giữa Bước 2 và Bước 4** | Không khóa cứng 1 tập $S_{\min}$ duy nhất từ Bước 2 sang Bước 4; tách tường minh **$S_{\min}^{\text{Full}}$** (Bước 2 — nơi `P` có thể dư thừa với `R`) và **$S_{\min}^{\text{Partial}}$** (Bước 3–4 — đánh giá lại và giữ `P` làm mỏ neo không nhiễu cho cổng `U`-Gating), hình thành phát hiện khoa học về **Regime-Dependent Minimal State**. | `Methodology_Resolution.md` (§4.2, §6, D10) |
+| **R3** | **A3 — Chuẩn hóa tổng trọng số ở cổng $\exp(-\lambda_k U)$** | **Chốt Phương án 2 (Giữ công thức không tái chuẩn hóa tổng trọng số):** Phát biểu đúng bản chất toán học là **Chiết khấu Tránh Rủi ro (*Risk-Averse Discounting*)** — chủ động hạ điểm ưu tiên kỳ vọng của các ước lượng bất định hơn so với ứng viên chắc chắn, trong khi hệ số già hóa nhân $g_W$ bảo chứng chống bỏ đói. Đồng thời cập nhật lại câu diễn đạt ở `Methodology_Resolution.md §2` cho nhất quán và **ghi nhận chính thức vào [Limitation.md](file:///d:/Visual_Studio_Code_New/BTL/Project_Specialized_DACN/Docs/Methodology/Resolution/Limitation.md) (mục `L1`)**. | `Methodology_Resolution.md` (§2, §3.2.1, §4.2)<br>`Limitation.md` (`L1`) |
+| **R4** | **B1 — Đảo chiều `P` theo $\eta$ & Tránh trọng số âm ở $w_{k,0}(\rho_t)$** | • **Đảo chiều `P` có vùng chết (*dead-zone*):** Định nghĩa $\widetilde{P}_\eta(r,t) = 1 - \widetilde{P}(r,t)$ khi đủ mẫu *cold-start* ($\ge 30$ workflow hoàn tất thuộc cùng nhóm/họ) **và** $\hat{\eta}_{\text{emp}} < -0.05$; ngược lại giữ $\widetilde{P}_\eta(r,t) = \widetilde{P}(r,t)$ (tránh rung dấu khi $\hat{\eta}_{\text{emp}} \approx 0$).<br>• **Nội suy lồi cho $w_{k,0}(\rho_t)$:** Thay $a_k + b_k \rho_t$ bằng $w_{k,0}(\rho_t) = (1 - \rho_t)w_k^{\text{low}} + \rho_t w_k^{\text{high}}$ với $w_k^{\text{low}}, w_k^{\text{high}} \ge 0$ (bảo đảm không âm tuyệt đối trên $\rho_t \in [0,1]$). | `Methodology_Resolution.md` (§3.3, §4.2) |
+| **R5** | **B2 — Kiến trúc `LOR` Bước 4.5, lọc `BurstGPT` & `tool_timeout`** | • **Bước 4.5 (`2×/4× A100`):** Chốt phương án **(a) Push `LOR` nguyên bản của Vidur + Sắp xếp ưu tiên cục bộ tại từng Replica** (`WorkflowPriorityReplicaScheduler`, đọc $\rho_t$ cục bộ của chính replica đó; giữ nguyên 100% `LORGlobalScheduler`). Ghi minh bạch `Vidur` (`main`) không mô phỏng *prefix reuse* (khớp `D3` và ghi vào `Limitation.md` mục `L2`).<br>• **Lọc `BurstGPT`:** Lọc cứng `L_in + L_out <= max_context_len` theo trần bảng profiling `Meta-Llama-3-8B` của `Vidur` và ghi tỷ lệ lọc vào `dataset_manifest.json`.<br>• **Tool Timeout:** Đặt ngưỡng trần thực tế `tool_timeout = 60s` cho các mẫu Log-normal đuôi cực nặng (`CV = 3.84`), ghi rõ trong `dataset_manifest.json` và `Limitation.md` (`L3`). | `Simulator_Resolution.md` (§2.2, §3, S3, S5)<br>`Dataset_Benchmark_Resolution.md` (§3.1, §3.2, §4, B5)<br>`Limitation.md` (`L2`, `L3`, `L4`) |
+| **R6** | **B3 — Khóa 4 quy ước cài đặt nhỏ** | 1. Chốt cứng $\tau_w = a_w$ (*thời điểm workflow đến hệ thống*, khớp TOPAS Eq. 12 & HexAGenT Eq. 2).<br>2. Quy tắc `CV_emp(r,t)`: lấy $\max$ theo `tool_type` các cạnh ra của nút $v$; với nút đích hoặc `Frontier-only` chưa lộ cạnh ra thì fallback về `CV_emp` toàn cục tích lũy online (và bằng `0` nếu workload thuần LLM không gọi tool).<br>3. Chốt cố định hằng số $\kappa_{\text{ref}} = 4$ trong `Normalized_Batch_Pressure(t)`.<br>4. Cho phép **Baseline 3 (`Req-Priority`)** được RART tối ưu 1 tham số aging cấp request trên *Calibration Set* để bảo chứng công bằng tuyệt đối cho **Claim A**. | `Methodology_Resolution.md` (§3.2, §3.2.1, §6)<br>`Dataset_Benchmark_Resolution.md` (§2.4)<br>`Simulator_Resolution.md` (§2.1) |
+
+---
+
+## 3. Kết luận
+Toàn bộ 6 lỗ hổng/điểm mở từ `Self_Review_2.md` đã được khóa kín, đồng bộ nhất quán trên cả 3 tài liệu Resolution và tách riêng các giới hạn có chủ đích sang [Limitation.md](file:///d:/Visual_Studio_Code_New/BTL/Project_Specialized_DACN/Docs/Methodology/Resolution/Limitation.md). Bộ đặc tả Mục 2.2 hiện đã hoàn toàn nhất quán về toán học và sẵn sàng cho giai đoạn hiện thực mã nguồn trên `microsoft/vidur`.
