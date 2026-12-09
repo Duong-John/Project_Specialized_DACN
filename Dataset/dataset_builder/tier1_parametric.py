@@ -220,7 +220,8 @@ def generate_tier1_workflows(
 
     for spec_idx, spec in enumerate(specs):
         scenario_id = str(spec["scenario_id"])
-        rng = np.random.default_rng(config.seed_for(split, 100 + spec_idx))
+        scenario_seed = config.seed_for(split, 100 + spec_idx)
+        rng = np.random.default_rng(scenario_seed)
 
         num_nodes = int(spec["num_nodes"])
         alpha = float(spec["alpha"])
@@ -312,6 +313,7 @@ def generate_tier1_workflows(
                 edges=edges_ir,
                 metadata={
                     "group": spec["group"],
+                    "scenario_seed": scenario_seed,
                     "num_nodes_target": num_nodes,
                     "alpha": alpha,
                     "out_degree": out_degree,
@@ -324,7 +326,7 @@ def generate_tier1_workflows(
             )
             wf_list.append(wf)
 
-        avg_gpu_work = float(np.mean([wf.total_proxy_gpu_work_s() for wf in wf_list]))
+        avg_gpu_work = float(np.mean([wf.expected_proxy_gpu_work_s() for wf in wf_list]))
         arrivals = burstgpt.generate_arrival_times(
             split=split,
             num_workflows=n_wf,
@@ -333,7 +335,7 @@ def generate_tier1_workflows(
             arrival_mode=arrival_mode,
             rng=rng,
         )
-        for wf, arr_t in zip(wf_list, arrivals):
+        for wf, arr_t in zip(wf_list, arrivals, strict=True):
             wf.arrival_time_s = round(float(arr_t), 6)
             wf.validate(
                 max_context_len=config.max_context_len,

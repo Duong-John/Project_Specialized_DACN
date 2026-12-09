@@ -88,18 +88,17 @@ def _load_vidur_mlp_table(mlp_csv: Path) -> Tuple[np.ndarray, np.ndarray]:
     if df.empty:
         raise ValueError(f"No matching Meta-Llama-3-8B TP=1 rows found in {mlp_csv}")
 
-    for col in MLP_MEDIAN_COLUMNS:
-        if col not in df.columns:
-            df[col] = 0.0
-        else:
-            df[col] = df[col].fillna(0.0)
-
-    df["layer_mlp_ms"] = df[MLP_MEDIAN_COLUMNS].sum(axis=1)
-    grouped = df.groupby("num_tokens", as_index=False)["layer_mlp_ms"].median()
-    grouped = grouped.sort_values("num_tokens")
+    present_cols = [c for c in MLP_MEDIAN_COLUMNS if c in df.columns]
+    if not present_cols:
+        raise ValueError(f"None of expected MLP columns found in {mlp_csv}")
+    # Preserve NaN semantics: compute per-column median by num_tokens ignoring missing values,
+    # then sum across operators (matches Vidur ExecutionTime._get_block_execution_time: 1x add_time)
+    grouped_cols = df.groupby("num_tokens", as_index=False)[present_cols].median()
+    grouped_cols = grouped_cols.dropna(subset=present_cols, how="all").sort_values("num_tokens")
+    layer_mlp_ms = grouped_cols[present_cols].fillna(0.0).sum(axis=1)
     return (
-        grouped["num_tokens"].to_numpy(dtype=np.float64),
-        grouped["layer_mlp_ms"].to_numpy(dtype=np.float64),
+        grouped_cols["num_tokens"].to_numpy(dtype=np.float64),
+        layer_mlp_ms.to_numpy(dtype=np.float64),
     )
 
 
@@ -130,23 +129,20 @@ def _load_vidur_attention_tables(
     if df.empty:
         raise ValueError(f"No matching Meta-Llama-3-8B TP=1 rows found in {attn_csv}")
 
-    for col in (
-        "time_stats.attn_kv_cache_save.median",
-        "time_stats.attn_prefill.median",
-        "time_stats.attn_decode.median",
-    ):
-        if col not in df.columns:
-            df[col] = 0.0
-        else:
-            df[col] = df[col].fillna(0.0)
+    if "attention_backend" in df.columns:
+        backends = df["attention_backend"].dropna().unique().tolist()
+        if "FLASHINFER" in backends:
+            df = df[df["attention_backend"] == "FLASHINFER"].copy()
+        elif "FLASHATTENTION" in backends:
+            df = df[df["attention_backend"] == "FLASHATTENTION"].copy()
 
-    # 1. Isolated prefill attention: is_prefill=True, batch_size=1, kv_cache_size=0
+    # 1. Isolated prefill attention: is_prefill=True, batch_size=1, kv_cache_size=0 (drop NaNs, never fill 0)
     prefill_df = df[
         (df["is_prefill"] == True)  # noqa: E712
         & (df["batch_size"] == 1)
         & (df["kv_cache_size"] == 0)
         & (df["prefill_chunk_size"] > 0)
-    ]
+    ].dropna(subset=["time_stats.attn_prefill.median"])
     prefill_grp = (
         prefill_df.groupby("prefill_chunk_size", as_index=False)[
             "time_stats.attn_prefill.median"
@@ -155,10 +151,11 @@ def _load_vidur_attention_tables(
         .sort_values("prefill_chunk_size")
     )
 
-    # 2. KV cache save time indexed by num_tokens = max(prefill_chunk_size, batch_size)
-    df["num_tokens"] = df[["prefill_chunk_size", "batch_size"]].max(axis=1)
+    # 2. Isolated KV cache save time (batch_size == 1, indexed by num_tokens)
+    kv_df = df[df["batch_size"] == 1].dropna(subset=["time_stats.attn_kv_cache_save.median"]).copy()
+    kv_df["num_tokens"] = kv_df[["prefill_chunk_size", "batch_size"]].max(axis=1)
     kv_save_grp = (
-        df.groupby("num_tokens", as_index=False)[
+        kv_df.groupby("num_tokens", as_index=False)[
             "time_stats.attn_kv_cache_save.median"
         ]
         .median()
@@ -169,7 +166,7 @@ def _load_vidur_attention_tables(
     decode_df = df[
         (df["is_prefill"] == False)  # noqa: E712
         & (df["batch_size"] == 1)
-    ]
+    ].dropna(subset=["time_stats.attn_decode.median"])
     decode_grp = (
         decode_df.groupby("kv_cache_size", as_index=False)[
             "time_stats.attn_decode.median"
@@ -275,6 +272,11 @@ def calibrate_quadratic_proxy(
         X_lin = X[:, [0, 1, 3]]
         c_lin, _, _, _ = np.linalg.lstsq(X_lin, y, rcond=None)
         c0, c1, c2, c3 = float(c_lin[0]), float(c_lin[1]), 0.0, float(c_lin[2])
+
+    # Enforce physical monotonicity (non-negative marginal latency per prompt/output token)
+    c1 = max(c1, 0.0)
+    c2 = max(c2, 0.0)
+    c3 = max(c3, 1e-9)
 
     y_pred = X @ np.array([c0, c1, c2, c3], dtype=np.float64)
     ss_res = float(np.sum((y - y_pred) ** 2))

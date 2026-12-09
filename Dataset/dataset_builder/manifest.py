@@ -14,7 +14,12 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 
 from .burstgpt_loader import BurstGPTStats
-from .config import CONTINUUM_TOOL_PROFILES, VIDUR_LLAMA3_8B_SPECS, DatasetConfig
+from .config import (
+    CONTINUUM_TOOL_PROFILES,
+    RAW_SOURCE_PROVENANCE,
+    VIDUR_LLAMA3_8B_SPECS,
+    DatasetConfig,
+)
 from .proxy_calibrator import QuadraticProxyModel
 from .schema import WorkflowIR
 
@@ -101,6 +106,7 @@ def compute_scenario_stats(
         "tier": first.tier,
         "source_family": first.source_family,
         "dag_mode": first.dag_mode,
+        "scenario_seed": first.metadata.get("scenario_seed"),
         "file": output_rel_path,
         "num_workflows": len(workflows),
         "nodes_min": int(np.min(node_counts)),
@@ -137,12 +143,27 @@ def write_simulator_params(
     target = out_path or (config.output_dir / "simulator_params.json")
     target.parent.mkdir(parents=True, exist_ok=True)
 
-    # H_age (TOPAS Eq. 12 aging scale) calibrated strictly from Calibration workflows
-    h_age_s = (
-        round(float(np.median(calib_isolated_wcts)), 4)
-        if calib_isolated_wcts
-        else 10.0  # Standard TOPAS default fallback when running --only-proxy
-    )
+    # H_age (TOPAS Eq. 12 aging scale) calibrated strictly from Calibration workflows.
+    # When running partial CLI updates without Calibration workflows, preserve any existing
+    # calibrated H_age_s on disk instead of silently resetting to the 10.0s fallback.
+    if calib_isolated_wcts:
+        h_age_s = round(float(np.median(calib_isolated_wcts)), 4)
+        h_age_source = "median_isolated_wct_calibration_set"
+    elif target.exists():
+        try:
+            with target.open("r", encoding="utf-8") as fh:
+                prev = json.load(fh)
+            prev_sc = prev.get("scheduler_constants", {})
+            h_age_s = float(prev_sc.get("H_age_s", 10.0))
+            h_age_source = str(
+                prev_sc.get("H_age_source", "preserved_from_existing_simulator_params")
+            )
+        except Exception:
+            h_age_s = 10.0
+            h_age_source = "topas_default_10s_pending_calibration"
+    else:
+        h_age_s = 10.0
+        h_age_source = "topas_default_10s_pending_calibration"
 
     payload: Dict[str, Any] = {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -150,11 +171,7 @@ def write_simulator_params(
         "quadratic_proxy": proxy.to_dict(),
         "scheduler_constants": {
             "H_age_s": h_age_s,
-            "H_age_source": (
-                "median_isolated_wct_calibration_set"
-                if calib_isolated_wcts
-                else "topas_default_10s_pending_calibration"
-            ),
+            "H_age_source": h_age_source,
             "kappa_ref": config.kappa_ref,
             "epsilon_0": config.epsilon_0,
             "tool_timeout_s": config.tool_timeout_s,
@@ -187,14 +204,33 @@ def write_dataset_manifest(
     wfinstances_audit: Optional[Dict[str, Any]],
     scenario_records: List[Dict[str, Any]],
     out_path: Optional[Path] = None,
+    merge_existing: bool = False,
 ) -> Path:
     """Save complete auditable dataset_manifest.json (FATE Appendix C.4)."""
     target = out_path or (config.output_dir / "dataset_manifest.json")
     target.parent.mkdir(parents=True, exist_ok=True)
 
+    merged_records = list(scenario_records)
+    merged_wf_audit = wfinstances_audit
+    if merge_existing and target.exists():
+        try:
+            with target.open("r", encoding="utf-8") as fh:
+                prev = json.load(fh)
+            by_key: Dict[tuple[str, str], Dict[str, Any]] = {}
+            for rec in prev.get("scenarios", []):
+                by_key[(str(rec["split"]), str(rec["scenario_id"]))] = rec
+            for rec in scenario_records:
+                by_key[(str(rec["split"]), str(rec["scenario_id"]))] = rec
+            merged_records = [by_key[k] for k in sorted(by_key.keys())]
+            if merged_wf_audit is None:
+                merged_wf_audit = prev.get("raw_sources", {}).get("wfinstances")
+        except Exception:
+            pass
+
     payload: Dict[str, Any] = {
-        "manifest_version": "1.0",
+        "manifest_version": "1.1",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "source_provenance": RAW_SOURCE_PROVENANCE,
         "methodology_bounds": {
             "max_context_len": config.max_context_len,
             "max_wf_nodes": config.max_wf_nodes,
@@ -208,11 +244,11 @@ def write_dataset_manifest(
         "quadratic_proxy_summary": proxy.to_dict(),
         "raw_sources": {
             "burstgpt": burstgpt_stats.to_dict(),
-            "wfinstances": wfinstances_audit,
+            "wfinstances": merged_wf_audit,
         },
-        "total_scenarios": len(scenario_records),
-        "total_workflows": int(sum(r["num_workflows"] for r in scenario_records)),
-        "scenarios": scenario_records,
+        "total_scenarios": len(merged_records),
+        "total_workflows": int(sum(r["num_workflows"] for r in merged_records)),
+        "scenarios": merged_records,
     }
 
     with target.open("w", encoding="utf-8") as fh:

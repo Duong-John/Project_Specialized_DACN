@@ -77,18 +77,21 @@ def score_candidates(
         ]
 
     # Baseline 4: Autellix (PLAS/ATLAS, arXiv:2502.13965)
-    # Anti-starvation override: wait / max(attained, 1e-3) >= beta promoted strictly above normal queue
+    # Anti-starvation override: wait / attained >= beta applies ONLY to threads with attained > 0;
+    # fresh entry nodes (attained == 0) already lead the normal LAS tier (-0.0) without crushing
+    # genuinely starving mid-workflow requests.
     if pname == "autellix":
         beta = max(1e-3, float(policy_cfg.autellix_beta))
         scores: List[float] = []
         for c in candidates:
-            ratio = c.call_wait_s / max(c.autellix_attained_s, 1e-3)
-            if ratio >= beta:
-                # Starving tier: strictly above normal jobs (normal jobs have score <= 0)
-                scores.append(1e6 + ratio)
-            else:
-                # Normal LAS tier: lower critical-path attained service gets higher score
-                scores.append(-c.autellix_attained_s)
+            if c.autellix_attained_s > 0.0:
+                ratio = c.call_wait_s / c.autellix_attained_s
+                if ratio >= beta:
+                    # Starving tier: strictly above normal LAS jobs (normal jobs have score <= 0)
+                    scores.append(1e6 + ratio)
+                    continue
+            # Normal LAS tier: lower critical-path attained service gets higher score
+            scores.append(-c.autellix_attained_s)
         return scores
 
     # Baseline 5: HEFT Upward Rank (highest visible criticality C first)

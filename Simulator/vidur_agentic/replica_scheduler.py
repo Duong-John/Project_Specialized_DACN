@@ -16,7 +16,7 @@ Overrides ONLY candidate queue ordering (`self._request_queue`) right before
 from __future__ import annotations
 
 import time
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Set
 
 from vidur.entities.batch import Batch
 from vidur.scheduler.replica_scheduler.sarathi_replica_scheduler import (
@@ -47,6 +47,7 @@ class WorkflowPriorityReplicaScheduler(SarathiReplicaScheduler):
         self._sim_params = sim_params
         self._clock = clock
         self._char_cb = characterization_callback
+        self._char_seen_req_ids: Set[int] = set()
 
         # HPC & Overhead telemetry accumulators
         self.decision_latencies_us: List[float] = []
@@ -78,24 +79,32 @@ class WorkflowPriorityReplicaScheduler(SarathiReplicaScheduler):
         batch_pressure = min(1.0, float(pending_tokens) / denom)
         return min(1.0, max(kv_util, batch_pressure))
 
+    def _emit_char_unseen(self, rho_t: float) -> None:
+        """Record Step 1.5 characterization snapshot exactly once per waiting request."""
+        if self._char_cb is None:
+            return
+        unseen = [r for r in self._request_queue if int(r.id) not in self._char_seen_req_ids]
+        if not unseen:
+            return
+        feats = self._obs_wrapper.extract_batch_features(
+            unseen, self._clock.now, self._policy_cfg
+        )
+        for req, feat in zip(unseen, feats):
+            self._char_seen_req_ids.add(int(req.id))
+            self._char_cb(feat, rho_t)
+
     def _reorder_request_queue(self, rho_t: float) -> None:
         """Sort `self._request_queue` using PolicyConfig and time the exact decision overhead."""
         q_len = len(self._request_queue)
         if q_len <= 1:
             if q_len == 1 and self._char_cb is not None:
-                feats = self._obs_wrapper.extract_batch_features(
-                    self._request_queue, self._clock.now, self._policy_cfg
-                )
-                self._char_cb(feats[0], rho_t)
+                self._emit_char_unseen(rho_t)
             return
 
         # Fast path for pure FIFO: exact Vidur stock behavior with 0 decision overhead
         if self._policy_cfg.policy_name == "fifo":
             if self._char_cb is not None:
-                feats = self._obs_wrapper.extract_batch_features(
-                    self._request_queue, self._clock.now, self._policy_cfg
-                )
-                self._char_cb(feats[0], rho_t)
+                self._emit_char_unseen(rho_t)
             return
 
         t0_ns = time.perf_counter_ns()
@@ -121,7 +130,11 @@ class WorkflowPriorityReplicaScheduler(SarathiReplicaScheduler):
         self.decision_queue_sizes.append(q_len)
 
         if self._char_cb is not None:
-            self._char_cb(ranked[0][2], rho_t)
+            for _, req, feat in ranked:
+                rid = int(req.id)
+                if rid not in self._char_seen_req_ids:
+                    self._char_seen_req_ids.add(rid)
+                    self._char_cb(feat, rho_t)
 
     def _can_possibly_admit_from_queue(self) -> bool:
         """Strictly safe check determining whether Sarathi._get_next_batch() can pop _request_queue.
@@ -191,6 +204,7 @@ class WorkflowPriorityReplicaScheduler(SarathiReplicaScheduler):
             "max_batch_size": int(self._max_batch_size),
             "total_batches_scheduled": self.total_batches_scheduled,
             "kv_block_utils": self.kv_block_utils,
+            "rho_history": self.rho_history,
             "batch_sizes": self.batch_sizes,
             "decision_latencies_us": self.decision_latencies_us,
             "decision_queue_sizes": self.decision_queue_sizes,

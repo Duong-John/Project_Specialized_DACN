@@ -214,10 +214,11 @@ def _sample_react_length(regime: str, rng: np.random.Generator) -> int:
 
     - `react_memoryful`: Truncated Normal centered at 10 (std=2.0, clamped to [5, 16]).
       Produces strongly positive memoryfulness eta = -Corr(k, N-k) > 0.5 (like SWE-Bench/BFCL).
-    - `react_memoryless`: Multi-scale discrete power-law mixture on [2, 60]:
-        72% short [2..3], 18% medium [7..10], 7% long [20..28], 3% heavy tail [50..60].
-      Analytically verified so E[N^3]*E[N] > 1.5*(E[N^2])^2, guaranteeing Cov(k, N-k) > 0
-      and therefore strictly anti-memoryful eta = -Corr(k, N-k) < -0.10 (triggers R4 flip).
+    - `react_memoryless`: Heavy-tailed 3-scale mixture on [4, 60]:
+        89% short [4..6], 6% medium [10..13], 5% heavy tail [54..60].
+      Analytically verified so step-weight alpha_short ~ 0.60, producing robust
+      anti-memoryfulness eta = -Corr(k, N-k) ~ -0.21 (cleanly below -0.05 R4 deadzone
+      even for online windows of 30-100 workflows).
     """
     if regime == "react_memoryful":
         n = int(round(float(rng.normal(loc=10.0, scale=2.0))))
@@ -225,13 +226,11 @@ def _sample_react_length(regime: str, rng: np.random.Generator) -> int:
 
     if regime == "react_memoryless":
         u = float(rng.random())
-        if u < 0.72:
-            return int(rng.integers(2, 4))      # 2..3
-        if u < 0.90:
-            return int(rng.integers(7, 11))     # 7..10
-        if u < 0.97:
-            return int(rng.integers(20, 29))    # 20..28
-        return int(rng.integers(50, 61))        # 50..60
+        if u < 0.89:
+            return int(rng.integers(4, 7))      # 4..6
+        if u < 0.95:
+            return int(rng.integers(10, 14))    # 10..13
+        return int(rng.integers(54, 61))        # 54..60
 
     raise ValueError(f"Unknown ReAct regime '{regime}'")
 
@@ -336,7 +335,8 @@ def generate_tier3_workflows(
 
     for fam_name, load_rho in scenario_plan:
         scenario_id = f"t3_{fam_name}_rho{str(load_rho).replace('.', 'p')}"
-        rng = np.random.default_rng(config.seed_for(split, 500 + scenario_counter))
+        scenario_seed = config.seed_for(split, 500 + scenario_counter)
+        rng = np.random.default_rng(scenario_seed)
         scenario_counter += 1
 
         n_wf = config.workflows_per_scenario
@@ -420,9 +420,10 @@ def generate_tier3_workflows(
             else:
                 raise ValueError(f"Unsupported Tier 3 family '{fam_name}'")
 
+            wf.metadata["scenario_seed"] = scenario_seed
             wf_list.append(wf)
 
-        avg_gpu_work = float(np.mean([wf.total_proxy_gpu_work_s() for wf in wf_list]))
+        avg_gpu_work = float(np.mean([wf.expected_proxy_gpu_work_s() for wf in wf_list]))
         arrivals = burstgpt.generate_arrival_times(
             split=split,
             num_workflows=n_wf,
@@ -431,7 +432,7 @@ def generate_tier3_workflows(
             arrival_mode="bursty",
             rng=rng,
         )
-        for wf, arr_t in zip(wf_list, arrivals):
+        for wf, arr_t in zip(wf_list, arrivals, strict=True):
             wf.arrival_time_s = round(float(arr_t), 6)
             wf.validate(
                 max_context_len=config.max_context_len,

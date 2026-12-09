@@ -34,6 +34,7 @@ class ToolCallUnlock:
     output_tokens_true: int
     tool_type: str
     tool_delay_true_s: float
+    src_node_id: Optional[str] = None
 
 
 @dataclass
@@ -63,6 +64,8 @@ class WorkflowRuntimeState:
     triggered_nodes: Set[str] = field(default_factory=set)
     revealed_nodes: Set[str] = field(default_factory=set)
     active_nodes: Set[str] = field(default_factory=set)
+    pruned_nodes: Set[str] = field(default_factory=set)
+    arrived_edges: Dict[str, Set[str]] = field(default_factory=dict)
     attempts_done: Dict[str, int] = field(default_factory=dict)
     in_flight_requests: int = 0
     pending_tool_calls: int = 0
@@ -110,7 +113,10 @@ class WorkflowDAGManager:
         self._build_workflow_states(raw_workflows)
 
     def _build_workflow_states(self, raw_workflows: List[Dict[str, Any]]) -> None:
-        rng = np.random.default_rng(self._realization_seed)
+        # Strictly separate RNG streams so changing noise_mode/noise_level in Step 3 NEVER
+        # alters realized retries or OR-branch selections (guarantees controlled comparison)
+        rng_struct = np.random.default_rng(self._realization_seed)
+        rng_noise = np.random.default_rng(self._realization_seed + 1_000_003)
 
         for raw in raw_workflows:
             wf_id = str(raw["workflow_id"])
@@ -127,27 +133,32 @@ class WorkflowDAGManager:
                 outgoing[src].append(dict(e))
                 incoming[dst].append(dict(e))
 
-            # Deterministic runtime realizations (same across every policy for fair comparison)
+            # Deterministic runtime realizations (identical across every policy & noise regime)
             retry_targets: Dict[str, int] = {}
             noisy_out: Dict[str, int] = {}
             for nid in sorted(nodes_dict.keys()):
                 node = nodes_dict[nid]
-                # 1. Retry count realization
+                # 1. Retry count realization (rng_struct ONLY)
                 rp = float(node.get("retry_prob", 0.0))
                 max_r = int(node.get("max_retries", 0))
                 retries = 0
-                while retries < max_r and rp > 0.0 and float(rng.random()) < rp:
+                while retries < max_r and rp > 0.0 and float(rng_struct.random()) < rp:
                     retries += 1
                 retry_targets[nid] = retries
 
-                # 2. Controlled L_out estimation noise (HexAGenT Table 5 / FATE Table 11)
+                # 2. Controlled L_out estimation noise (rng_noise ONLY; HexAGenT Table 5)
                 l_in = int(node["prompt_tokens"])
                 l_out_true = int(node["output_tokens_true"])
                 max_allowed_out = max(1, self._sim_params.max_context_len - l_in)
-                if self._obs_mode.noise_mode == "none" or self._obs_mode.noise_level == 0.0:
+                if self._obs_mode.noise_mode == "none" or (
+                    self._obs_mode.noise_mode == "multiplicative"
+                    and self._obs_mode.noise_level == 0.0
+                ):
                     est_out = l_out_true
                 elif self._obs_mode.noise_mode == "multiplicative":
-                    delta = float(rng.uniform(-self._obs_mode.noise_level, self._obs_mode.noise_level))
+                    delta = float(
+                        rng_noise.uniform(-self._obs_mode.noise_level, self._obs_mode.noise_level)
+                    )
                     est_out = int(round(l_out_true * (1.0 + delta)))
                 elif self._obs_mode.noise_mode == "extreme_half":
                     est_out = int(round(l_out_true * 0.5))
@@ -157,14 +168,14 @@ class WorkflowDAGManager:
                     est_out = l_out_true
                 noisy_out[nid] = max(1, min(max_allowed_out, est_out))
 
-            # 3. Deterministic OR branch choice per OR-forking parent
+            # 3. Deterministic OR branch choice per OR-forking parent (rng_struct ONLY)
             chosen_or: Dict[str, str] = {}
             for src in sorted(nodes_dict.keys()):
                 or_edges = [e for e in outgoing[src] if e.get("branch_semantics", "AND") == "OR"]
                 if or_edges:
                     probs = np.array([float(e["branch_prob"]) for e in or_edges], dtype=np.float64)
                     probs = probs / max(float(np.sum(probs)), 1e-12)
-                    pick_idx = int(rng.choice(len(or_edges), p=probs))
+                    pick_idx = int(rng_struct.choice(len(or_edges), p=probs))
                     chosen_or[src] = str(or_edges[pick_idx]["dst"])
 
             # Scale arrival timestamps by 1 / arrival_rate_scale (for Multi-GPU Step 4.5: 1x/2x/4x)
@@ -291,27 +302,113 @@ class WorkflowDAGManager:
     def lookup_request(self, vidur_request_id: int) -> Tuple[str, str, int]:
         return self._request_to_node[vidur_request_id]
 
-    def on_tool_call_complete(self, workflow_id: str, node_id: str) -> None:
-        """Called when a ToolCallCompleteEvent finishes and submits its Vidur Request."""
-        wf = self._workflows[workflow_id]
+    def _is_incoming_edge_pruned(
+        self, wf: WorkflowRuntimeState, edge: Dict[str, Any]
+    ) -> bool:
+        """Return True iff edge (src -> dst) is known dead strictly from completed past events."""
+        src = str(edge["src"])
+        dst = str(edge["dst"])
+        if src in wf.pruned_nodes:
+            return True
+        if (
+            src in wf.completed_nodes
+            and edge.get("branch_semantics", "AND") == "OR"
+            and wf.chosen_or_child.get(src) != dst
+        ):
+            return True
+        return False
+
+    def _propagate_or_pruning(self, wf: WorkflowRuntimeState, completed_or_src: str) -> None:
+        """Prune unchosen OR branches & unreachable descendants AFTER parent completes (0% Oracle)."""
+        chosen = wf.chosen_or_child.get(completed_or_src)
+        q: deque[str] = deque()
+        for e in wf.outgoing_edges[completed_or_src]:
+            dst = str(e["dst"])
+            if e.get("branch_semantics", "AND") == "OR" and dst != chosen:
+                q.append(dst)
+
+        while q:
+            u = q.popleft()
+            if u in wf.pruned_nodes or u in wf.completed_nodes or u in wf.triggered_nodes:
+                continue
+            inc = wf.incoming_edges.get(u, ())
+            if inc and all(self._is_incoming_edge_pruned(wf, ie) for ie in inc):
+                wf.pruned_nodes.add(u)
+                for oe in wf.outgoing_edges.get(u, ()):
+                    q.append(str(oe["dst"]))
+
+    def on_tool_call_complete(
+        self,
+        current_time: float,
+        unlock: ToolCallUnlock,
+    ) -> Tuple[bool, Optional[WorkflowRuntimeState]]:
+        """Handle completion of one edge's tool call (or retry); unlock child only on join readiness.
+
+        Returns (should_submit_request, finished_workflow_or_none):
+          - Guarantees every executed parent edge of an AND-join waits its full T_tool and
+            records its sample in OnlineToolStats.
+          - Reveals `dst` in `wf.revealed_nodes` ONLY when join + tool wait actually finish
+            (zero premature reveal under Frontier-only).
+        """
+        wf = self._workflows[unlock.workflow_id]
         wf.pending_tool_calls = max(0, wf.pending_tool_calls - 1)
-        wf.in_flight_requests += 1
-        wf.revealed_nodes.add(node_id)
+        dst = unlock.node_id
+
+        # Retry unlock (src_node_id is None): submit immediately
+        if unlock.src_node_id is None:
+            wf.in_flight_requests += 1
+            wf.revealed_nodes.add(dst)
+            return True, None
+
+        # Edge completion (src -> dst): record arrived parent edge
+        wf.arrived_edges.setdefault(dst, set()).add(unlock.src_node_id)
+
+        if dst not in wf.triggered_nodes:
+            dst_node = wf.nodes[dst]
+            if dst_node.get("join_semantics", "AND") == "OR":
+                ready = True
+            else:
+                req_parents = [
+                    str(e["src"])
+                    for e in wf.incoming_edges[dst]
+                    if not self._is_incoming_edge_pruned(wf, e)
+                ]
+                arrived = wf.arrived_edges[dst]
+                ready = all(p in arrived for p in req_parents)
+
+            if ready:
+                wf.triggered_nodes.add(dst)
+                wf.revealed_nodes.add(dst)
+                wf.in_flight_requests += 1
+                return True, None
+
+        # Edge arrived without triggering a new request (non-final AND parent or trailing OR edge):
+        # check workflow completion in case this was the final lingering tool edge.
+        finished_wf: Optional[WorkflowRuntimeState] = None
+        if (
+            wf.in_flight_requests == 0
+            and wf.pending_tool_calls == 0
+            and wf.completed_at_s is None
+        ):
+            wf.completed_at_s = current_time
+            self._completed_workflow_ids.append(unlock.workflow_id)
+            finished_wf = wf
+        return False, finished_wf
 
     def on_request_completed(
         self,
         current_time: float,
         vidur_request: Any,
     ) -> Tuple[List[ToolCallUnlock], Optional[WorkflowRuntimeState]]:
-        """Update DAG state on LLM call completion; return newly unlocked tool calls & finished wf."""
+        """Update DAG state on LLM call completion; return per-edge tool unlocks & finished wf."""
         wf_id, node_id, attempt = self._request_to_node[vidur_request.id]
         wf = self._workflows[wf_id]
         wf.in_flight_requests = max(0, wf.in_flight_requests - 1)
 
-        # Record request-level execution service & queueing delay
-        exec_time = float(getattr(vidur_request, "_execution_time", 0.0))
-        q_delay = float(getattr(vidur_request, "_scheduling_delay", 0.0))
-        num_restarts = int(getattr(vidur_request, "_num_restarts", 0))
+        # Record request-level execution service & queueing delay via Vidur public properties
+        exec_time = float(vidur_request.execution_time)
+        q_delay = float(vidur_request.scheduling_delay)
+        num_restarts = int(vidur_request.num_restarts)
         wf.attained_service_s += exec_time
         wf.total_preemptions += num_restarts
         wf.request_queue_delays_s.append(q_delay)
@@ -338,62 +435,48 @@ class WorkflowDAGManager:
                 output_tokens_true=int(node["output_tokens_true"]),
                 tool_type="none",
                 tool_delay_true_s=0.0,
+                src_node_id=None,
             )
             return [retry_unlock], None
 
-        # 2. Node fully completed: mark in C_t and unlock downstream children
+        # 2. Node fully completed: mark in C_t, prune unchosen OR branches, emit per-edge tool waits
         wf.completed_nodes.add(node_id)
-        unlocks: List[ToolCallUnlock] = []
+        if node_id in wf.chosen_or_child:
+            self._propagate_or_pruning(wf, node_id)
 
+        unlocks: List[ToolCallUnlock] = []
         for edge in wf.outgoing_edges[node_id]:
             dst = str(edge["dst"])
             if edge.get("branch_semantics", "AND") == "OR":
                 if wf.chosen_or_child.get(node_id) != dst:
                     continue
 
-            wf.active_nodes.add(dst)
-            wf.revealed_nodes.add(dst)
-
-            if dst in wf.triggered_nodes:
-                continue
-
             dst_node = wf.nodes[dst]
-            join_sem = dst_node.get("join_semantics", "AND")
-            if join_sem == "OR":
-                ready = True
-            else:
-                # AND join: all parents of dst that are not excluded OR siblings must be done
-                req_parents = [
-                    str(e["src"])
-                    for e in wf.incoming_edges[dst]
-                    if not (
-                        e.get("branch_semantics", "AND") == "OR"
-                        and wf.chosen_or_child.get(str(e["src"])) != dst
-                    )
-                ]
-                ready = all(p in wf.completed_nodes for p in req_parents)
-
-            if ready:
-                wf.triggered_nodes.add(dst)
-                wf.pending_tool_calls += 1
-                t_delay = float(edge.get("tool_delay_true_s", 0.0))
-                t_type = str(edge.get("tool_type", "none"))
-                unlocks.append(
-                    ToolCallUnlock(
-                        ready_time_s=current_time + t_delay,
-                        workflow_id=wf_id,
-                        node_id=dst,
-                        attempt=0,
-                        prompt_tokens=int(dst_node["prompt_tokens"]),
-                        output_tokens_true=int(dst_node["output_tokens_true"]),
-                        tool_type=t_type,
-                        tool_delay_true_s=t_delay,
-                    )
+            wf.active_nodes.add(dst)
+            wf.pending_tool_calls += 1
+            t_delay = float(edge.get("tool_delay_true_s", 0.0))
+            t_type = str(edge.get("tool_type", "none"))
+            unlocks.append(
+                ToolCallUnlock(
+                    ready_time_s=current_time + t_delay,
+                    workflow_id=wf_id,
+                    node_id=dst,
+                    attempt=0,
+                    prompt_tokens=int(dst_node["prompt_tokens"]),
+                    output_tokens_true=int(dst_node["output_tokens_true"]),
+                    tool_type=t_type,
+                    tool_delay_true_s=t_delay,
+                    src_node_id=node_id,
                 )
+            )
 
         # 3. Check if entire workflow is now finished
         finished_wf: Optional[WorkflowRuntimeState] = None
-        if wf.in_flight_requests == 0 and wf.pending_tool_calls == 0:
+        if (
+            wf.in_flight_requests == 0
+            and wf.pending_tool_calls == 0
+            and wf.completed_at_s is None
+        ):
             wf.completed_at_s = current_time
             self._completed_workflow_ids.append(wf_id)
             finished_wf = wf
