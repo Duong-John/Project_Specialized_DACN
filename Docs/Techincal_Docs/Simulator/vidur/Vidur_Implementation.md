@@ -73,6 +73,36 @@ Results/vidur/                         # Đầu ra thí nghiệm theo đúng PLA
   với nội suy lồi không âm $w_{k,0}(\rho_t) = (1 - \rho_t)w_k^{\text{low}} + \rho_t w_k^{\text{high}}$ (`R4`) và cổng chiết khấu tránh rủi ro $w_k(U, \rho_t) = w_{k,0}(\rho_t)\exp(-\lambda_k U)$ cho $k \in \{C, D, R\}$ (`R3`, ghi nhận giới hạn tại [Limitation.md — L1](file:///extend/Project_Specialized/Docs/Methodology/Resolution/Limitation.md)).
 - Đo thời gian ra quyết định thực tế bằng `time.perf_counter_ns()` trên mỗi lần sắp xếp hàng đợi để thu thập `mean_decision_overhead_us` và `p95_decision_overhead_us` (trả lời **RQ6 / H5**).
 
+### 3.4. Tối ưu Hiệu năng Mô phỏng An toàn Tuyệt đối & Tách bạch Phép đo Overhead (`RQ6 / H5`)
+
+Trong mô phỏng *iteration-level continuous batching* (ghép mẻ liên tục theo từng bước sinh token) như `vLLM`, `Sarathi-Serve` hay `SGLang`, `SarathiReplicaScheduler._get_next_batch()` được gọi lại ở **mỗi bước decode (~10 ms)**. Việc tính lại toàn bộ cấu trúc đồ thị DAG (*topological sort*, đường găng `C`, `D`, `U`) bằng Python thuần trên từng nhịp ~10 ms cho kịch bản 64 nút gây lãng phí CPU lớn khi chạy RART đa luồng, đồng thời không phản ánh cách các hệ thống thực tế triển khai (*event-driven state update* — chỉ cập nhật khi có sự kiện đổi trạng thái). Do đó, mã nguồn áp dụng **3 tối ưu bảo toàn 100.00% hành vi lập lịch** và **tách bạch 2 chỉ số đo Overhead cho RQ6**:
+
+1. **Bộ đệm DAG hướng sự kiện (*Event-Driven DAG State Memoization*) trong [observation_wrapper.py](file:///extend/Project_Specialized/Simulator/vidur_agentic/observation_wrapper.py):**
+   - Trong một lượt quét tô-pô $O(|V| + |E|)$ duy nhất (`_compute_workflow_dag_snapshot`), hệ thống tính trọn bộ `(R_w, C, D, U)` cho mọi nút chưa xong của một workflow và lưu đệm theo khóa trạng thái bất biến:
+     $$\text{sig}(w) = \big(|\mathcal{C}_t(w)|,\; |\text{revealed}(w)|,\; \text{ver}_{\text{tool}},\; \text{ver}_{\text{hist}},\; \text{c\_variant}\big)$$
+   - Bộ đệm **tự động vô hiệu hóa tức thì** ngay khi workflow có nút mới hoàn tất, có nút mới lộ diện sau lời gọi công cụ, có mẫu độ trễ công cụ mới (`OnlineToolStats.version`), hoặc có workflow mới hoàn tất làm thay đổi thống kê sống sót / $\hat{\eta}_{\text{emp}}$ (`OnlineWorkflowHistory.version`).
+   - **Bất biến tuyệt đối không được cache (*Never-Cached Signals*):** Các đại lượng biến thiên theo thời gian thực hoặc theo số lần thử lại (`retry`) gồm **`W(w, t)`** (*Waiting Time*), **`call_wait_s`**, **`P`** (*Progress* phụ thuộc `attained_service_s`), **`flip_p_eta`** và **`autellix_attained_s`** luôn được tính trực tiếp $O(1)$ tại mỗi lần gọi. Ngoài ra, các baseline cấp yêu cầu / chỉ dùng quá khứ (`sjf`, `req_priority`, `autellix`) bỏ qua hoàn toàn bước quét đồ thị DAG để giữ nguyên độ phức tạp $O(1)$/yêu cầu đúng bản chất thuật toán. Nhờ đó, đầu ra điểm ưu tiên khớp **từng bit** (*bit-exact*) so với tính lại hoàn toàn.
+
+2. **Bỏ qua sắp xếp tiền điều kiện an toàn tuyệt đối (*Strictly Safe Pre-Sort Short-Circuit*) trong [replica_scheduler.py](file:///extend/Project_Specialized/Simulator/vidur_agentic/replica_scheduler.py):**
+   - Trước khi gọi `_reorder_request_queue(rho_t)` trong `_get_next_batch()`, hàm `_can_possibly_admit_from_queue()` kiểm tra xem `SarathiReplicaScheduler` gốc có **bất kỳ khả năng nào** nạp thêm yêu cầu mới từ `_request_queue` ở nhịp hiện tại hay không.
+   - **Chứng minh an toàn (0% sai lệch so với `SarathiReplicaScheduler` gốc):**
+     - **Không bao giờ bỏ qua khi có nguy cơ *Preemption*:** Nếu số khối KV-cache trống `free_blocks < n_decodes` (số yêu cầu đang decode cần tối đa 1 block/bước), hàm trả về `True` ngay lập tức để không bỏ sót nhịp có thể giải phóng bộ nhớ sau thu hồi.
+     - **Chỉ bỏ qua trong 3 trường hợp chắc chắn 100% hàng đợi không thể nạp thêm:**
+       1. Số yêu cầu đang giữ bộ nhớ đạt ngưỡng `batch_size_cap` hoặc số yêu cầu đang decode đạt `_max_micro_batch_size`;
+       2. Tổng ngân sách token của các yêu cầu đang chạy (`n_decodes + running_prefill_tokens`) đã lấp đầy hoàn toàn `chunk_size`;
+       3. Bộ nhớ trống ngay cả khi trừ đi tối thiểu 1 block vẫn nhỏ hơn ngưỡng `watermark_blocks` (`free_blocks - 1 < _watermark_blocks`).
+     - **Cấm tuyệt đối kiểm tra `_request_queue[0]` trước khi sắp xếp:** Mã nguồn **không bao giờ** đọc độ dài prompt của phần tử đầu hàng đợi hiện tại để quyết định bỏ qua, nhằm tránh sai lệch chí mạng khi một yêu cầu ngắn hơn nhưng có độ ưu tiên cao hơn đang nằm phía sau hàng đợi hoàn toàn có thể lọt vừa bộ nhớ VRAM sau khi sắp xếp.
+     - Khi chạy Bước 1.5 (`characterization_callback is not None`), nhánh kiểm tra bỏ qua được tắt để giữ nguyên toàn bộ mẫu trích xuất đặc trưng.
+
+3. **Tách bạch 2 phép đo Overhead cho RQ6 / H5 (chống sai lệch báo cáo do caching):**
+   - Vì bộ đệm hướng sự kiện làm giảm mạnh thời gian trích xuất trung bình trong quá trình chạy mô phỏng, báo cáo đồ án tách rõ **hai thước đo bổ trợ nhau**:
+     1. ***Amortized Online Overhead*** (`mean_decision_overhead_us` / `amortized_online_overhead_us` trong quá trình chạy Vidur có bật `use_event_cache=True`): phản ánh chi phí vận hành thực tế trên hệ thống *production* có cơ chế cập nhật trạng thái theo sự kiện.
+     2. ***Uncached Per-Update Recomputation Microbenchmark*** (`run_uncached_overhead_microbenchmark` với `use_event_cache=False`, lưu tại `equivalence_check.json` và `Results/vidur/Full_DAG/step2_ablation_rart/overhead_microbenchmark.json`): đo chi phí tính lại đồ thị từ đầu (*cold recomputation*) theo lưới kích thước đồ thị $v \in \{4, 8, 16, 32, 64\}$ và độ dài hàng đợi $|\mathcal{R}_t| \in \{4, 16, 32\}$ ở cả hai chế độ `full` và `partial_h1` cho các chính sách `sjf`, `heft`, `s_min_adaptive`, `full_state_rart`.
+
+4. **Log tiến trình RART trực tuyến & Chế độ kiểm thử nhanh `--quick` ([rart_optimizer.py](file:///extend/Project_Specialized/Simulator/vidur_agentic/rart_optimizer.py), [run_vidur_experiments.py](file:///extend/Project_Specialized/Simulator/run_vidur_experiments.py)):**
+   - Mọi vòng tối ưu Optuna TPE và CMA-ES đều in log thời gian thực theo từng trial (`flush=True`: số trial, loss hiện tại, best loss, thời gian vòng và tổng thời gian đã chạy) để quan sát rõ tiến độ, tránh hiện tượng màn hình im lặng dễ nhầm lẫn là treo tiến trình.
+   - Cờ `--quick` mặc định giới hạn `max_workflows = 50` workflow/kịch bản (6 kịch bản đại diện, 10 trial) giúp kiểm tra toàn luồng trong ~40–60 giây/chặng, trong khi chạy thực nghiệm chính thức (không có `--quick`) luôn giữ **nguyên 100% tất cả 200 workflow/kịch bản** (có thể tùy chỉnh bằng `--max-workflows N` nếu cần thử nghiệm riêng).
+
 ---
 
 ## 4. Hướng dẫn Tạo Môi trường Ảo (`vidur_venv`) & Chạy Thủ công trên Ubuntu
@@ -95,17 +125,17 @@ pip install -e Simulator/vidur --no-deps
 ```
 *(Lưu ý Git: nên bổ sung `Simulator/vidur_venv/` và `Simulator/vidur_cache/` vào `.gitignore` ở thư mục gốc để không commit thư viện ảo lên Git).*
 
-### Bước 1 (BẮT BUỘC — Chặng 1): Chạy Cổng Kiểm định Tương đương 100% & Đo Tốc độ
+### Bước 1 (BẮT BUỘC — Chặng 1): Chạy Cổng Kiểm định Tương đương 100% & Đo Tốc độ + Microbenchmark RQ6
 ```bash
 python Simulator/run_vidur_experiments.py --stage equivalence
 ```
 **Tiêu chí vượt cổng (kiểm tra trong `Results/vidur/Full_DAG/equivalence_check.json`):**
 - `equivalence_passed: true` và mọi `max_abs_diffs` bằng `0.0`.
 - `zero_oracle_leakage_passed: true`.
-- Xem thời gian chạy 1 kịch bản 200 workflows (`wall_clock_s`) để xác nhận thông số `--workers 8`.
+- Xem thời gian chạy 1 kịch bản 200 workflows (`wall_clock_s`, `amortized_online_overhead_us`) và bảng `uncached_overhead_microbenchmark` ($v \in \{4..64\}, |\mathcal{R}_t| \in \{4, 16, 32\}$).
 
-### Bước 2 — Chạy kiểm thử nhanh toàn luồng (`--quick`, ~1–2 phút/chặng) trước khi chạy Full
-Khuyên chạy nhanh trước 1 vòng với cờ `--quick` để xác minh định dạng đầu ra trên cả `Full_DAG/` và `Partial_DAG/`:
+### Bước 2 — Chạy kiểm thử nhanh toàn luồng (`--quick`, ~40–60 giây/chặng) trước khi chạy Full
+Khuyên chạy nhanh trước 1 vòng với cờ `--quick` (6 kịch bản đại diện, 50 workflows/kịch bản, 10 trial, có log trực tiếp từng trial) để xác minh định dạng đầu ra trên cả `Full_DAG/` và `Partial_DAG/`:
 ```bash
 python Simulator/run_vidur_experiments.py --stage step1 --quick --workers 8
 python Simulator/run_vidur_experiments.py --stage step2 --quick --workers 8

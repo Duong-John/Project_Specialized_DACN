@@ -14,6 +14,7 @@ Implements Methodology_Resolution.md (§4.3, §5, D6, D7, D8) and R4/R6:
 
 from __future__ import annotations
 
+import time
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -47,6 +48,7 @@ def _run_single_scenario_task(
         PolicyConfig,
         int,
         float,
+        Optional[int],
     ]
 ) -> Tuple[str, Dict[str, Any]]:
     """Top-level picklable worker function executed inside ProcessPoolExecutor."""
@@ -59,11 +61,14 @@ def _run_single_scenario_task(
         policy_cfg,
         realization_seed,
         arrival_rate_scale,
+        max_workflows,
     ) = args
 
     if jsonl_path_str not in _WORKER_WORKFLOW_CACHE:
         _WORKER_WORKFLOW_CACHE[jsonl_path_str] = load_workflows_jsonl(Path(jsonl_path_str))
     raw_wfs = _WORKER_WORKFLOW_CACHE[jsonl_path_str]
+    if max_workflows is not None and len(raw_wfs) > max_workflows:
+        raw_wfs = raw_wfs[:max_workflows]
 
     sim = AgenticSimulator(
         raw_workflows=raw_wfs,
@@ -89,6 +94,7 @@ def evaluate_policy_across_scenarios(
     arrival_rate_scale: float = 1.0,
     executor: Optional[ProcessPoolExecutor] = None,
     workers: int = 1,
+    max_workflows: Optional[int] = None,
 ) -> Dict[str, Dict[str, Any]]:
     """Evaluate one PolicyConfig across all scenarios in `scenario_paths` (parallelized)."""
     tasks = [
@@ -101,6 +107,7 @@ def evaluate_policy_across_scenarios(
             policy_cfg,
             realization_seed,
             arrival_rate_scale,
+            max_workflows,
         )
         for sid, path in sorted(scenario_paths.items())
     ]
@@ -155,6 +162,7 @@ def tune_req_priority(
     seed: int = 42,
     executor: Optional[ProcessPoolExecutor] = None,
     workers: int = 1,
+    max_workflows: Optional[int] = None,
 ) -> RARTResult:
     """Fairly RART-tune the single request-level aging parameter for Baseline 3 (Decision R6)."""
     import optuna
@@ -164,8 +172,10 @@ def tune_req_priority(
     study = optuna.create_study(direction="minimize", sampler=sampler)
 
     best_meta: Dict[str, Any] = {"loss": float("inf"), "norm_mean": 1.0, "norm_p95": 1.0, "cfg": None}
+    t_study = time.perf_counter()
 
     def objective(trial: optuna.Trial) -> float:
+        t_trial = time.perf_counter()
         theta_req = trial.suggest_float("theta_req", 0.0, 5.0)
         cfg = PolicyConfig(policy_name="req_priority", theta_req=theta_req)
         metrics = evaluate_policy_across_scenarios(
@@ -176,10 +186,19 @@ def tune_req_priority(
             cfg,
             executor=executor,
             workers=workers,
+            max_workflows=max_workflows,
         )
         loss, nm, np95 = compute_rart_objective(metrics, fifo_calib_metrics, lam_p95=lam_p95)
         if loss < best_meta["loss"]:
             best_meta.update({"loss": loss, "norm_mean": nm, "norm_p95": np95, "cfg": cfg})
+        dt = time.perf_counter() - t_trial
+        total_dt = time.perf_counter() - t_study
+        print(
+            f"    [RART baseline3_req_priority] Trial {trial.number + 1}/{n_trials} | "
+            f"theta_req={theta_req:.3f} | loss={loss:.5f} (best={best_meta['loss']:.5f}) | "
+            f"{dt:.1f}s (elapsed {total_dt:.1f}s)",
+            flush=True,
+        )
         return loss
 
     study.optimize(objective, n_trials=n_trials)
@@ -211,6 +230,7 @@ def tune_family2_rart(
     seed: int = 42,
     executor: Optional[ProcessPoolExecutor] = None,
     workers: int = 1,
+    max_workflows: Optional[int] = None,
 ) -> RARTResult:
     """RART Bayesian Optimization (Optuna TPE) for any Family-2 feature subset S."""
     import optuna
@@ -224,8 +244,10 @@ def tune_family2_rart(
     gated_keys = [k for k in ("C", "D", "R") if k in feat_set]
 
     best_meta: Dict[str, Any] = {"loss": float("inf"), "norm_mean": 1.0, "norm_p95": 1.0, "cfg": None}
+    t_study = time.perf_counter()
 
     def objective(trial: optuna.Trial) -> float:
+        t_trial = time.perf_counter()
         w_low: Dict[str, float] = {}
         w_high: Dict[str, float] = {}
         for k in core_keys:
@@ -263,10 +285,19 @@ def tune_family2_rart(
             cfg,
             executor=executor,
             workers=workers,
+            max_workflows=max_workflows,
         )
         loss, nm, np95 = compute_rart_objective(metrics, fifo_calib_metrics, lam_p95=lam_p95)
         if loss < best_meta["loss"]:
             best_meta.update({"loss": loss, "norm_mean": nm, "norm_p95": np95, "cfg": cfg})
+        dt = time.perf_counter() - t_trial
+        total_dt = time.perf_counter() - t_study
+        print(
+            f"    [RART {study_name}] Trial {trial.number + 1}/{n_trials} | "
+            f"loss={loss:.5f} (best={best_meta['loss']:.5f}, mean={nm:.4f}, p95={np95:.4f}) | "
+            f"{dt:.1f}s (elapsed {total_dt:.1f}s)",
+            flush=True,
+        )
         return loss
 
     study.optimize(objective, n_trials=n_trials)
@@ -297,6 +328,7 @@ def tune_tiny_mlp_cmaes(
     seed: int = 42,
     executor: Optional[ProcessPoolExecutor] = None,
     workers: int = 1,
+    max_workflows: Optional[int] = None,
 ) -> RARTResult:
     """Defense Layer 2: optimize Tiny 2-Layer MLP via CMA-ES (Model-Class Robustness Check)."""
     import cma
@@ -311,11 +343,13 @@ def tune_tiny_mlp_cmaes(
 
     best_meta: Dict[str, Any] = {"loss": float("inf"), "norm_mean": 1.0, "norm_p95": 1.0, "cfg": None}
     n_evals = 0
+    t_study = time.perf_counter()
 
     while not es.stop():
         solutions = es.ask()
         losses: List[float] = []
         for sol in solutions:
+            t_eval = time.perf_counter()
             n_evals += 1
             cfg = PolicyConfig(
                 policy_name="tiny_mlp",
@@ -333,11 +367,20 @@ def tune_tiny_mlp_cmaes(
                 cfg,
                 executor=executor,
                 workers=workers,
+                max_workflows=max_workflows,
             )
             loss, nm, np95 = compute_rart_objective(metrics, fifo_calib_metrics, lam_p95=lam_p95)
             losses.append(loss)
             if loss < best_meta["loss"]:
                 best_meta.update({"loss": loss, "norm_mean": nm, "norm_p95": np95, "cfg": cfg})
+            dt = time.perf_counter() - t_eval
+            total_dt = time.perf_counter() - t_study
+            print(
+                f"    [CMA-ES {study_name}] Eval {n_evals}/{max_evals} | "
+                f"loss={loss:.5f} (best={best_meta['loss']:.5f}) | "
+                f"{dt:.1f}s (elapsed {total_dt:.1f}s)",
+                flush=True,
+            )
         es.tell(solutions, losses)
 
     return RARTResult(

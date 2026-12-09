@@ -21,9 +21,11 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
@@ -48,7 +50,8 @@ from vidur_agentic.config import (
     VidurRuntimeConfig,
 )
 from vidur_agentic.metrics_collector import compute_rart_objective, compute_run_metrics
-from vidur_agentic.observation_wrapper import CandidateFeatures
+from vidur_agentic.observation_wrapper import CandidateFeatures, ObservationWrapper
+from vidur_agentic.policies import score_candidates
 from vidur_agentic.rart_optimizer import (
     evaluate_policy_across_scenarios,
     tune_family2_rart,
@@ -59,7 +62,7 @@ from vidur_agentic.simulator_engine import (
     AgenticSimulator,
     run_equivalence_validation_gate,
 )
-from vidur_agentic.workflow_manager import load_workflows_jsonl
+from vidur_agentic.workflow_manager import WorkflowDAGManager, load_workflows_jsonl
 
 
 def parse_args() -> argparse.Namespace:
@@ -96,7 +99,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--quick",
         action="store_true",
-        help="Fast smoke-test mode (6 representative scenarios, 10 RART trials) to verify pipeline end-to-end.",
+        help="Fast smoke-test mode (6 representative scenarios, 50 workflows/scenario, 10 RART trials) to verify pipeline end-to-end.",
+    )
+    parser.add_argument(
+        "--max-workflows",
+        type=int,
+        default=None,
+        help="Optional cap on workflows per scenario (default: 50 when --quick is set, else all 200 workflows).",
     )
     parser.add_argument(
         "--features",
@@ -215,6 +224,177 @@ def discover_scenarios(
     return selected
 
 
+def _effective_max_workflows(args: argparse.Namespace) -> Optional[int]:
+    """Resolve workflow cap per scenario: explicit flag > 50 in --quick > None (all 200)."""
+    if args.max_workflows is not None:
+        return int(args.max_workflows)
+    if args.quick:
+        return 50
+    return None
+
+
+def _build_synthetic_dag_workflow(wf_idx: int, num_nodes: int) -> Dict[str, Any]:
+    """Build a deterministic layered fork-join WorkflowIR with exact size `num_nodes` for RQ6 microbenchmark."""
+    nodes: List[Dict[str, Any]] = []
+    edges: List[Dict[str, Any]] = []
+    parents_map: Dict[str, List[str]] = {f"n{i}": [] for i in range(num_nodes)}
+
+    # Layered fork-join DAG: width = 4 per layer, guaranteed acyclic with rich edges
+    width = min(4, max(2, num_nodes // 4)) if num_nodes >= 8 else 2
+    for i in range(1, num_nodes):
+        dst = f"n{i}"
+        layer = (i - 1) // width
+        if layer == 0:
+            src_indices = [0]
+        else:
+            prev_start = 1 + (layer - 1) * width
+            prev_end = min(i, prev_start + width)
+            # Connect to 1 or 2 parents in previous layer
+            p1 = prev_start + ((i - 1) % max(1, prev_end - prev_start))
+            src_indices = [p1]
+            if (i % 3 == 0) and (p1 + 1 < prev_end):
+                src_indices.append(p1 + 1)
+
+        for s_idx in src_indices:
+            src = f"n{s_idx}"
+            parents_map[dst].append(src)
+            has_tool = (i % 4 == 0)
+            edges.append(
+                {
+                    "src": src,
+                    "dst": dst,
+                    "branch_semantics": "AND",
+                    "branch_prob": 1.0,
+                    "tool_type": "api_search" if has_tool else "none",
+                    "tool_delay_true_s": 0.45 if has_tool else 0.0,
+                }
+            )
+
+    for i in range(num_nodes):
+        nid = f"n{i}"
+        nodes.append(
+            {
+                "node_id": nid,
+                "prompt_tokens": 384 + (i % 4) * 128,
+                "output_tokens_true": 96 + (i % 3) * 32,
+                "parents": parents_map[nid],
+                "join_semantics": "AND",
+                "retry_prob": 0.1 if (i % 5 == 0) else 0.0,
+                "max_retries": 2 if (i % 5 == 0) else 0,
+            }
+        )
+
+    return {
+        "workflow_id": f"bench_v{num_nodes}_wf{wf_idx}",
+        "scenario_id": f"microbench_v{num_nodes}",
+        "tier": "microbenchmark",
+        "source_family": "bench_dag",
+        "dag_mode": "full",
+        "arrival_time_s": 0.0,
+        "nodes": nodes,
+        "edges": edges,
+    }
+
+
+def run_uncached_overhead_microbenchmark(
+    sim_params: SimulatorParams,
+    dag_sizes: Tuple[int, ...] = (4, 8, 16, 32, 64),
+    queue_sizes: Tuple[int, ...] = (4, 16, 32),
+    reps: int = 100,
+) -> Dict[str, Any]:
+    """RQ6 / H5: Measure uncached per-update DAG recomputation & scoring latency (`use_event_cache=False`).
+
+    Complements the cached Amortized Online Overhead recorded during Vidur simulation so the
+    thesis reports BOTH:
+      1. True O(|V|+|E|) uncached DAG feature extraction + scoring cost across v in {4..64}, |R_t| in {4,16,32}
+      2. Amortized Online Overhead under event-driven DAG memoization in production serving.
+    """
+    bench_policies: Dict[str, PolicyConfig] = {
+        "sjf": PolicyConfig("sjf"),
+        "heft": PolicyConfig("heft"),
+        "s_min_adaptive": PolicyConfig(
+            policy_name="family2",
+            active_features=("C", "P", "R", "W"),
+            w_low={"C": 1.0, "P": 0.5, "R": 1.0},
+            w_high={"C": 1.2, "P": 0.8, "R": 1.5},
+            lambda_u={"C": 1.0, "R": 1.0},
+            theta_w=0.8,
+            use_u_gating=True,
+            use_load_adaptation=True,
+        ),
+        "full_state_rart": PolicyConfig(
+            policy_name="family2",
+            active_features=("C", "D", "P", "R", "W"),
+            w_low={"C": 1.0, "D": 0.5, "P": 0.5, "R": 1.0},
+            w_high={"C": 1.0, "D": 0.5, "P": 0.5, "R": 1.0},
+            theta_w=0.8,
+        ),
+    }
+
+    records: List[Dict[str, Any]] = []
+    for obs_name in ("full", "partial_h1"):
+        obs_mode = ObservationMode(obs_name, "none", 0.0)
+        for v in dag_sizes:
+            max_q = max(queue_sizes)
+            raw_wfs = [_build_synthetic_dag_workflow(i, v) for i in range(max_q)]
+            dag_mgr = WorkflowDAGManager(raw_wfs, sim_params, obs_mode, realization_seed=2026)
+            obs_wrap = ObservationWrapper(
+                dag_mgr, sim_params, obs_mode, use_event_cache=False
+            )
+            # Warm online statistics past cold-start so full online lookup paths execute
+            for k in range(40):
+                obs_wrap.on_tool_observed("api_search", 0.35 + 0.01 * (k % 10))
+                obs_wrap.wf_history.record_completed_workflow("bench_dag", v)
+
+            dummy_reqs: List[Any] = []
+            for idx, raw in enumerate(raw_wfs):
+                req_id = idx + 1
+                dag_mgr.register_vidur_request(req_id, raw["workflow_id"], "n0", 0)
+                dummy_reqs.append(SimpleNamespace(id=req_id, arrived_at=0.0))
+
+            for q_len in queue_sizes:
+                req_slice = dummy_reqs[:q_len]
+                for plbl, pcfg in bench_policies.items():
+                    # 5 warm-up calls before timing
+                    for _ in range(5):
+                        f_warm = obs_wrap.extract_batch_features(req_slice, 1.0, pcfg)
+                        score_candidates(f_warm, 0.5, pcfg, sim_params)
+
+                    totals_us: List[float] = []
+                    for _ in range(reps):
+                        t0 = time.perf_counter_ns()
+                        feats = obs_wrap.extract_batch_features(req_slice, 1.0, pcfg)
+                        scores = score_candidates(feats, 0.5, pcfg, sim_params)
+                        _ = sorted(
+                            zip(scores, req_slice),
+                            key=lambda item: (-item[0], item[1].arrived_at, item[1].id),
+                        )
+                        totals_us.append((time.perf_counter_ns() - t0) / 1000.0)
+
+                    arr = np.asarray(totals_us, dtype=np.float64)
+                    records.append(
+                        {
+                            "obs_mode": obs_name,
+                            "dag_nodes_v": v,
+                            "queue_size_R": q_len,
+                            "policy": plbl,
+                            "reps": reps,
+                            "mean_total_decision_us": round(float(np.mean(arr)), 3),
+                            "p95_total_decision_us": round(float(np.percentile(arr, 95)), 3),
+                            "mean_per_req_us": round(float(np.mean(arr)) / q_len, 3),
+                            "p95_per_req_us": round(float(np.percentile(arr, 95)) / q_len, 3),
+                        }
+                    )
+
+    return {
+        "note": "Uncached per-update DAG recomputation + scoring latency (use_event_cache=False) for RQ6/H5.",
+        "dag_sizes": list(dag_sizes),
+        "queue_sizes": list(queue_sizes),
+        "reps_per_cell": reps,
+        "records": records,
+    }
+
+
 def _write_metrics_table(
     rows: List[Dict[str, Any]],
     out_csv: Path,
@@ -241,7 +421,7 @@ def stage_equivalence(
         num_flat_requests=100,
     )
 
-    # Benchmark 1 realistic Tier-1 200-workflow scenario for 9800X3D speed profiling
+    # Benchmark 1 realistic Tier-1 200-workflow scenario for 9800X3D speed profiling (with event cache)
     calib_scens = discover_scenarios(args.dataset_dir, "calibration", quick=True)
     bench_sid, bench_path = next(iter(calib_scens.items()))
     raw_wfs = load_workflows_jsonl(bench_path)
@@ -255,6 +435,9 @@ def stage_equivalence(
     res = sim.run()
     bench_metrics = compute_run_metrics(res, PolicyConfig(policy_name="family2"), bench_sid)
 
+    print("  -> Running RQ6 Uncached DAG Recomputation Microbenchmark (use_event_cache=False)...", flush=True)
+    uncached_bench = run_uncached_overhead_microbenchmark(sim_params=sim_params, reps=60)
+
     report = {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "validation_gate": gate,
@@ -262,17 +445,18 @@ def stage_equivalence(
             "scenario_id": bench_sid,
             "num_workflows": bench_metrics["num_workflows"],
             "wall_clock_s": bench_metrics["wall_clock_s"],
-            "mean_decision_overhead_us": bench_metrics["mean_decision_overhead_us"],
+            "amortized_online_overhead_us": bench_metrics["mean_decision_overhead_us"],
             "mean_wct_s": bench_metrics["mean_wct_s"],
             "gpu_utilization": bench_metrics["gpu_utilization"],
         },
+        "uncached_overhead_microbenchmark": uncached_bench,
     }
     out_path = args.results_dir / "Full_DAG" / "equivalence_check.json"
     _save_json(report, out_path)
 
     print(f"  Equivalence Passed         : {gate['equivalence_passed']} (max diffs: {gate['max_abs_diffs']})")
     print(f"  Zero-Oracle-Leakage Passed : {gate['zero_oracle_leakage_passed']}")
-    print(f"  Benchmark 200-wf Wall Time : {bench_metrics['wall_clock_s']:.3f}s (overhead: {bench_metrics['mean_decision_overhead_us']:.2f} us/req)")
+    print(f"  Benchmark 200-wf Wall Time : {bench_metrics['wall_clock_s']:.3f}s (amortized overhead: {bench_metrics['mean_decision_overhead_us']:.2f} us/req)")
     print(f"  Saved report to            : {out_path}")
 
 
@@ -285,23 +469,30 @@ def stage_step1_baselines(
     out_dir = args.results_dir / "Full_DAG" / "step1_baselines"
     obs_full = ObservationMode("full", "none", 0.0)
     trials = 10 if args.quick else args.rart_trials
+    max_wfs = _effective_max_workflows(args)
 
     calib_scens = discover_scenarios(
         args.dataset_dir, "calibration", quick=args.quick, for_calibration_tuning=True
     )
     test_scens = discover_scenarios(args.dataset_dir, "test", quick=args.quick)
 
-    print(f"[Bước 1] Running 6 Baselines (Calib={len(calib_scens)}, Test={len(test_scens)}, workers={args.workers})...")
+    print(
+        f"[Bước 1] Running 6 Baselines (Calib={len(calib_scens)}, Test={len(test_scens)}, "
+        f"max_wfs={max_wfs or 'all'}, trials={trials}, workers={args.workers})...",
+        flush=True,
+    )
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
+        print("  -> Evaluating FIFO reference on Calibration...", flush=True)
         fifo_calib = evaluate_policy_across_scenarios(
-            calib_scens, sim_params, runtime_cfg, obs_full, PolicyConfig("fifo"), executor=pool
+            calib_scens, sim_params, runtime_cfg, obs_full, PolicyConfig("fifo"),
+            executor=pool, max_workflows=max_wfs,
         )
-        print("  -> RART-tuning Baseline 3 (Req-Priority, 1 param) on Calibration...")
+        print("  -> RART-tuning Baseline 3 (Req-Priority, 1 param) on Calibration...", flush=True)
         b3_res = tune_req_priority(
             calib_scens, fifo_calib, sim_params, runtime_cfg, obs_full,
-            n_trials=min(25, trials), executor=pool
+            n_trials=min(25, trials), executor=pool, max_workflows=max_wfs,
         )
-        print("  -> RART-tuning Baseline 6 (Full-State {C,D,P,R,W}) on Calibration...")
+        print("  -> RART-tuning Baseline 6 (Full-State {C,D,P,R,W}) on Calibration...", flush=True)
         b6_res = tune_family2_rart(
             study_name="baseline6_full_state",
             active_features=("C", "D", "P", "R", "W"),
@@ -312,6 +503,7 @@ def stage_step1_baselines(
             obs_mode=obs_full,
             n_trials=trials,
             executor=pool,
+            max_workflows=max_wfs,
         )
 
         baselines: Dict[str, PolicyConfig] = {
@@ -330,10 +522,13 @@ def stage_step1_baselines(
         all_rows: List[Dict[str, Any]] = []
         test_by_policy: Dict[str, Dict[str, Dict[str, Any]]] = {}
         for label, pcfg in baselines.items():
-            print(f"  -> Evaluating '{label}' on Unseen Test Set ({len(test_scens)} scenarios)...")
+            t0 = time.perf_counter()
+            print(f"  -> Evaluating '{label}' on Unseen Test Set ({len(test_scens)} scenarios)...", flush=True)
             m = evaluate_policy_across_scenarios(
-                test_scens, sim_params, runtime_cfg, obs_full, pcfg, executor=pool
+                test_scens, sim_params, runtime_cfg, obs_full, pcfg,
+                executor=pool, max_workflows=max_wfs,
             )
+            print(f"     done '{label}' in {time.perf_counter() - t0:.1f}s", flush=True)
             test_by_policy[label] = m
             for sid, rec in sorted(m.items()):
                 row = dict(rec)
@@ -371,15 +566,23 @@ def stage_step1_5_characterization(
 
     out_dir = args.results_dir / "Full_DAG" / "step1_5_characterization"
     test_scens = discover_scenarios(args.dataset_dir, "test", quick=args.quick)
+    max_wfs = _effective_max_workflows(args)
     obs_full = ObservationMode("full", "none", 0.0)
     fifo_cfg = PolicyConfig("fifo")
 
-    print(f"[Bước 1.5 - Phase A] Characterizing workflow features on {len(test_scens)} scenarios...")
+    print(
+        f"[Bước 1.5 - Phase A] Characterizing workflow features on {len(test_scens)} scenarios "
+        f"(max_wfs={max_wfs or 'all'})...",
+        flush=True,
+    )
     wf_feature_rows: List[Dict[str, Any]] = []
 
-    for sid, path in sorted(test_scens.items()):
+    for idx, (sid, path) in enumerate(sorted(test_scens.items()), start=1):
         raw_wfs = load_workflows_jsonl(path)
+        if max_wfs is not None and len(raw_wfs) > max_wfs:
+            raw_wfs = raw_wfs[:max_wfs]
         per_wf_feats: Dict[str, List[CandidateFeatures]] = {}
+        print(f"  -> [{idx}/{len(test_scens)}] {sid} ({len(raw_wfs)} wfs)...", flush=True)
 
         def _record_cb(feat: CandidateFeatures, _rho: float) -> None:
             per_wf_feats.setdefault(feat.workflow_id, []).append(feat)
@@ -452,6 +655,7 @@ def stage_step2_ablation(
     out_dir = args.results_dir / "Full_DAG" / "step2_ablation_rart"
     obs_full = ObservationMode("full", "none", 0.0)
     trials = 10 if args.quick else args.rart_trials
+    max_wfs = _effective_max_workflows(args)
 
     calib_scens = discover_scenarios(
         args.dataset_dir, "calibration", quick=args.quick, for_calibration_tuning=True
@@ -459,13 +663,19 @@ def stage_step2_ablation(
     test_scens = discover_scenarios(args.dataset_dir, "test", quick=args.quick)
     all_5 = ("C", "D", "P", "R", "W")
 
-    print(f"[Bước 2] Running RART Ablation + Layer 1 Swap Test (trials={trials}, workers={args.workers})...")
+    print(
+        f"[Bước 2] Running RART Ablation + Layer 1 Swap Test "
+        f"(trials={trials}, max_wfs={max_wfs or 'all'}, workers={args.workers})...",
+        flush=True,
+    )
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         fifo_calib = evaluate_policy_across_scenarios(
-            calib_scens, sim_params, runtime_cfg, obs_full, PolicyConfig("fifo"), executor=pool
+            calib_scens, sim_params, runtime_cfg, obs_full, PolicyConfig("fifo"),
+            executor=pool, max_workflows=max_wfs,
         )
         fifo_test = evaluate_policy_across_scenarios(
-            test_scens, sim_params, runtime_cfg, obs_full, PolicyConfig("fifo"), executor=pool
+            test_scens, sim_params, runtime_cfg, obs_full, PolicyConfig("fifo"),
+            executor=pool, max_workflows=max_wfs,
         )
 
         ablation_records: List[Dict[str, Any]] = []
@@ -477,7 +687,7 @@ def stage_step2_ablation(
             c_var: str = "canonical",
             w_var: str = "wf_log",
         ) -> Tuple[PolicyConfig, float, float, float]:
-            print(f"  -> RART [{label}] features={feats} (C={c_var}, W={w_var})...")
+            print(f"  -> RART [{label}] features={feats} (C={c_var}, W={w_var})...", flush=True)
             res = tune_family2_rart(
                 study_name=label,
                 active_features=feats,
@@ -490,9 +700,11 @@ def stage_step2_ablation(
                 w_variant=w_var,
                 n_trials=trials,
                 executor=pool,
+                max_workflows=max_wfs,
             )
             test_m = evaluate_policy_across_scenarios(
-                test_scens, sim_params, runtime_cfg, obs_full, res.best_policy_cfg, executor=pool
+                test_scens, sim_params, runtime_cfg, obs_full, res.best_policy_cfg,
+                executor=pool, max_workflows=max_wfs,
             )
             t_loss, t_nm, t_np95 = compute_rart_objective(test_m, fifo_test, lam_p95=1.0)
             mean_ov = float(np.mean([v["mean_decision_overhead_us"] for v in test_m.values()]))
@@ -571,6 +783,13 @@ def stage_step2_ablation(
         _tune_and_eval("swap_W_call_wait", all_5, c_var="canonical", w_var="call_wait")
         _tune_and_eval("swap_W_linear_add", all_5, c_var="canonical", w_var="linear_add")
 
+    # 6. RQ6 / H5: Uncached per-update DAG recomputation microbenchmark (use_event_cache=False)
+    print("  -> Running RQ6 Uncached Overhead Microbenchmark (use_event_cache=False)...", flush=True)
+    uncached_bench = run_uncached_overhead_microbenchmark(
+        sim_params=sim_params, reps=60 if args.quick else 150
+    )
+    _save_json(uncached_bench, out_dir / "overhead_microbenchmark.json")
+
     _write_metrics_table(all_test_rows, out_dir / "metrics_per_scenario.csv")
     _save_json(
         {
@@ -581,7 +800,7 @@ def stage_step2_ablation(
         },
         out_dir / "s_min_full.json",
     )
-    print(f"[Bước 2] Done! Saved Ablation & Swap Test results to {out_dir}")
+    print(f"[Bước 2] Done! Saved Ablation, Swap Test & RQ6 Overhead results to {out_dir}", flush=True)
 
 
 def stage_step3_partial_stress(
@@ -592,6 +811,7 @@ def stage_step3_partial_stress(
     """Bước 3 (Phase C): Partial Info + Noise Stress-Test & re-evaluating anchor P -> S_min^Partial."""
     out_dir = args.results_dir / "Partial_DAG" / "step3_partial_stress"
     trials = 10 if args.quick else args.rart_trials
+    max_wfs = _effective_max_workflows(args)
 
     s2_file = args.results_dir / "Full_DAG" / "step2_ablation_rart" / "s_min_full.json"
     if s2_file.exists():
@@ -618,7 +838,11 @@ def stage_step3_partial_stress(
         ("partial_h1_double", ObservationMode("partial_h1", "extreme_double", 2.0)),
     ]
 
-    print(f"[Bước 3] Running Partial Info Stress-Test & S_min^Partial Selection (R2)...")
+    print(
+        f"[Bước 3] Running Partial Info Stress-Test & S_min^Partial Selection "
+        f"(trials={trials}, max_wfs={max_wfs or 'all'}, workers={args.workers})...",
+        flush=True,
+    )
     all_rows: List[Dict[str, Any]] = []
     stress_summary: Dict[str, Any] = {}
 
@@ -626,17 +850,18 @@ def stage_step3_partial_stress(
         # 1. Re-evaluate S_min^Full vs. S_min^Full + {P} under partial_h1 + 30% noise (Decision R2)
         obs_p1 = ObservationMode("partial_h1", "multiplicative", 0.30)
         fifo_calib_p1 = evaluate_policy_across_scenarios(
-            calib_scens, sim_params, runtime_cfg, obs_p1, PolicyConfig("fifo"), executor=pool
+            calib_scens, sim_params, runtime_cfg, obs_p1, PolicyConfig("fifo"),
+            executor=pool, max_workflows=max_wfs,
         )
         res_without_p = tune_family2_rart(
             "step3_smin_full_partial", s_min_full, calib_scens, fifo_calib_p1,
-            sim_params, runtime_cfg, obs_p1, n_trials=trials, executor=pool
+            sim_params, runtime_cfg, obs_p1, n_trials=trials, executor=pool, max_workflows=max_wfs,
         )
         feats_with_p = tuple(sorted(set(s_min_full) | {"P"}))
         if feats_with_p != s_min_full:
             res_with_p = tune_family2_rart(
                 "step3_smin_with_P_partial", feats_with_p, calib_scens, fifo_calib_p1,
-                sim_params, runtime_cfg, obs_p1, n_trials=trials, executor=pool
+                sim_params, runtime_cfg, obs_p1, n_trials=trials, executor=pool, max_workflows=max_wfs,
             )
             if res_with_p.best_loss <= res_without_p.best_loss + 0.005:
                 s_min_partial = feats_with_p
@@ -649,7 +874,11 @@ def stage_step3_partial_stress(
             s_min_partial = s_min_full
             s_min_partial_cfg = res_without_p.best_policy_cfg
 
-        print(f"  => Locked S_min^Partial = {s_min_partial} (loss w/o P={res_without_p.best_loss:.5f}, w/ P={res_with_p.best_loss:.5f})")
+        print(
+            f"  => Locked S_min^Partial = {s_min_partial} "
+            f"(loss w/o P={res_without_p.best_loss:.5f}, w/ P={res_with_p.best_loss:.5f})",
+            flush=True,
+        )
 
         # 2. Evaluate degradation across all observation & noise regimes on Unseen Test
         eval_policies = {
@@ -662,11 +891,12 @@ def stage_step3_partial_stress(
             "s_min_partial_static": s_min_partial_cfg,
         }
         for mode_label, obs_m in stress_modes:
-            print(f"  -> Stress mode '{mode_label}'...")
+            print(f"  -> Stress mode '{mode_label}'...", flush=True)
             mode_res: Dict[str, Dict[str, Dict[str, Any]]] = {}
             for plbl, pcfg in eval_policies.items():
                 m = evaluate_policy_across_scenarios(
-                    test_scens, sim_params, runtime_cfg, obs_m, pcfg, executor=pool
+                    test_scens, sim_params, runtime_cfg, obs_m, pcfg,
+                    executor=pool, max_workflows=max_wfs,
                 )
                 mode_res[plbl] = m
                 for sid, rec in sorted(m.items()):
@@ -706,6 +936,7 @@ def stage_step4_adaptive(
     """Bước 4 (Phase D): Proposed Adaptive Scheduler (S_min^Partial + U-Gating + rho_t) on 1x A100."""
     out_dir = args.results_dir / "Partial_DAG" / "step4_adaptive"
     trials = 10 if args.quick else max(args.rart_trials, 100)
+    max_wfs = _effective_max_workflows(args)
 
     if args.features:
         s_min_partial = tuple(args.features)
@@ -735,22 +966,27 @@ def stage_step4_adaptive(
     test_scens = discover_scenarios(args.dataset_dir, "test", quick=args.quick)
     obs_train = ObservationMode("partial_h1", "multiplicative", 0.30)
 
-    print(f"[Bước 4] Tuning Proposed Adaptive Scheduler on S_min^Partial={s_min_partial} (trials={trials})...")
+    print(
+        f"[Bước 4] Tuning Proposed Adaptive Scheduler on S_min^Partial={s_min_partial} "
+        f"(trials={trials}, max_wfs={max_wfs or 'all'}, workers={args.workers})...",
+        flush=True,
+    )
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         fifo_calib = evaluate_policy_across_scenarios(
-            calib_scens, sim_params, runtime_cfg, obs_train, PolicyConfig("fifo"), executor=pool
+            calib_scens, sim_params, runtime_cfg, obs_train, PolicyConfig("fifo"),
+            executor=pool, max_workflows=max_wfs,
         )
         static_res = tune_family2_rart(
             "step4_static_smin_partial", s_min_partial, calib_scens, fifo_calib,
             sim_params, runtime_cfg, obs_train,
             use_u_gating=False, use_load_adaptation=False,
-            n_trials=min(60, trials), executor=pool
+            n_trials=min(60, trials), executor=pool, max_workflows=max_wfs,
         )
         adaptive_res = tune_family2_rart(
             "step4_proposed_adaptive", s_min_partial, calib_scens, fifo_calib,
             sim_params, runtime_cfg, obs_train,
             use_u_gating=True, use_load_adaptation=True,
-            n_trials=trials, executor=pool
+            n_trials=trials, executor=pool, max_workflows=max_wfs,
         )
 
         compare_policies: Dict[str, PolicyConfig] = {
@@ -771,11 +1007,12 @@ def stage_step4_adaptive(
             ("partial_h1_n30", ObservationMode("partial_h1", "multiplicative", 0.30)),
             ("frontier_n30", ObservationMode("frontier_only", "multiplicative", 0.30)),
         ):
-            print(f"  -> Evaluating all 8 policies on Unseen Test [{regime_name}]...")
+            print(f"  -> Evaluating all 8 policies on Unseen Test [{regime_name}]...", flush=True)
             reg_res: Dict[str, Dict[str, Dict[str, Any]]] = {}
             for plbl, pcfg in compare_policies.items():
                 m = evaluate_policy_across_scenarios(
-                    test_scens, sim_params, runtime_cfg, obs_eval, pcfg, executor=pool
+                    test_scens, sim_params, runtime_cfg, obs_eval, pcfg,
+                    executor=pool, max_workflows=max_wfs,
                 )
                 reg_res[plbl] = m
                 for sid, rec in sorted(m.items()):
@@ -831,6 +1068,7 @@ def stage_step4_5_hpc_scalability(
         static_cfg = PolicyConfig("family2", active_features=feats)
 
     test_scens = discover_scenarios(args.dataset_dir, "test", quick=args.quick)
+    max_wfs = _effective_max_workflows(args)
     obs_eval = ObservationMode("partial_h1", "multiplicative", 0.30)
 
     policies = {
@@ -845,7 +1083,11 @@ def stage_step4_5_hpc_scalability(
     all_rows: List[Dict[str, Any]] = []
     scale_summary: Dict[str, Any] = {}
 
-    print("[Bước 4.5 - HPC Scalability] Running 1x, 2x, 4x A100 Push LOR sweeps (no re-tuning)...")
+    print(
+        f"[Bước 4.5 - HPC Scalability] Running 1x, 2x, 4x A100 Push LOR sweeps "
+        f"(max_wfs={max_wfs or 'all'}, workers={args.workers}, no re-tuning)...",
+        flush=True,
+    )
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         for num_gpus in (1, 2, 4):
             cfg_gpu = VidurRuntimeConfig(
@@ -855,7 +1097,7 @@ def stage_step4_5_hpc_scalability(
                 num_replicas=num_gpus,
                 tensor_parallel_size=1,
             )
-            print(f"  -> Cluster: {num_gpus}x A100 (arrival_rate_scale={float(num_gpus)}x)...")
+            print(f"  -> Cluster: {num_gpus}x A100 (arrival_rate_scale={float(num_gpus)}x)...", flush=True)
             gpu_res: Dict[str, Dict[str, Dict[str, Any]]] = {}
             for plbl, pcfg in policies.items():
                 m = evaluate_policy_across_scenarios(
@@ -866,6 +1108,7 @@ def stage_step4_5_hpc_scalability(
                     pcfg,
                     arrival_rate_scale=float(num_gpus),
                     executor=pool,
+                    max_workflows=max_wfs,
                 )
                 gpu_res[plbl] = m
                 for sid, rec in sorted(m.items()):
@@ -900,6 +1143,7 @@ def stage_extensions(
     """Optional Post-Step-4.5 Extensions: Layer 2 Tiny MLP (CMA-ES), Pareto (c), TP=4 70B."""
     out_dir = args.results_dir / "Partial_DAG" / "extensions"
     trials = 10 if args.quick else args.rart_trials
+    max_wfs = _effective_max_workflows(args)
 
     s3_file = args.results_dir / "Partial_DAG" / "step3_partial_stress" / "s_min_partial.json"
     s_min_partial = (
@@ -916,26 +1160,33 @@ def stage_extensions(
 
     ext_summary: Dict[str, Any] = {"pareto_objective_c": {}, "layer2_tiny_mlp": {}}
 
-    print("[Extensions] Running Pareto Objective (c) & Defense Layer 2 Tiny MLP (CMA-ES)...")
+    print(
+        f"[Extensions] Running Pareto Objective (c) & Defense Layer 2 Tiny MLP "
+        f"(trials={trials}, max_wfs={max_wfs or 'all'}, workers={args.workers})...",
+        flush=True,
+    )
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         fifo_calib = evaluate_policy_across_scenarios(
-            calib_scens, sim_params, runtime_cfg, obs_p1, PolicyConfig("fifo"), executor=pool
+            calib_scens, sim_params, runtime_cfg, obs_p1, PolicyConfig("fifo"),
+            executor=pool, max_workflows=max_wfs,
         )
         fifo_test = evaluate_policy_across_scenarios(
-            test_scens, sim_params, runtime_cfg, obs_p1, PolicyConfig("fifo"), executor=pool
+            test_scens, sim_params, runtime_cfg, obs_p1, PolicyConfig("fifo"),
+            executor=pool, max_workflows=max_wfs,
         )
 
         # 1. Pareto Objective (c): Mean-oriented (lam=0.0) vs Tail-oriented (lam=3.0)
         for lam_val, name in ((0.0, "mean_oriented_lam0"), (3.0, "tail_oriented_lam3")):
-            print(f"  -> Pareto RART [{name}]...")
+            print(f"  -> Pareto RART [{name}]...", flush=True)
             res = tune_family2_rart(
                 name, s_min_partial, calib_scens, fifo_calib,
                 sim_params, runtime_cfg, obs_p1,
                 use_u_gating=True, use_load_adaptation=True,
-                n_trials=trials, lam_p95=lam_val, executor=pool
+                n_trials=trials, lam_p95=lam_val, executor=pool, max_workflows=max_wfs,
             )
             tm = evaluate_policy_across_scenarios(
-                test_scens, sim_params, runtime_cfg, obs_p1, res.best_policy_cfg, executor=pool
+                test_scens, sim_params, runtime_cfg, obs_p1, res.best_policy_cfg,
+                executor=pool, max_workflows=max_wfs,
             )
             loss, nm, np95 = compute_rart_objective(tm, fifo_test, lam_p95=lam_val)
             ext_summary["pareto_objective_c"][name] = {
@@ -951,14 +1202,15 @@ def stage_extensions(
             ("mlp_s_min_partial", s_min_partial),
             ("mlp_full_5", ("C", "D", "P", "R", "W")),
         ):
-            print(f"  -> Layer 2 Tiny MLP CMA-ES [{lbl}]...")
+            print(f"  -> Layer 2 Tiny MLP CMA-ES [{lbl}]...", flush=True)
             mlp_res = tune_tiny_mlp_cmaes(
                 lbl, feats, calib_scens, fifo_calib,
                 sim_params, runtime_cfg, obs_p1,
-                max_evals=20 if args.quick else 80, executor=pool
+                max_evals=20 if args.quick else 80, executor=pool, max_workflows=max_wfs,
             )
             tm = evaluate_policy_across_scenarios(
-                test_scens, sim_params, runtime_cfg, obs_p1, mlp_res.best_policy_cfg, executor=pool
+                test_scens, sim_params, runtime_cfg, obs_p1, mlp_res.best_policy_cfg,
+                executor=pool, max_workflows=max_wfs,
             )
             loss, nm, np95 = compute_rart_objective(tm, fifo_test, lam_p95=1.0)
             ext_summary["layer2_tiny_mlp"][lbl] = {
@@ -970,7 +1222,7 @@ def stage_extensions(
 
         # 3. Optional 4x A100 TP=4 Meta-Llama-3-70B sweep
         if args.include_70b:
-            print("  -> Optional 4x A100 TP=4 Meta-Llama-3-70B validation...")
+            print("  -> Optional 4x A100 TP=4 Meta-Llama-3-70B validation...", flush=True)
             cfg_70b = VidurRuntimeConfig(
                 device="a100",
                 network_device="a100_pairwise_nvlink",
@@ -985,10 +1237,12 @@ def stage_extensions(
                 else PolicyConfig("family2", active_features=s_min_partial, use_u_gating=True, use_load_adaptation=True)
             )
             f70 = evaluate_policy_across_scenarios(
-                test_scens, sim_params, cfg_70b, obs_p1, PolicyConfig("fifo"), executor=pool
+                test_scens, sim_params, cfg_70b, obs_p1, PolicyConfig("fifo"),
+                executor=pool, max_workflows=max_wfs,
             )
             p70 = evaluate_policy_across_scenarios(
-                test_scens, sim_params, cfg_70b, obs_p1, prop_cfg, executor=pool
+                test_scens, sim_params, cfg_70b, obs_p1, prop_cfg,
+                executor=pool, max_workflows=max_wfs,
             )
             loss70, nm70, np95_70 = compute_rart_objective(p70, f70, lam_p95=1.0)
             ext_summary["llama3_70b_tp4"] = {

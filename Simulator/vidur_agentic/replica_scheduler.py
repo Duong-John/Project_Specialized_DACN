@@ -123,12 +123,57 @@ class WorkflowPriorityReplicaScheduler(SarathiReplicaScheduler):
         if self._char_cb is not None:
             self._char_cb(ranked[0][2], rho_t)
 
+    def _can_possibly_admit_from_queue(self) -> bool:
+        """Strictly safe check determining whether Sarathi._get_next_batch() can pop _request_queue.
+
+        Guaranteed 0% behavioral divergence from SarathiReplicaScheduler:
+        - NEVER inspects `_request_queue[0]` prompt length before sorting (avoids skipping when
+          a shorter higher-priority prompt further back in the queue would fit in VRAM).
+        - NEVER skips when running requests might trigger preemption (requires free_blocks >=
+          len(_preempted_requests) so no running decode can be evicted).
+        - Returns False ONLY when running requests already saturate chunk_size, batch_size_cap,
+          or _max_micro_batch_size with zero preemption risk, OR when free VRAM blocks above
+          watermark cannot fit even a single 1-block request while no preemption is pending.
+        """
+        free_blocks = int(self._config.num_blocks) - int(self._num_allocated_blocks)
+        n_decodes = 0
+        running_prefill_tokens = 0
+        for req in self._preempted_requests:
+            if req.is_prefill_complete:
+                n_decodes += 1
+            else:
+                running_prefill_tokens += max(
+                    0, int(req.num_prefill_tokens) - int(req.num_processed_tokens)
+                )
+
+        # If running decodes might trigger preemption this tick, NEVER short-circuit
+        if n_decodes > 0 and free_blocks < n_decodes:
+            return True
+
+        # Safe Case 1: Batch capacity already completely full with running requests
+        if len(self._allocation_map) >= self._config.batch_size_cap:
+            return False
+        if n_decodes >= self._max_micro_batch_size:
+            return False
+
+        # Safe Case 2: Running decodes + running prefills already saturate chunk_size
+        if (n_decodes + running_prefill_tokens) >= self._config.chunk_size:
+            return False
+
+        # Safe Case 3: Not even a minimum 1-block new request can pass watermark check
+        if free_blocks - 1 < self._watermark_blocks:
+            return False
+
+        return True
+
     def _get_next_batch(self) -> Optional[Batch]:
         total_blocks = max(int(self._config.num_blocks), 1)
         kv_util = float(self._num_allocated_blocks) / float(total_blocks)
         rho_t = self.compute_local_hpc_pressure()
 
-        if self._request_queue:
+        if self._request_queue and (
+            self._char_cb is not None or self._can_possibly_admit_from_queue()
+        ):
             self._reorder_request_queue(rho_t)
 
         batch = super()._get_next_batch()
