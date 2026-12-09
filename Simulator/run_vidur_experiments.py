@@ -93,8 +93,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--rart-trials",
         type=int,
-        default=60,
-        help="Optuna TPE trials for RART studies (default: 60; Step 4 uses max(rart_trials, 100) unless --quick).",
+        default=40,
+        help="Optuna TPE trials for RART studies (default: 40 for Steps 1-3/extensions; pass 60 for Step 4 Adaptive; --quick overrides to 10).",
     )
     parser.add_argument(
         "--quick",
@@ -802,6 +802,12 @@ def stage_step2_ablation(
 
         ablation_records: List[Dict[str, Any]] = []
         all_test_rows: List[Dict[str, Any]] = []
+        # Exact in-stage deduplication cache: (sorted_feats, c_var, w_var) -> previous result
+        # Guarantees 100% identical n_trials / load_multiplier / batch_size_cap / scenarios
+        evaluated_cache: Dict[
+            Tuple[Tuple[str, ...], str, str],
+            Tuple[PolicyConfig, float, float, float, Dict[str, Any], Dict[str, Dict[str, Any]]],
+        ] = {}
 
         def _tune_and_eval(
             label: str,
@@ -809,6 +815,26 @@ def stage_step2_ablation(
             c_var: str = "canonical",
             w_var: str = "wf_log",
         ) -> Tuple[PolicyConfig, float, float, float]:
+            cache_key = (tuple(sorted(feats)), c_var, w_var)
+            if cache_key in evaluated_cache:
+                prev_cfg, prev_closs, prev_tloss, prev_tnm, prev_rec, prev_test_m = evaluated_cache[
+                    cache_key
+                ]
+                print(
+                    f"  -> RART [{label}] reusing exact in-stage result from [{prev_rec['label']}] "
+                    f"for features={cache_key[0]} (100% identical subset & budget).",
+                    flush=True,
+                )
+                dup_rec = dict(prev_rec)
+                dup_rec["label"] = label
+                dup_rec["reused_from"] = prev_rec["label"]
+                ablation_records.append(dup_rec)
+                for sid, rec in sorted(prev_test_m.items()):
+                    r = dict(rec)
+                    r["policy_label"] = label
+                    all_test_rows.append(r)
+                return prev_cfg, prev_closs, prev_tloss, prev_tnm
+
             print(f"  -> RART [{label}] features={feats} (C={c_var}, W={w_var})...", flush=True)
             res = tune_family2_rart(
                 study_name=label,
@@ -832,26 +858,33 @@ def stage_step2_ablation(
             t_loss, t_nm, t_np95 = compute_rart_objective(test_m, fifo_test, lam_p95=1.0)
             mean_ov = float(np.mean([v["mean_decision_overhead_us"] for v in test_m.values()]))
             p95_ov = float(np.mean([v["p95_decision_overhead_us"] for v in test_m.values()]))
-            ablation_records.append(
-                {
-                    "label": label,
-                    "features": list(feats),
-                    "c_variant": c_var,
-                    "w_variant": w_var,
-                    "calib_loss": round(res.best_loss, 6),
-                    "test_loss": round(t_loss, 6),
-                    "test_norm_mean_wct": round(t_nm, 6),
-                    "test_norm_p95_wct": round(t_np95, 6),
-                    "mean_decision_overhead_us": round(mean_ov, 4),
-                    "p95_decision_overhead_us": round(p95_ov, 4),
-                    "observability_footprint": res.best_policy_cfg.observability_footprint(),
-                    "best_policy_cfg": res.best_policy_cfg.to_dict(),
-                }
-            )
+            rec_entry = {
+                "label": label,
+                "features": list(feats),
+                "c_variant": c_var,
+                "w_variant": w_var,
+                "calib_loss": round(res.best_loss, 6),
+                "test_loss": round(t_loss, 6),
+                "test_norm_mean_wct": round(t_nm, 6),
+                "test_norm_p95_wct": round(t_np95, 6),
+                "mean_decision_overhead_us": round(mean_ov, 4),
+                "p95_decision_overhead_us": round(p95_ov, 4),
+                "observability_footprint": res.best_policy_cfg.observability_footprint(),
+                "best_policy_cfg": res.best_policy_cfg.to_dict(),
+            }
+            ablation_records.append(rec_entry)
             for sid, rec in sorted(test_m.items()):
                 r = dict(rec)
                 r["policy_label"] = label
                 all_test_rows.append(r)
+            evaluated_cache[cache_key] = (
+                res.best_policy_cfg,
+                res.best_loss,
+                t_loss,
+                t_nm,
+                rec_entry,
+                test_m,
+            )
             return res.best_policy_cfg, res.best_loss, t_loss, t_nm
 
         # 1. Full-State reference
@@ -1065,7 +1098,7 @@ def stage_step4_adaptive(
 ) -> None:
     """Bước 4 (Phase D): Proposed Adaptive Scheduler (S_min^Partial + U-Gating + rho_t) on 1x A100."""
     out_dir = args.results_dir / "Partial_DAG" / "step4_adaptive"
-    trials = 10 if args.quick else max(args.rart_trials, 100)
+    trials = 10 if args.quick else int(args.rart_trials)
     max_wfs = _effective_max_workflows(args)
     load_mult = float(args.load_multiplier)
 
@@ -1111,7 +1144,7 @@ def stage_step4_adaptive(
             "step4_static_smin_partial", s_min_partial, calib_scens, fifo_calib,
             sim_params, runtime_cfg, obs_train,
             use_u_gating=False, use_load_adaptation=False,
-            n_trials=min(60, trials), arrival_rate_scale=load_mult, executor=pool, max_workflows=max_wfs,
+            n_trials=min(40, trials), arrival_rate_scale=load_mult, executor=pool, max_workflows=max_wfs,
         )
         adaptive_res = tune_family2_rart(
             "step4_proposed_adaptive", s_min_partial, calib_scens, fifo_calib,
@@ -1362,7 +1395,7 @@ def stage_extensions(
             mlp_res = tune_tiny_mlp_cmaes(
                 lbl, feats, calib_scens, fifo_calib,
                 sim_params, runtime_cfg, obs_p1,
-                max_evals=20 if args.quick else 80,
+                max_evals=20 if args.quick else max(trials, 60),
                 arrival_rate_scale=load_mult, executor=pool, max_workflows=max_wfs,
             )
             tm = evaluate_policy_across_scenarios(

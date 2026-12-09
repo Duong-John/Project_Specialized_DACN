@@ -61,55 +61,72 @@ class CandidateFeatures:
 
 
 class OnlineToolStats:
-    """Online empirical mean & CV tracker per tool_type (Continuum §4.2 / SAGA §3.3)."""
+    """Online empirical mean & CV tracker per tool_type using exact O(1) Welford updates."""
 
     def __init__(self, cold_start_k: int = 30) -> None:
         self._k = cold_start_k
-        self._global_samples: List[float] = []
-        self._by_type: Dict[str, List[float]] = defaultdict(list)
+        # Welford accumulators: (count, mean, m2) matching np.mean / np.std(ddof=0) algebraically
+        self._global_welford: Tuple[int, float, float] = (0, 0.0, 0.0)
+        self._type_welford: Dict[str, Tuple[int, float, float]] = {}
         # Cached (mean, cv) invalidated on update; version tracks changes for DAG state memoization
         self._global_cache: Tuple[float, float] = (0.0, 0.0)
         self._type_cache: Dict[str, Tuple[float, float]] = {}
         self.version: int = 0
 
+    @staticmethod
+    def _welford_update(
+        state: Tuple[int, float, float], x: float
+    ) -> Tuple[int, float, float]:
+        n, mean, m2 = state
+        n += 1
+        delta = x - mean
+        mean += delta / n
+        delta2 = x - mean
+        m2 += delta * delta2
+        return n, mean, m2
+
+    @staticmethod
+    def _mean_cv_from_welford(state: Tuple[int, float, float]) -> Tuple[float, float]:
+        n, mu, m2 = state
+        if n <= 0:
+            return 0.0, 0.0
+        if mu <= 1e-12 or n < 2:
+            return mu, 0.0
+        var = max(0.0, m2 / n)
+        return mu, math.sqrt(var) / mu
+
     def record(self, tool_type: str, delay_s: float) -> None:
         if tool_type == "none" or delay_s <= 0.0:
             return
-        self._global_samples.append(delay_s)
-        self._by_type[tool_type].append(delay_s)
-        self._global_cache = self._compute_mean_cv(self._global_samples)
-        self._type_cache[tool_type] = self._compute_mean_cv(self._by_type[tool_type])
+        self._global_welford = self._welford_update(self._global_welford, delay_s)
+        self._global_cache = self._mean_cv_from_welford(self._global_welford)
+
+        prev_t = self._type_welford.get(tool_type, (0, 0.0, 0.0))
+        new_t = self._welford_update(prev_t, delay_s)
+        self._type_welford[tool_type] = new_t
+        self._type_cache[tool_type] = self._mean_cv_from_welford(new_t)
         self.version += 1
 
-    @staticmethod
-    def _compute_mean_cv(samples: List[float]) -> Tuple[float, float]:
-        if not samples:
-            return 0.0, 0.0
-        arr = np.asarray(samples, dtype=np.float64)
-        mu = float(np.mean(arr))
-        if mu <= 1e-12 or len(arr) < 2:
-            return mu, 0.0
-        cv = float(np.std(arr) / mu)
-        return mu, cv
-
     def has_observations(self) -> bool:
-        return len(self._global_samples) > 0
+        return self._global_welford[0] > 0
 
     def estimate_mean_s(self, tool_type: str) -> float:
         if tool_type == "none":
             return 0.0
-        if len(self._by_type.get(tool_type, ())) >= self._k:
+        t_state = self._type_welford.get(tool_type)
+        if t_state is not None and t_state[0] >= self._k:
             return self._type_cache[tool_type][0]
-        if self._global_samples:
+        if self._global_welford[0] > 0:
             return self._global_cache[0]
         return 0.0
 
     def estimate_cv(self, tool_type: str) -> float:
         if tool_type == "none":
             return 0.0
-        if len(self._by_type.get(tool_type, ())) >= self._k:
+        t_state = self._type_welford.get(tool_type)
+        if t_state is not None and t_state[0] >= self._k:
             return self._type_cache[tool_type][1]
-        if self._global_samples:
+        if self._global_welford[0] > 0:
             return self._global_cache[1]
         return 0.0
 
@@ -222,12 +239,12 @@ class ObservationWrapper:
         )
         # Event-driven per-workflow DAG snapshot cache:
         # wf_id -> (state_signature, rem_w, crit_map, down_map, u_map)
-        # Strictly invalidated on any completion, reveal, tool_stats update, or wf_history update.
+        # Strictly invalidated on any state change affecting the active feature subset.
         # Time-varying W(w, t), call_wait_s, and attained_service-based P are NEVER cached.
         self._wf_snapshot_cache: Dict[
             str,
             Tuple[
-                Tuple[int, int, int, int, str],
+                Tuple[int, int, int, int, str, int],
                 float,
                 Dict[str, float],
                 Dict[str, float],
@@ -354,91 +371,104 @@ class ObservationWrapper:
         self,
         wf: WorkflowRuntimeState,
         c_variant: str,
+        need_c: bool = True,
+        need_d: bool = True,
+        need_u: bool = True,
+        need_rem_w: bool = True,
     ) -> Tuple[
         float,
         Dict[str, float],
         Dict[str, float],
         Dict[str, Tuple[float, float, float]],
     ]:
-        """Compute (rem_w, crit_map, down_map, u_map) in a single O(|V|+|E|) pass for wf."""
+        """Compute requested subset of (rem_w, crit_map, down_map, u_map) in one pass for wf."""
         vis_nodes = self._visible_nodes(wf)
         pending = vis_nodes - wf.completed_nodes
-        w_hat = {u: self._node_proxy_w_hat(wf, u) for u in pending}
-        rem_w = sum(w_hat.values())
 
         crit_map: Dict[str, float] = {}
         down_map: Dict[str, float] = {}
         u_map: Dict[str, Tuple[float, float, float]] = {}
 
         if not pending:
-            return rem_w, crit_map, down_map, u_map
+            return 0.0, crit_map, down_map, u_map
 
-        # 1. Criticality C across all pending nodes in one topological sweep
-        if self._obs_mode.mode == "frontier_only":
-            for u in pending:
-                crit_map[u] = 1.0 if c_variant == "depth" else w_hat[u]
-        else:
-            succs: Dict[str, List[Tuple[str, str]]] = {u: [] for u in pending}
-            preds: Dict[str, List[Tuple[str, str]]] = {u: [] for u in pending}
-            in_deg: Dict[str, int] = {u: 0 for u in pending}
+        need_w_hat = need_rem_w or (need_c and c_variant != "depth")
+        w_hat: Dict[str, float] = (
+            {u: self._node_proxy_w_hat(wf, u) for u in pending} if need_w_hat else {}
+        )
+        rem_w = sum(w_hat.values()) if need_rem_w else 0.0
 
-            for u in pending:
-                for e in wf.outgoing_edges.get(u, ()):
-                    v = str(e["dst"])
-                    if v in pending:
-                        t_type = str(e.get("tool_type", "none"))
-                        succs[u].append((v, t_type))
-                        preds[v].append((u, t_type))
-                        in_deg[v] += 1
-
-            topo: List[str] = []
-            q = deque(u for u, d in in_deg.items() if d == 0)
-            while q:
-                u = q.popleft()
-                topo.append(u)
-                for v, _ in succs[u]:
-                    in_deg[v] -= 1
-                    if in_deg[v] == 0:
-                        q.append(v)
-
-            if c_variant == "depth":
-                for u in reversed(topo):
-                    crit_map[u] = 1.0 + max((crit_map[v] for v, _ in succs[u]), default=0.0)
+        # 1. Criticality C across all pending nodes in one topological sweep (only when needed)
+        if need_c:
+            if self._obs_mode.mode == "frontier_only":
+                for u in pending:
+                    crit_map[u] = 1.0 if c_variant == "depth" else w_hat[u]
             else:
-                rank_u: Dict[str, float] = {}
-                for u in reversed(topo):
-                    best_child = 0.0
-                    for v, t_type in succs[u]:
-                        cand = self.tool_stats.estimate_mean_s(t_type) + rank_u[v]
-                        if cand > best_child:
-                            best_child = cand
-                    rank_u[u] = w_hat[u] + best_child
+                succs: Dict[str, List[Tuple[str, str]]] = {u: [] for u in pending}
+                preds: Dict[str, List[Tuple[str, str]]] = {u: [] for u in pending}
+                in_deg: Dict[str, int] = {u: 0 for u in pending}
 
-                if c_variant == "canonical":
-                    crit_map = rank_u
+                for u in pending:
+                    for e in wf.outgoing_edges.get(u, ()):
+                        v = str(e["dst"])
+                        if v in pending:
+                            t_type = str(e.get("tool_type", "none"))
+                            succs[u].append((v, t_type))
+                            preds[v].append((u, t_type))
+                            in_deg[v] += 1
+
+                topo: List[str] = []
+                q = deque(u for u, d in in_deg.items() if d == 0)
+                while q:
+                    u = q.popleft()
+                    topo.append(u)
+                    for v, _ in succs[u]:
+                        in_deg[v] -= 1
+                        if in_deg[v] == 0:
+                            q.append(v)
+
+                if c_variant == "depth":
+                    for u in reversed(topo):
+                        crit_map[u] = 1.0 + max((crit_map[v] for v, _ in succs[u]), default=0.0)
                 else:
-                    # c_variant == "float": CPM (1959) normalized 1 - TotalFloat / L_max
-                    es: Dict[str, float] = {}
-                    for u in topo:
-                        es[u] = max(
-                            (
-                                es[p] + w_hat[p] + self.tool_stats.estimate_mean_s(t_type)
-                                for p, t_type in preds[u]
-                            ),
-                            default=0.0,
-                        )
-                    l_max = max((es[u] + w_hat[u] for u in topo), default=1e-6)
-                    l_max = max(l_max, 1e-6)
-                    for u in topo:
-                        ls_u = l_max - rank_u[u]
-                        tf_u = max(0.0, ls_u - es[u])
-                        crit_map[u] = max(0.0, 1.0 - (tf_u / l_max))
+                    rank_u: Dict[str, float] = {}
+                    for u in reversed(topo):
+                        best_child = 0.0
+                        for v, t_type in succs[u]:
+                            cand = self.tool_stats.estimate_mean_s(t_type) + rank_u[v]
+                            if cand > best_child:
+                                best_child = cand
+                        rank_u[u] = w_hat[u] + best_child
+
+                    if c_variant == "canonical":
+                        crit_map = rank_u
+                    else:
+                        # c_variant == "float": CPM (1959) normalized 1 - TotalFloat / L_max
+                        es: Dict[str, float] = {}
+                        for u in topo:
+                            es[u] = max(
+                                (
+                                    es[p] + w_hat[p] + self.tool_stats.estimate_mean_s(t_type)
+                                    for p, t_type in preds[u]
+                                ),
+                                default=0.0,
+                            )
+                        l_max = max((es[u] + w_hat[u] for u in topo), default=1e-6)
+                        l_max = max(l_max, 1e-6)
+                        for u in topo:
+                            ls_u = l_max - rank_u[u]
+                            tf_u = max(0.0, ls_u - es[u])
+                            crit_map[u] = max(0.0, 1.0 - (tf_u / l_max))
 
         # 2. Downstream Impact D and Uncertainty U for pending nodes currently in runnable frontier
-        runnable_pending = pending & wf.revealed_nodes
-        for u in runnable_pending:
-            down_map[u] = self._compute_downstream_impact(wf, u, vis_nodes)
-            u_map[u] = self._compute_uncertainty(wf, u, vis_nodes)
+        if need_d or need_u:
+            runnable_pending = pending & wf.revealed_nodes
+            if need_d:
+                for u in runnable_pending:
+                    down_map[u] = self._compute_downstream_impact(wf, u, vis_nodes)
+            if need_u:
+                for u in runnable_pending:
+                    u_map[u] = self._compute_uncertainty(wf, u, vis_nodes)
 
         return rem_w, crit_map, down_map, u_map
 
@@ -450,18 +480,51 @@ class ObservationWrapper:
     ) -> List[CandidateFeatures]:
         """Extract sanitized CandidateFeatures for all waiting requests in R_t.
 
-        Uses event-driven memoization on `(len(completed), len(revealed), tool_stats.version,
-        wf_history.version, c_variant)` when `self._use_event_cache` is True, while ALWAYS
-        computing time-varying `W(w, t)`, `call_wait_s`, and `P` live in O(1).
+        Applies strictly bit-exact lazy feature extraction (skipping C/D/U/R computation
+        when unused by `policy_cfg`, while preserving full extraction for `fifo` Phase-A
+        characterization and `rem_w` whenever `P` is active in `full` mode) and event-driven
+        memoization while ALWAYS computing time-varying `W(w, t)`, `call_wait_s`, and `P` live.
         """
         feats: List[CandidateFeatures] = []
         h_age = max(self._sim_params.h_age_s, 1e-6)
         c_var = policy_cfg.c_variant
         t_ver = self.tool_stats.version
         h_ver = self.wf_history.version
-        # Request-level / past-only policies never read DAG lookahead features (C, D, R, U, P).
-        # Skipping DAG snapshot extraction keeps them strictly O(1)/req in both simulation and RQ6.
-        needs_dag_snapshot = policy_cfg.policy_name not in ("sjf", "req_priority", "autellix")
+        pname = policy_cfg.policy_name
+        is_frontier = self._obs_mode.mode == "frontier_only"
+        is_full = self._obs_mode.mode == "full"
+
+        # Determine exact bit-invariant feature requirements per policy
+        if pname == "fifo":
+            # Invoked solely by Step 1.5 characterization callback -> must extract ALL 6 features
+            need_c, need_d, need_u, need_rem_w = True, True, True, True
+            need_prog_meta = True
+        elif pname in ("sjf", "req_priority", "autellix"):
+            need_c, need_d, need_u, need_rem_w = False, False, False, False
+            need_prog_meta = False
+        elif pname == "heft":
+            need_c, need_d, need_u, need_rem_w = True, False, False, False
+            need_prog_meta = False
+        else:
+            # family2 / tiny_mlp
+            active = policy_cfg.feature_set
+            need_c = "C" in active
+            need_d = "D" in active
+            need_u = bool(policy_cfg.use_u_gating)
+            # Trap guard: in `full` mode, Progress P = S_w / (S_w + rem_w) requires rem_w
+            need_rem_w = ("R" in active) or ("P" in active and is_full)
+            need_prog_meta = "P" in active
+
+        need_snapshot = need_c or need_d or need_u or need_rem_w
+        feat_mask = (
+            (int(need_c) << 3)
+            | (int(need_d) << 2)
+            | (int(need_u) << 1)
+            | int(need_rem_w)
+        )
+        # wf_history (h_ver) affects DAG snapshot ONLY via frontier_survival_prob in frontier_only + U
+        h_key = h_ver if (need_u and is_frontier) else 0
+        c_uses_tool_stats = need_c and (not is_frontier) and (c_var != "depth")
 
         # Local per-call map used when event cache is disabled (RQ6 uncached microbenchmark)
         local_snaps: Dict[
@@ -479,42 +542,59 @@ class ObservationWrapper:
             wf = self._dag_manager.get_workflow_state(wf_id)
             w_hat_v = self._node_proxy_w_hat(wf, node_id)
 
-            if needs_dag_snapshot:
-                sig = (len(wf.completed_nodes), len(wf.revealed_nodes), t_ver, h_ver, c_var)
+            if need_snapshot:
+                uses_tool = (c_uses_tool_stats and bool(wf.edges)) or (
+                    need_u and (is_frontier or bool(wf.edges))
+                )
+                t_key = t_ver if uses_tool else 0
+                sig = (
+                    len(wf.completed_nodes),
+                    len(wf.revealed_nodes),
+                    t_key,
+                    h_key,
+                    c_var,
+                    feat_mask,
+                )
                 if self._use_event_cache:
                     cached = self._wf_snapshot_cache.get(wf_id)
                     if cached is not None and cached[0] == sig:
                         _, rem_w, crit_map, down_map, u_map = cached
                     else:
                         rem_w, crit_map, down_map, u_map = self._compute_workflow_dag_snapshot(
-                            wf, c_var
+                            wf, c_var, need_c, need_d, need_u, need_rem_w
                         )
                         self._wf_snapshot_cache[wf_id] = (sig, rem_w, crit_map, down_map, u_map)
                 else:
                     if wf_id not in local_snaps:
-                        local_snaps[wf_id] = self._compute_workflow_dag_snapshot(wf, c_var)
+                        local_snaps[wf_id] = self._compute_workflow_dag_snapshot(
+                            wf, c_var, need_c, need_d, need_u, need_rem_w
+                        )
                     rem_w, crit_map, down_map, u_map = local_snaps[wf_id]
 
-                # Progress P (NEVER cached: depends on attained_service_s which updates on retries too)
-                if self._obs_mode.mode == "full":
+                crit = crit_map.get(node_id, w_hat_v) if need_c else w_hat_v
+                down = down_map.get(node_id, 0.0) if need_d else 0.0
+                u_total, u_time, u_struct = (
+                    u_map.get(node_id, (0.0, 0.0, 0.0)) if need_u else (0.0, 0.0, 0.0)
+                )
+            else:
+                rem_w = 0.0
+                crit = w_hat_v
+                down = 0.0
+                u_total, u_time, u_struct = 0.0, 0.0, 0.0
+
+            # Progress P (NEVER cached: depends on attained_service_s which updates on retries too)
+            if need_prog_meta:
+                if is_full:
                     denom = wf.attained_service_s + rem_w
                     prog = (wf.attained_service_s / denom) if denom > 1e-9 else 0.0
                 else:
                     prog = wf.attained_service_s
-
-                crit = crit_map.get(node_id, w_hat_v)
-                down = down_map.get(node_id, 0.0)
-                u_total, u_time, u_struct = u_map.get(node_id, (0.0, 0.0, 0.0))
                 flip_p = (
                     policy_cfg.use_p_eta_flip
                     and self.wf_history.should_flip_progress(wf.source_family)
                 )
             else:
-                rem_w = 0.0
                 prog = 0.0
-                crit = w_hat_v
-                down = 0.0
-                u_total, u_time, u_struct = 0.0, 0.0, 0.0
                 flip_p = False
 
             # Waiting Time W (NEVER cached: strictly live function of current_time t)
