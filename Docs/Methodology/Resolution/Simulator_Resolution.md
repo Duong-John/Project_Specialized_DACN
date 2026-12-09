@@ -59,7 +59,20 @@ Toàn bộ mã nguồn mới của Đồ án được gom gọn trong một gói
 
 1. **Điểm móc 1 (`WorkflowDAGManager` + `ObservationWrapper`):** Nạp tập `WorkflowIR` (`Dataset_Benchmark_Resolution.md`), chỉ đẩy các nút khởi đầu vào `RequestArrivalEvent` của Vidur; cô lập dữ liệu thật (`output_tokens_true`, `tool_delay_true_s`, nhánh chưa lộ) và tính trực tuyến 8 Features + *Empirical CDF* cho `U`.
 2. **Điểm móc 2 (`ToolCallCompleteEvent` trong vòng lặp `heapq` của `vidur/simulator.py`):** Lắng nghe `RequestEndEvent` khi 1 lời gọi LLM chạy xong trên GPU; cập nhật tập $\mathcal{C}_t$, kiểm tra điều kiện *retry* / rẽ nhánh động / hội tụ `AND/OR`, rồi đặt lịch sự kiện `ToolCallCompleteEvent(t_ready = t_now + T_tool_true)` trước khi nhả nút con sang `RequestArrivalEvent`.
-3. **Điểm móc 3 (`WorkflowPriorityReplicaScheduler` kế thừa `SarathiReplicaScheduler` / `BaseReplicaScheduler`):** Giữ nguyên **100% logic phần cứng** (*Continuous Batching*, *Chunked Prefill*, *KV-Cache Block Allocation*, *Preemption*), chỉ ghi đè duy nhất **luật sắp xếp hàng đợi ứng viên `_request_queue`** (và `Global Priority Queue` khi chạy đa replica) bằng công thức Họ 2 (hoặc các Baseline: `FIFO`, `SJF`, `Autellix ATLAS/PLAS`, `HEFT Rank`).
+3. **Điểm móc 3 (`WorkflowPriorityReplicaScheduler` kế thừa `SarathiReplicaScheduler` / `BaseReplicaScheduler`):** Giữ nguyên **100% logic phần cứng** (*Continuous Batching*, *Chunked Prefill*, *KV-Cache Block Allocation*, *Preemption*), chỉ ghi đè duy nhất **luật sắp xếp hàng đợi ứng viên `_request_queue`** (và `Global Priority Queue` khi chạy đa replica) bằng công thức Họ 2 (hoặc 6 Baseline: `FIFO`, `SJF`, `Req-Priority`, `Autellix ATLAS/PLAS`, `HEFT Rank`, `Full-State`).
+
+### 3.1. Tách biệt Hàm Proxy $O(1)$ của Scheduler khỏi `ExecutionTimePredictor` của Lõi Vidur
+Đây là điểm kiến trúc cực kỳ quan trọng để đảm bảo **tính đúng đắn khi đo `Scheduler Decision Overhead` (RQ6/H5)** và sát thực tế triển khai:
+
+1. **Tại sao gọi trực tiếp `ExecutionTimePredictor` của lõi Vidur bên trong Scheduler sẽ gây méo mó nghiêm trọng?**
+   - *Méo mó tốc độ & `Decision Overhead`:* `ExecutionTimePredictor` của Vidur dùng mô hình **Random Forest** (`scikit-learn`) dự đoán thời gian chạy của từng *batch stage* (vốn chỉ được lõi Vidur gọi **1 lần/iteration** khi thực sự thực thi batch trên GPU). Nếu tầng Scheduler gọi nó để ước lượng $\hat{w}_v$ cho mọi nút còn lại ($v \le 32$) của mọi workflow đang chờ ($|\mathcal{W}_t| \approx 20\text{–}100$) tại mỗi lần sắp xếp hàng đợi, số lời gọi Random Forest sẽ vọt lên hàng nghìn lần/tick $\rightarrow$ vừa làm chậm quá trình chạy RART đi **10–50×**, vừa **thổi phồng giả tạo** `Scheduler Decision Overhead` từ vài chục $\mu\text{s}$ lên hàng chục ms (làm sai lệch hoàn toàn kết quả đo **RQ6**!).
+   - *Méo mó tính thực tế hệ thống (*Unrealistic Oracle Coupling*):* Trong hệ thống LLM Serving thực tế (vLLM/SGLang), tầng *queue scheduler* không bao giờ chạy bộ mô phỏng nội bộ nặng nề của GPU engine cho từng nút tương lai, mà luôn dùng một **hàm chi phí proxy siêu nhẹ**.
+2. **So sánh 2 hướng Proxy nhẹ (Proxy ML kiểu HexAGenT vs. Hàm Giải tích Bậc 2 kiểu Continuum) — Cái nào tốt và khớp thực tế nhất?**
+   - *Proxy ML (như **HexAGenT §5.4**, kế thừa Qiu et al. ASPLOS AIOps '24):* Dùng mô hình ngôn ngữ nhỏ (BERT/OPT nhỏ) dự đoán **số token đầu ra $\hat{L}_{\text{out}}$** từ prompt thô, sau đó vẫn phải đưa $(L_{\text{in}}, \hat{L}_{\text{out}})$ qua hàm Roofline để đổi ra giây. Trong Simulator của ta, bước sai số dự đoán $\hat{L}_{\text{out}}$ đã được mô hình hóa sạch sẽ bởi `ObservationWrapper` ($\hat{L}_{\text{out}} = L_{\text{out,true}}(1 + \delta_{\text{err}})$ với $\delta_{\text{err}} \in \pm 10\%\text{–}30\%$ như HexAGenT Table 5), nên không cần gánh overhead chạy mạng ML dự đoán văn bản.
+   - *Hàm Giải tích Bậc 2 + Tuyến tính (kế thừa **Continuum §5.2** — **LỰA CHỌN TỐT NHẤT & KHỚP THỰC TẾ NHẤT**):*
+     $$\hat{w}_v(L_{\text{in}}, \hat{L}_{\text{out}}) = c_0 + c_1 L_{\text{in}} + c_2 L_{\text{in}}^2 + c_3 \hat{L}_{\text{out}}$$
+     với bộ 4 hệ số $(c_0, c_1, c_2, c_3)$ được khớp duy nhất **1 lần offline** bằng hồi quy bình phương tối thiểu (*least-squares*) trực tiếp trên chính bảng đo thực tế `data/profiling/compute/a100/Meta-Llama-3-8B` của `Vidur`.
+   - **Lý do vượt trội:** *(i)* Phản ánh chính xác bản chất vật lý Transformer (*Self-Attention Prefill* bậc hai theo $L_{\text{in}}$, *Memory-bound Decode* tuyến tính theo $\hat{L}_{\text{out}}$); *(ii)* Chi phí tính toán **$O(1)$ (< 1 µs/nút)** giúp số đo `Scheduler Decision Overhead` (RQ6) trung thực 100%; *(iii)* Tách bạch rành mạch: **Scheduler** dùng hàm bậc 2 nhẹ để ước lượng $\hat{w}_v$ (phục vụ `C`, `R`), còn **Lõi Vidur** vẫn giữ nguyên 100% `ExecutionTimePredictor` gốc để mô phỏng thời gian chạy GPU thật!
 
 ### Biểu đồ 1: Luồng Tương tác 3 Điểm móc giữa Lớp Workflow của Ta & Lõi Vidur Nguyên bản
 
@@ -107,9 +120,9 @@ flowchart TD
     end
 
     subgraph StageB["Chặng 2: Trục Thực nghiệm Chính trên 1x A100 80GB (Meta-Llama-3-8B)"]
-        B1["Bước 1: Chạy 5 Baselines trên Unseen Test Set (FIFO, SJF, Autellix, HEFT, Full-State)"]
+        B1["Bước 1 và 1.5: Chạy 6 Baselines (gồm Req-Priority) + Phase A Characterization (Spearman và eta)"]
         B2["Bước 2: Chạy Song song RART (Optuna/CMA-ES trên Calibration Set, mục tiêu Mean + P95) -> Chốt S_min"]
-        B3["Lớp phản biện 1: Swap Test cục bộ cho C và W (4-5 lượt RART)"]
+        B3["Lớp phản biện 1: Swap Test cục bộ cho C và W (4-5 lượt RART) + Đo 3 chiều Overhead (RQ6/H5)"]
         B4["Bước 3 và 4: Stress-test Partial Info + DAG Động + CV tool -> Kích hoạt Adaptive U-Gating + rho_t"]
     end
 
@@ -139,18 +152,19 @@ flowchart TD
 
 ---
 
-## 6. Bảng Chốt Quyết định Mục 2.2.c (`S1–S6`)
+## 6. Bảng Chốt Quyết định Mục 2.2.c (`S1–S7`)
 
 | Mã | Hạng mục | Quyết định đã chốt |
 | :-: | :--- | :--- |
 | **S1** | **Simulator chính** | Chọn **Phương án A: mở rộng trực tiếp trên `microsoft/vidur` (MLSys '24)**; loại `LLMServingSim` (quá chậm/nặng C++), `Splitwise-sim` (thiếu chunked prefill), `GenZ` đơn lẻ (không có hàng đợi). Giữ Phương án B chỉ như dự phòng rất hiếm gặp. |
-| **S2** | **Hạ tầng chạy mô phỏng** | Máy PC **Ubuntu + AMD Ryzen 7 9800X3D + 64GB DDR5 + 100GB SSD**; song song hóa RART trên 8–12 CPU workers. |
+| **S2** | **Hạ tầng chạy mô phỏng** | Máy PC **Ubuntu + AMD Ryzen 7 9800X3D + 64GB DDR5 + 100GB SSD**; song song hóa RART trên 8–12 CPU workers. Phạm vi Đồ án Chuyên ngành (ĐACN) tập trung trọn vẹn trên Simulator `Vidur`; triển khai thực tế trên GPU rời (`RTX 5080 16GB` / cụm GPU với vLLM/SGLang — Phase E) định vị cho giai đoạn **Đồ án Tốt nghiệp (ĐATN)**. |
 | **S3** | **Độ chi tiết GPU & KV-Cache** | **Giữ nguyên 100% lõi Vidur** (*Continuous Batching*, *Chunked Prefill* kiểu Sarathi, *Block-based KV-Cache `MemoryPlanner`*, *Preemption*); không giản lược. |
 | **S4** | **Tích hợp Tín hiệu HPC ($\rho_t$)** | Nối trực tiếp áp lực phần cứng GPU thật $\rho_t = \max(\text{KV\_Block\_Util}(t), \text{Normalized\_Batch\_Pressure}(t))$ từ Vidur vào trọng số thích nghi $w_{k,0}(\rho_t)$ (chấm dứt coi GPU là hộp đen). |
 | **S5** | **Cấu hình GPU & Model** | Trục chính (Bước 1–4): **`1× A100 80GB` (`Meta-Llama-3-8B`, `TP=1`)**. Cụm mở rộng HPC (**Bước 4.5**): chạy tách biệt **`1× / 2× / 4× A100 80GB`** (Data-Parallel + `LOR` Global Routing, giữ nguyên $S_{\min}$); tùy chọn `4× A100 TP=4` với `Meta-Llama-3-70B` / `Qwen-72B` khi có thời gian. |
 | **S6** | **Kiến trúc tích hợp & Kiểm định** | Cô lập mã mới trong 1 gói plugin với đúng **3 điểm móc** (`WorkflowDAGManager`, `ToolCallCompleteEvent`, `WorkflowPriorityReplicaScheduler`), bắt buộc vượt qua **Unit Test tương đương 100.00% với Vidur gốc** trước khi chạy Ablation. |
+| **S7** | **Tách Proxy $O(1)$ & Đo Overhead** | Scheduler dùng **hàm giải tích bậc 2 $O(1)$** (Continuum §5.2, khớp offline trên bảng profiling `Vidur`) để ước lượng $\hat{w}_v$ (< 1 µs/nút), tách sạch khỏi Random Forest `ExecutionTimePredictor` của lõi Vidur để không gây méo mó tốc độ và kết quả đo **RQ6 / H5**. |
 
 ---
 
 ## 7. Kết luận
-Tài liệu này khép lại bộ **3 cột mốc nền tảng của Giai đoạn 1 (`Methodology_Resolution.md`, `Dataset_Benchmark_Resolution.md`, `Simulator_Resolution.md`)**. Với lõi phần cứng được bảo chứng bởi **Microsoft Vidur (MLSys '24)**, phản hồi áp lực VRAM $\rho_t$ thật, kiến trúc 3 điểm móc sạch dễ giám sát và bước kiểm chứng mở rộng đa GPU (`1× / 2× / 4× A100`), hạ tầng mô phỏng đã hoàn toàn sẵn sàng để chuyển sang thảo luận **Mục 2.2.d (Làm rõ Giai đoạn 2 theo Thesis)**.
+Tài liệu này khép lại bộ **3 cột mốc nền tảng của Giai đoạn 1 (`Methodology_Resolution.md`, `Dataset_Benchmark_Resolution.md`, `Simulator_Resolution.md`)**. Với lõi phần cứng được bảo chứng bởi **Microsoft Vidur (MLSys '24)**, hàm proxy $O(1)$ tách sạch cho Scheduler, phản hồi áp lực VRAM $\rho_t$ thật, kiến trúc 3 điểm móc dễ giám sát và bước mở rộng đa GPU (`1× / 2× / 4× A100`), toàn bộ hạ tầng mô phỏng đã hoàn thiện khép kín và được kiểm định đối chiếu tại [Self_Review.md](file:///d:/Visual_Studio_Code_New/BTL/Project_Specialized_DACN/Docs/Methodology/Resolution/Self_Review.md).

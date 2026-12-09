@@ -135,12 +135,12 @@ Mọi nguồn dữ liệu (cả real-lifted lẫn bộ sinh tổng hợp) đều
 | Feature (`Methodology_Resolution.md`) | Trường nguồn từ `WorkflowIR` & Runtime | Quy tắc tính trực tuyến tại thời điểm $t$ |
 | :--- | :--- | :--- |
 | **1. Dependency / Readiness** | `parents`, `join_semantics` (`AND`/`OR`), $\mathcal{C}_t$ | Tính tập biên sẵn sàng $\mathcal{R}_t = \{v \notin \mathcal{C}_t : \text{đủ điều kiện cha}\}$. |
-| **2. Criticality (`C`)** | `children` (trong $\mathcal{I}_t$), `prompt_tokens`, $\hat{L}_{\text{out}} \rightarrow \hat{w}_v$; Empirical $\hat{d}_{\text{tool}}$ | Quy đổi token sang giây $\hat{w}_v$ qua mô hình chi phí GPU (Mục 2.2.c), tính đệ quy *Weighted Remaining Critical Path* trên $\mathcal{I}_t$. |
+| **2. Criticality (`C`)** | `children` (trong $\mathcal{I}_t$), `prompt_tokens`, $\hat{L}_{\text{out}} \rightarrow \hat{w}_v$; Empirical $\hat{d}_{\text{tool}}$ | Quy đổi `(L_in, L_out_est)` sang giây $\hat{w}_v$ bằng **hàm proxy giải tích bậc 2 $O(1)$** (khớp offline trên bảng `Vidur`, xem `Simulator_Resolution.md §3.1`), rồi tính đệ quy *Weighted Remaining Critical Path* trên $\mathcal{I}_t$. |
 | **3. Downstream Impact (`D`)** | `children` (trong $\mathcal{I}_t$), `parents`, $\mathcal{C}_t$ | Đếm số nút con mở khóa ngay lập tức (*fork* vs. *join*, TOPAS Eq. 11). |
 | **4. Workflow Progress (`P`)** | Tập $\mathcal{C}_t$, dịch vụ đã tích lũy $S_w(t)$ | Tự sinh động trong Simulator; ở *Full* tính $S_w/(S_w+\hat{R}_w)$, ở *Partial/Frontier* dùng $S_w(t)$ gắn dấu hệ số nhớ $\eta$. |
 | **5. Remaining Work (`R`)** | Tập nút đang chờ trong $\mathcal{I}_t$ và $\hat{w}_u$ | Tổng $\hat{w}_u$ (giây GPU) trên phần đồ thị quan sát được $\mathcal{I}_t$. |
 | **6. Waiting Time (`W`)** | `arrival_time_s` ($a_w$), thời điểm $t$, thời điểm vào hàng đợi | Tự sinh động trong Simulator: tuổi chờ cấp workflow $(t - \tau_w)/H_{\text{age}}$. |
-| **7. Uncertainty (`U`)** | `branch_prob`, `retry_prob`, *Empirical CDF* theo `tool_type`, tỷ lệ phần chưa lộ | Chuẩn hóa $U(r,t) \in [0, 1]$ từ `CV` thực nghiệm + *branch entropy* $H_{\text{branch}}$ + độ bất định phần chưa lộ. |
+| **7. Uncertainty (`U`)** | `branch_prob`, `retry_prob`, *Empirical CDF* theo `tool_type`, tỷ lệ phần chưa lộ | Tính tường minh $U(r,t) = \max\big(\frac{\text{CV}_{\text{emp}}}{1+\text{CV}_{\text{emp}}},\, U_{\text{struct}}\big) \in [0, 1]$ (theo `Methodology_Resolution.md §3.2.1`). |
 | **8. Cache / KV State** | *(Mở rộng tùy chọn)* `shared_prefix_tokens` | Cố định cấu hình KV nền giống nhau cho mọi scheduler theo quyết định `D3`. |
 
 ---

@@ -63,8 +63,22 @@ Thay vì *(1) Mượn chắp vá nguyên bản* (gây lệch thứ nguyên giây
 | | **4. Workflow Progress (`P`)** | Tiến độ đã hoàn thành của workflow $w$ chứa nút $v$: $P(w, t \mid \mathcal{I}_t) = \frac{S_w(t)}{S_w(t) + \hat{R}(w, t \mid \mathcal{I}_t)}$ dưới *Full DAG*; hoặc dùng chính dịch vụ/số bước đã tích lũy $S_w(t)$ kết hợp dấu hệ số có nhớ $\eta = -\text{Corr}(k, N-k)$ dưới *Partial / Frontier-only*. | **Continuum (§4.1 — hệ số $\eta$)**, **TOPAS (Eq. 4–6)**, **Autellix ([arXiv:2502.13965](https://arxiv.org/abs/2502.13965) — PLAS/ATLAS)**. | **Giữ song song với `R`:** Ở *Full DAG* chứng minh $P \approx 1 - R/W_w$ (dư thừa); ở *Partial / Frontier* chứng minh $S_w(t)$ là tín hiệu chắc chắn không bị nhiễu ước lượng. |
 | | **5. Remaining Work (`R`)** | **Tổng khối lượng ước lượng còn lại của workflow $w$:** $R(w, t \mid \mathcal{I}_t) = \sum_{u \in \text{Pending}_{\mathcal{I}_t}(w)} \hat{w}_u$ (tính bằng giây GPU; khi có phân phối phần dư dùng kỳ vọng có điều kiện $\mathbb{E}[Z_{w,u}(t)]$). | **SAGA (Eq. 9 — `work_remain`)**, **TOPAS (Eq. 4 — $Z_{i,v}$)**, **HexAGenT (§4.2)**. | • *Full:* Tổng phần còn lại của cả DAG.<br>• *Partial-$H$:* Tổng nút đang chờ trong cửa sổ $H$ tầng.<br>• *Frontier-only:* Tổng các nút sẵn sàng hiện tại của $w$ (hoặc $\hat{w}_v$). |
 | | **6. Waiting Time (`W`)** | **Tuổi chờ cấp Workflow (*Workflow-level Waiting / Elapsed*):** $W(w, t) = \frac{t - \tau_w}{H_{\text{age}}}$, trong đó $\tau_w$ là thời điểm workflow $w$ bắt đầu chờ (hoặc thời điểm đến $a_w$ của workflow) và $H_{\text{age}} > 0$ là hằng số chuẩn hóa thang thời gian già hóa (giây). | **TOPAS (Eq. 12 & Fig. 5)**, **HexAGenT (Eq. 2)**, **Continuum (§4.3)**. *(Loại $C_{\text{wait}}$ của FATE vì khác nghĩa).* | **Bất biến theo $\mathcal{I}_t$:** Luôn quan sát chính xác 100% ở mọi chế độ Full, Partial hay Frontier-only. |
-| **Nhóm 3: Biến điều biến thích nghi** *(Adaptive Meta-State)* | **7. Uncertainty (`U`)** | Đại lượng không thứ nguyên chuẩn hóa $U(r, t) \in [0, 1]$ phản ánh mức độ thiếu chắc chắn của các ước lượng tương lai cho request $r$ thuộc workflow $w$: kết hợp *(i)* độ biến thiên thực nghiệm của thời lượng/độ trễ công cụ (từ **Empirical CDF** không tham số / hệ số biến thiên $\text{CV} = \sigma/\mu$ với cơ chế cold-start), và *(ii)* độ bất định cấu trúc (entropy rẽ nhánh $H_{\text{branch}}(v) = -\sum_u P(v\to u)\log P(v\to u)$ hoặc tỷ lệ phần đồ thị chưa lộ). | **Continuum (§4.2 — Empirical CDF)**, **SAGA (§3.2, Table 10 — $P(v\to u)$ & CV)**, **CPM (1959 — §I.2)**. *(Khoảng trống mới: lần đầu đưa trực tiếp vào queue scheduling).* | • *Full tĩnh & nhiễu thấp:* $U \to 0$.<br>• *Partial / DAG động / CV cao:* $U \to 1$, kích hoạt cơ chế giảm tin vào ước lượng xa. |
+| **Nhóm 3: Biến điều biến thích nghi** *(Adaptive Meta-State)* | **7. Uncertainty (`U`)** | Đại lượng không thứ nguyên $U(r, t) = \max\big(U_{\text{time}}(r, t),\, U_{\text{struct}}(r, t)\big) \in [0, 1]$ tổng hợp bất định thời gian/tool ($U_{\text{time}}$ từ $\text{CV}_{\text{emp}}$) và bất định cấu trúc nhánh ($U_{\text{struct}}$ từ $H_{\text{branch}}$ hoặc phần chưa lộ) — xem công thức tường minh ở **Mục 3.2.1**. | **Continuum (§4.2 — Empirical CDF)**, **SAGA (§3.2, Table 10 — $P(v\to u)$ & CV)**, **CPM (1959 — §I.2)**. *(Khoảng trống mới: lần đầu đưa trực tiếp vào queue scheduling).* | • *Full tĩnh & nhiễu thấp:* $U \to 0$.<br>• *Partial / DAG động / CV cao:* $U \to 1$, kích hoạt cổng giảm suy $\exp(-\lambda_k U)$. |
 | **Nhóm 4: Tầng trực giao** *(Orthogonal Scope — cố định nền)* | **8. Cache / KV State** | Giữ cố định cấu hình KV-cache nền giống nhau cho mọi scheduler trong *Ablation* chính (không trộn thành biến điểm hàng đợi), chỉ mở rộng nếu khảo sát *confounder* ở bước phụ. | **KVFlow (§4–5: trực giao & giới hạn khi decode dài/tải cao)**, **Helium (Table 7)**, **FATE (Table 3: +1.41%)**. | Cố định nhất quán qua mọi mức thông tin để cô lập hiệu ứng thuần túy của lập lịch hàng đợi. |
+
+### 3.2.1. Công thức Tường minh & Cơ chế Tương tác của `Uncertainty U(r, t)`
+Để loại bỏ mọi mơ hồ khi hiện thực hóa, `Uncertainty U(r, t)` được định nghĩa tường minh gồm **2 thành phần bất định vật lý độc lập** của workflow AI agent:
+
+1. **Bất định Thời gian thực thi & Độ trễ Công cụ ($U_{\text{time}}$):** Phản ánh độ phân tán đuôi nặng của thời lượng xử lý nút và độ trễ công cụ $T_{\text{tool}}$ tích lũy trực tuyến qua *Empirical CDF* theo từng `tool_type` (kèm ngưỡng *cold-start* $K = 30\text{–}100$ mẫu đầu tiên như SAGA §3.3 & Continuum §4.2). Từ hệ số biến thiên thực nghiệm $\text{CV}_{\text{emp}}(r, t) = \hat{\sigma}/\hat{\mu} \in [0, \infty)$ (ví dụ SWE-Bench có $\text{CV} \approx 3.84$), ta dùng phép nén đơn điệu không tham số về $[0, 1)$:
+   $$U_{\text{time}}(r, t) = \frac{\text{CV}_{\text{emp}}(r, t)}{1 + \text{CV}_{\text{emp}}(r, t)} \in [0, 1)$$
+   *(Tính chất: $\text{CV}=0 \Rightarrow U_{\text{time}}=0$; $\text{CV}=1 \Rightarrow U_{\text{time}}=0.5$; $\text{CV}=3.84 \Rightarrow U_{\text{time}}\approx 0.79$; không cần hằng số chuẩn hóa tùy tiện).*
+2. **Bất định Cấu trúc Đồ thị & Nhánh động ($U_{\text{struct}}$):** Phản ánh mức độ không chắc chắn về đường đi tương lai của DAG (rẽ nhánh điều kiện, vòng lặp *retry*, hoặc nhánh chưa lộ dưới *Online Reveal*):
+   $$U_{\text{struct}}(r, t) = \begin{cases} \dfrac{H_{\text{branch}}(v)}{\log_2\!\big(\max\{2,\, \text{deg}_{\text{out}}(v)\}\big)} & \text{khi biết phân phối nhánh/retry (Partial/Dynamic)} \\[8pt] 1 - \text{revealed\_ratio}(w, t) & \text{khi vận hành ở chế độ Frontier-only} \end{cases} \in [0, 1]$$
+   trong đó $H_{\text{branch}}(v) = -\sum_u P(v \to u)\log_2 P(v \to u)$ là entropy Shannon của các nhánh con rời nút $v$ (tính cả nhánh *retry* nếu $p_{\text{retry}} > 0$).
+3. **Cách hai thành phần tương tác trong công thức tổng hợp & trong Scheduler:**
+   $$U(r, t) = \max\big(U_{\text{time}}(r, t),\; U_{\text{struct}}(r, t)\big) \in [0, 1]$$
+   - **Lý do dùng toán tử $\max$ (tương tác kiểu nút thắt — *bottleneck interaction*):** Các biến nhìn xa (`C`, `D`, `R`) chỉ đáng tin khi **đồng thời** cả cấu trúc nhánh phía sau lẫn độ trễ trên cạnh đều ổn định. Nếu lấy trung bình cộng $(U_{\text{time}}+U_{\text{struct}})/2$, một workflow có DAG tĩnh ($U_{\text{struct}}=0$) nhưng $T_{\text{tool}}$ cực kỳ bất định ($\text{CV}=3.8 \Rightarrow U_{\text{time}}\approx 0.79$) sẽ bị pha loãng xuống chỉ còn $0.395$. Toán tử $\max$ đảm bảo bất kỳ nguồn bất định nào vượt trội đều lập tức kích hoạt phản ứng thích nghi.
+   - **Tương tác trong Scheduler (Họ 2 — Mục 4.2):** $U(r,t)$ **không cộng trực tiếp vào điểm ưu tiên**, mà đi vào cổng giảm suy $w_k(U, \rho_t) = w_{k,0}(\rho_t)\exp(-\lambda_k U(r,t))$ cho $k \in \{C, D, R\}$, chủ động rút trọng số khỏi các ước lượng tương lai nhiễu (`C, D, R`) để chuyển quyền quyết định về các tín hiệu quan sát chắc chắn tại chỗ (`P` và `W`).
 
 ### 3.3. Quy tắc Chuẩn hóa Thứ nguyên trong Hàng đợi (*Intra-Queue Scale Normalization*)
 Tại mỗi thời điểm lập lịch $t$ với tập ứng viên sẵn sàng $\mathcal{R}_t$ (nếu $|\mathcal{R}_t| \le 1$ thì không cần xếp hạng), từng đại lượng thô $X \in \{C, D, P, R\}$ được chuẩn hóa không thứ nguyên về $[0, 1]$ trên $\mathcal{R}_t$:
@@ -136,7 +150,14 @@ Trong đó hai thành phần được định nghĩa tường minh như sau:
    $$\mathcal{L}(S) = \text{NormMeanWCT}(S) + \lambda \cdot \text{NormP95WCT}(S)$$
    - Trong đó $\text{NormMeanWCT}(S) = \left(\prod_{m=1}^{M} \frac{\text{MeanWCT}_m(S)}{\text{MeanWCT}_m(\text{FIFO})}\right)^{1/M}$ và $\text{NormP95WCT}(S) = \left(\prod_{m=1}^{M} \frac{\text{P95WCT}_m(S)}{\text{P95WCT}_m(\text{FIFO})}\right)^{1/M}$ tính trên $M$ kịch bản workload chuẩn (mặc định chọn $\lambda = 1.0$ để cân bằng đồng đều giữa tốc độ trung bình và đuôi P95).
    - **Lý do chọn P95 trong hàm tối ưu RART:** P95 ít nhiễu thống kê hơn P99 khi cỡ mẫu mỗi vòng chạy tối ưu vừa phải, giúp Bayesian Optimization hội tụ mượt và nhất quán.
-   - **Quy chuẩn báo cáo trên Tập Test:** Khi báo cáo kết quả cuối cùng trên Tập Test, luôn công bố đầy đủ bộ chỉ số: **Mean WCT**, **P95 WCT**, **P99 WCT**, **Workflow Throughput**, **SLR / NormWCT**, và **Scheduler Decision Overhead (µs/req)**.
+   - **Quy chuẩn báo cáo đầy đủ trên Tập Test (khớp 100% `Plan110.md §8.7` & nhấn mạnh yếu tố HPC):**
+     1. *Hiệu năng End-to-End Workflow:* **Mean WCT**, **P95 WCT**, **P99 WCT**, **Workflow Throughput**, và **SLR / NormWCT**.
+     2. *Hiệu năng Hạ tầng HPC (trích trực tiếp từ lõi `Vidur`):* **GPU Utilization / Batch Occupancy**, **KV-Cache Block Utilization & Preemption Count**, và **Request Queueing Delay (Mean & P95)**.
+     3. *Công bằng & Chống bỏ đói (*Fairness / Starvation*):* **Jain's Fairness Index** tính trên *Normalized Workflow Slowdown* ($\text{WCT}_w / \text{WCT}_w^{\text{isolated}}$) và **Max Workflow Slowdown**.
+     4. *Giao thức đo 3 chiều Overhead (trả lời trọn vẹn **RQ6 & H5**):*
+        - *(i) Compute Decision Latency (`µs/req`):* Đo trực tiếp bằng `time.perf_counter_ns()` trên cụm `extract_state() + score_queue()` theo từng kích thước DAG $v \in \{4, 8, 16, 32\}$ và độ dài hàng đợi $|\mathcal{R}_t|$.
+        - *(ii) Observability / Profiling Footprint:* Số lượng biến trạng thái cần theo dõi, truyền metadata và dự đoán trước (ví dụ Full-State cần dự đoán $\hat{L}_{\text{out}}, \hat{d}_{\text{tool}}, P_{\text{branch}}$ cho toàn bộ nút tương lai, trong khi $S_{\min}$ thu gọn tối thiểu).
+        - *(iii) Noise-Amplification / Fragility Cost:* Chứng minh ở Bước 3–4 rằng dưới *Partial Information + Nhiễu*, sử dụng Full-State nhiều biến nhiễu có thể cho hiệu năng **kém hơn** tập gọn $S_{\min} + U$ (*full information không phải điểm tối ưu* — khẳng định trực tiếp **H5**).
 
 3. **Phân tích mở rộng sau khi trục chính (b) hoàn tất — Mục tiêu (c) (*Pareto Regime Check*):**
    - Chỉ triển khai sau khi đã chốt xong và xác minh ổn định kết quả với mục tiêu **(b)**.
@@ -171,43 +192,57 @@ Sơ đồ dưới đây mô tả trình tự thực nghiệm khép kín từ chu
 
 ```mermaid
 flowchart TD
-    S0["Bước 0: Thiết lập Dataset, Simulator và Tách tập Calibration vs. Test (Mục 2.2.b-c)"]
-    S1["Bước 1: Chạy Bộ Baselines trên Test Set (FIFO, SJF, Autellix ATLAS/PLAS, HEFT Rank, Full-State RART)"]
-    S2["Bước 2: Feature Ablation bằng RART dưới Full DAG (Tối ưu L = NormMean + lambda*NormP95 -> Chốt tập lõi S_min)"]
+    S0["Bước 0: Thiết lập Dataset 3 tầng, Vidur Simulator và Tách tập Calibration vs. Test (Mục 2.2.b-c)"]
+    S1["Bước 1: Chạy 6 Baselines trên Test Set (FIFO, SJF, Req-Priority, Autellix, HEFT Rank, Full-State RART)"]
+    S15["Bước 1.5 (Phase A): Workload và Feature Characterization (Tương quan Spearman/Kendall với WCT và đo hệ số nhớ eta)"]
+    S2["Bước 2 (Phase B): Feature Ablation bằng RART dưới Full DAG (Tối ưu L = NormMean + lambda*NormP95 -> Chốt tập lõi S_min)"]
     S2b["Lớp phản biện 1: Swap Test cục bộ cho C và W (Xác nhận không thiên lệch định nghĩa)"]
-    S3["Bước 3: Stress-test Partial Info và DAG Động (Full -> Partial H-hop -> Frontier-only + Nhiễu + Quét CV tool)"]
-    S4["Bước 4: Đánh giá Giải thuật Chính - Adaptive Scheduler (S_min + U-Gating + rho_t trên 1x A100 80GB)"]
+    S3["Bước 3 (Phase C): Stress-test Partial Info và DAG Động (Full -> Partial H-hop -> Frontier-only + Nhiễu + Quét CV tool)"]
+    S4["Bước 4 (Phase D): Đánh giá Giải thuật Chính - Adaptive Scheduler (S_min + U-Gating + rho_t trên 1x A100 80GB)"]
     S45["Bước 4.5 (HPC Scalability): Mở rộng Cụm Đa GPU tách biệt 1x, 2x, 4x A100 (Data-Parallel + LOR, giữ nguyên S_min)"]
     S4b["Phân tích Mở rộng (sau Bước 4.5): Lớp phản biện 2 (Tiny MLP Cross-Check), TP=4 Llama-3-70B và Mục tiêu (c) Pareto"]
-    S5["Bước 5 (Phase E - Nếu đủ nguồn lực): External HTTP Queue Router trên vLLM/SGLang (Đo WCT thật và Routing Overhead)"]
+    S5["Bước 5 (Phase E - Giai đoạn Đồ án Tốt nghiệp): External HTTP Queue Router trên vLLM/SGLang (GPU thật)"]
 
     S0 --> S1
-    S1 --> S2
+    S1 --> S15
+    S15 --> S2
     S2 --> S2b
     S2b --> S3
     S3 --> S4
     S4 --> S45
     S45 --> S4b
-    S45 --> S5
+    S45 -.-> S5
 ```
 
 ### Tóm tắt Nhiệm vụ, Đầu ra & Câu hỏi Kiểm chứng theo từng Bước
 
 | Bước | Nhiệm vụ cốt lõi | Đối tượng so sánh chính | Câu hỏi / Giả thuyết (`Plan110.md`) được trả lời |
 | :--- | :--- | :--- | :--- |
-| **Bước 0** | Chuẩn bị Simulator, Dataset 3 tầng & tách riêng *Calibration Set* / *Test Set* (cố định seed & `manifest.json` kiểu FATE). | Thiết lập hạ tầng thực nghiệm. | Tiền đề Giai đoạn 1 (`Dataset_Benchmark_Resolution.md` & `Simulator_Resolution.md`). |
-| **Bước 1** | Chạy các mốc đối chứng chuẩn trên *Test Set*. | `FIFO`, `SJF`, `Autellix (ATLAS/PLAS)`, `HEFT Upward Rank`, `Full-State RART`. | **Claim A (RQ1, H1):** Workflow-level information có thực sự vượt trội request-level không? |
-| **Bước 2** | Chạy **RART Ablation** dưới *Full DAG* (từng feature đơn lẻ, *Leave-One-Out* từ Full, và *Forward Selection* chọn tập lõi $S_{\min}$); sau đó chạy **Lớp phản biện 1** (*Swap Test* cho `C` và `W`). | Các tập con $S \subseteq \{C,D,P,R,W\}$ vs. `Full-State` (kèm đồ thị hiệu năng vs. overhead). | **Claim B & C (RQ2, RQ3, RQ6, H2, H5):** Xác định $S_{\min}$ đạt $\ge 95\%$ lợi ích Full-State; kiểm chứng tính dư thừa của `P` vs. `R` ở Full DAG. |
-| **Bước 3** | Giảm dần thông tin (`Full → Partial H-hop → Frontier-only`), chạy trên **DAG động** (*LATS, ReAct, nhánh động/retry*), tiêm sai số ước lượng (`10%–30%`, `×0.5/×2.0`) và quét `CV` độ trễ tool (`0.5–3.0`). | `Full-State` vs. `S_min (Static-Weight)` vs. `Autellix / HEFT / SJF / FIFO`. | **Claim D (RQ4, H3):** Phơi bày suy giảm của trọng số tĩnh dưới thông tin thiếu và chứng minh `P` tách vai trò khỏi `R` khi `R` bị nhiễu. |
-| **Bước 4** | Kích hoạt **Adaptive `U`-Gating + Phản hồi áp lực phần cứng $\rho_t$ (KV-cache & batch pressure)** lên trên $S_{\min}$ trên cấu hình chuẩn `1× A100 80GB` (`Meta-Llama-3-8B`). | **Proposed Adaptive ($S_{\min} + U + \rho_t$)** vs. `S_min (Static-Weight)` vs. `Full-State` vs. toàn bộ Baselines. | **Claim E (RQ5, H3, H4):** Chứng minh giải thuật lập lịch thích nghi theo độ bất định và áp lực VRAM giữ vững hiệu năng trên DAG động & tải cao / `CV` cao. |
+| **Bước 0** | Chuẩn bị Vidur Simulator (3 điểm móc + Equivalence Test), Dataset 3 tầng & tách riêng *Calibration Set* / *Test Set* (`dataset_manifest.json`). | Thiết lập hạ tầng thực nghiệm. | Tiền đề Giai đoạn 1 (`Dataset_Benchmark_Resolution.md` & `Simulator_Resolution.md`). |
+| **Bước 1** | Chạy đầy đủ **6 mốc đối chứng chuẩn** trên *Test Set* (bổ sung Baseline 3 `Req-Priority` = SJF + request-level aging không biết DAG). | `FIFO`, `SJF`, `Req-Priority`, `Autellix (ATLAS/PLAS)`, `HEFT Upward Rank`, `Full-State RART`. | **Claim A (RQ1, H1):** Workflow-level information có vượt trội request-level (kể cả khi đã có request-level aging) không? |
+| **Bước 1.5** | **Phase A — Workload & Feature Characterization:** Phân tích log chạy Baseline để tính tương quan hạng *Spearman/Kendall* giữa từng feature (`C, D, P, R, W, U`) với WCT và đo trước hệ số có nhớ $\eta$ trên từng tập dữ liệu 3 tầng. | Tương quan định lượng từng State trên 3 tầng benchmark. | Trả lời trực tiếp **RQ1** & tạo dẫn nhập định lượng trước khi chạy Feature Ablation ở Bước 2. |
+| **Bước 2** | Chạy **RART Ablation** dưới *Full DAG* (từng feature đơn lẻ, *Leave-One-Out* từ Full, và *Forward Selection* chọn tập lõi $S_{\min}$); sau đó chạy **Lớp phản biện 1** (*Swap Test* cho `C` và `W`) và đo 3 chiều overhead. | Các tập con $S \subseteq \{C,D,P,R,W\}$ vs. `Full-State` (kèm đồ thị hiệu năng vs. overhead). | **Claim B & C (RQ2, RQ3, RQ6, H2, H5):** Xác định $S_{\min}$ đạt $\ge 95\%$ lợi ích Full-State; kiểm chứng tính dư thừa của `P` vs. `R` ở Full DAG. |
+| **Bước 3** | Giảm dần thông tin (`Full → Partial H-hop → Frontier-only`), chạy trên **DAG động** (*LATS, ReAct, nhánh động/retry*), tiêm sai số ước lượng (`10%–30%`, `×0.5/×2.0`) và quét `CV` độ trễ tool (`0.5–3.0`). | `Full-State` vs. `S_min (Static-Weight)` vs. `Autellix / HEFT / Req-Priority / SJF / FIFO`. | **Claim D (RQ4, H3, H5):** Phơi bày suy giảm & độ nhạy nhiễu của trọng số tĩnh/Full-State; chứng minh `P` tách vai trò khỏi `R` khi `R` bị nhiễu. |
+| **Bước 4** | Kích hoạt **Adaptive `U`-Gating + Phản hồi áp lực phần cứng $\rho_t$ (KV-cache & batch pressure)** lên trên $S_{\min}$ trên cấu hình chuẩn `1× A100 80GB` (`Meta-Llama-3-8B`). | **Proposed Adaptive ($S_{\min} + U + \rho_t$)** vs. `S_min (Static-Weight)` vs. `Full-State` vs. toàn bộ 6 Baselines. | **Claim E (RQ5, H3, H4):** Chứng minh giải thuật lập lịch thích nghi theo độ bất định và áp lực VRAM giữ vững hiệu năng trên DAG động & tải cao / `CV` cao. |
 | **Bước 4.5** | **Mở rộng Cụm Đa GPU HPC (*Multi-GPU Scalability Sweep*):** Giữ nguyên giải thuật & $S_{\min}$ (không chạy lại RART), nhân tỷ lệ lưu lượng và chạy tách biệt trên `1×`, `2×`, `4× A100 80GB` (Data-Parallel Global Priority Queue + `LOR` của Vidur; tùy chọn `TP=4` với `Llama-3-70B`). *(Sau đó mới chạy mở rộng Lớp 2 MLP & Pareto Mục tiêu (c)).* | **Proposed Adaptive + LOR** vs. `Baselines + LOR` trên 3 quy mô cụm `1 / 2 / 4 GPU`. | Đáp ứng trục `GPU count` (`Plan110.md §9`) và củng cố trực diện yêu cầu **hạ tầng tính toán hiệu năng cao (HPC)** của tên đề tài gốc. |
-| **Bước 5** | Đóng gói thuật toán Bước 4 thành **External HTTP Queue Router** (Client Tracking kiểu KVFlow) đặt trước vLLM/SGLang. | `Proposed External Router` vs. `vLLM/SGLang mặc định (FIFO)`. | Xác nhận tính khả thi thực tế (Phase E) và chứng minh *routing overhead* rất nhỏ (mục tiêu `< 1 ms/req` kiểu Helium §7.5). |
+| **Bước 5** | *(Định hướng kế thừa cho **Đồ án Tốt nghiệp — ĐATN**)* Đóng gói thuật toán Bước 4 thành **External HTTP Queue Router** (Client Tracking kiểu KVFlow) chạy trên phần cứng GPU thật (`vLLM / SGLang`). | `Proposed External Router` vs. `vLLM/SGLang mặc định`. | Nối tiếp tự nhiên từ Đồ án Chuyên ngành (thuần Simulator chuẩn xác) sang triển khai thực tế ở Đồ án Tốt nghiệp. |
+
+### Bảng Ánh xạ 1–1 Thuật ngữ Giai đoạn (Chống rối giữa 3 Tài liệu)
+
+| `Plan110.md` (§7 & §13) | `Methodology_Resolution.md` (§6) | `Simulator_Resolution.md` (§4) |
+| :--- | :--- | :--- |
+| Giai đoạn 1 (Formalize & Simulator) | Bước 0 | Chặng 1 (Cài Vidur + 3 Hook + Equivalence Test) |
+| Giai đoạn 2 (Baselines) | Bước 1 (6 Baselines) | Chặng 2 (`1× A100`, `Llama-3-8B`) |
+| Phase A / Giai đoạn 3a (Characterization) | Bước 1.5 | Chặng 2 |
+| Phase B / Giai đoạn 3b (Feature Ablation) | Bước 2 + Lớp phản biện 1 | Chặng 2 (RART song song 8–12 workers) |
+| Phase C–D / Giai đoạn 4–5 (Partial, Adaptive, Stress-test) | Bước 3 → Bước 4 → Bước 4.5 (HPC Multi-GPU) | Chặng 2 → Chặng 3 (`1×/2×/4× A100`, mở rộng) |
+| Phase E / Giai đoạn 6 (Real Serving Prototype) | Bước 5 *(Chuyển sang Đồ án Tốt nghiệp)* | Triển khai thực tế `vLLM / SGLang` (ĐATN) |
 
 ---
 
-## 7. Bảng Chốt Quyết định Cột mốc (`D1–D9`)
+## 7. Bảng Chốt Quyết định Cột mốc (`D1–D10`)
 
-Bảng dưới đây khóa lại toàn bộ **9 quyết định phương pháp luận** làm chuẩn tham chiếu bất biến cho các bước kế tiếp:
+Bảng dưới đây khóa lại toàn bộ **10 quyết định phương pháp luận** làm chuẩn tham chiếu bất biến cho các bước kế tiếp:
 
 | Mã | Hạng mục | Quyết định đã chốt |
 | :-: | :--- | :--- |
@@ -220,6 +255,7 @@ Bảng dưới đây khóa lại toàn bộ **9 quyết định phương pháp l
 | **D7** | **Hàm mục tiêu chuẩn** | Dùng **Mục tiêu (b) với đuôi P95**: $\mathcal{L}(S) = \text{NormMeanWCT}(S) + \lambda \cdot \text{NormP95WCT}(S)$ (trung bình hình học kiểu FATE; báo cáo Test in đủ Mean, P95, P99). Chỉ làm **Mục tiêu (c) Pareto** sau khi (b) hoàn tất ổn định. |
 | **D8** | **Khóa phản biện** | Triển khai **Lớp khóa 1** (*Swap Test* cục bộ cho `C` và `W`) trước trong Bước 2; **Lớp khóa 2** (*Tiny MLP Cross-Check*) triển khai sau Bước 4.5 khi trục chính đã ổn định. |
 | **D9** | **Củng cố Yếu tố HPC & Đa GPU** | Gắn trực tiếp áp lực VRAM KV-cache & batch pressure từ `Vidur` vào $\rho_t$ (không coi GPU là hộp đen); chạy trục chính trên `1× A100 80GB` (`Meta-Llama-3-8B`) và chạy tách biệt **Bước 4.5** mở rộng trên `1× / 2× / 4× A100` (Data-Parallel + `LOR`, tùy chọn `TP=4` với `Llama-3-70B`). |
+| **D10** | **Chuẩn hóa `U`, Metrics, Baselines & Phạm vi ĐACN/ĐATN** | Chốt công thức tường minh $U = \max(U_{\text{time}}, U_{\text{struct}})$; bổ sung Baseline 3 `Req-Priority`, Bước 1.5 Characterization, 4 metrics HPC/Fairness và giao thức đo 3 chiều overhead cho RQ6/H5; khóa phạm vi Đồ án Chuyên ngành hoàn thiện trọn vẹn trên Simulator `Vidur`, chuyển Phase E (*External Router trên vLLM/SGLang*) sang **Đồ án Tốt nghiệp (ĐATN)**. |
 
 ---
 
