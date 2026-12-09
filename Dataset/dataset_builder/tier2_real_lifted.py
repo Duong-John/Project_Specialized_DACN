@@ -79,19 +79,19 @@ def _lift_single_wfinstance(
         )
 
     # Assign heterogeneous Continuum tool profiles (swe_bench CV=3.84 vs bfcl_v4 CV=1.11)
-    # deterministically across edges so per-tool_type Empirical CDF differentiates uncertainty
+    # consistently PER SOURCE NODE so all outgoing edges of one node share the same tool
+    # uncertainty regime (preserves crisp U_time contrast under R6 max-CV aggregation).
     swe_prof = CONTINUUM_TOOL_PROFILES["swe_bench"]
     bfcl_prof = CONTINUUM_TOOL_PROFILES["bfcl_v4"]
 
     edges_ir: List[EdgeIR] = []
-    edge_counter = 0
-    for orig_src in inst.nodes:
+    for src_idx, orig_src in enumerate(inst.nodes):
         src_cid = orig_to_compact[orig_src]
+        role_checksum = sum(ord(ch) for ch in inst.roles[orig_src])
+        use_swe = ((role_checksum + src_idx) % 2) == 0
+        prof = swe_prof if use_swe else bfcl_prof
         for orig_dst in inst.children[orig_src]:
             dst_cid = orig_to_compact[orig_dst]
-            role_checksum = sum(ord(ch) for ch in inst.roles[orig_src])
-            use_swe = ((role_checksum + edge_counter) % 2) == 0
-            prof = swe_prof if use_swe else bfcl_prof
             delay = float(
                 sample_lognormal_tool_delay(
                     mean_s=prof.mean_s,
@@ -111,7 +111,6 @@ def _lift_single_wfinstance(
                     tool_delay_true_s=round(delay, 6),
                 )
             )
-            edge_counter += 1
 
     return WorkflowIR(
         workflow_id=workflow_id,
@@ -155,7 +154,8 @@ def generate_tier2_workflows(
 
         for load_rho in config.load_levels:
             scenario_id = f"t2_{topo_group}_{family}_rho{str(load_rho).replace('.', 'p')}"
-            rng = np.random.default_rng(config.seed_for(split, 300 + scenario_counter))
+            scenario_seed = config.seed_for(split, 300 + scenario_counter)
+            rng = np.random.default_rng(scenario_seed)
             scenario_counter += 1
 
             n_wf = config.workflows_per_scenario
@@ -174,9 +174,10 @@ def generate_tier2_workflows(
                     config=config,
                     rng=rng,
                 )
+                wf.metadata["scenario_seed"] = scenario_seed
                 wf_list.append(wf)
 
-            avg_gpu_work = float(np.mean([wf.total_proxy_gpu_work_s() for wf in wf_list]))
+            avg_gpu_work = float(np.mean([wf.expected_proxy_gpu_work_s() for wf in wf_list]))
             arrivals = burstgpt.generate_arrival_times(
                 split=split,
                 num_workflows=n_wf,
@@ -185,7 +186,7 @@ def generate_tier2_workflows(
                 arrival_mode="bursty",
                 rng=rng,
             )
-            for wf, arr_t in zip(wf_list, arrivals):
+            for wf, arr_t in zip(wf_list, arrivals, strict=True):
                 wf.arrival_time_s = round(float(arr_t), 6)
                 wf.validate(
                     max_context_len=config.max_context_len,

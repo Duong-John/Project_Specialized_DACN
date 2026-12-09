@@ -46,10 +46,15 @@ class ToolCallCompleteEvent(BaseEvent):
         self._obs_wrapper.on_tool_observed(
             self._unlock.tool_type, self._unlock.tool_delay_true_s
         )
-        # 2. Mark node as in-flight and revealed in DAG manager
-        self._dag_manager.on_tool_call_complete(
-            self._unlock.workflow_id, self._unlock.node_id
+        # 2. Record edge arrival and unlock child node iff join semantics are satisfied
+        should_submit, finished_wf = self._dag_manager.on_tool_call_complete(
+            self.time, self._unlock
         )
+        if finished_wf is not None:
+            self._obs_wrapper.on_workflow_completed(finished_wf)
+        if not should_submit:
+            return []
+
         # 3. Create native Vidur Request and submit via native RequestArrivalEvent
         req = Request(
             arrived_at=self.time,

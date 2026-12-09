@@ -17,6 +17,25 @@ from typing import Dict, List, Tuple
 # Default repository root inferred from Dataset/dataset_builder/config.py
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
+# Provenance URLs / release tags recorded in dataset_manifest.json (Dataset_Benchmark_Resolution §4)
+RAW_SOURCE_PROVENANCE: Dict[str, Dict[str, str]] = {
+    "burstgpt": {
+        "name": "BurstGPT (v2.0 / BurstGPT_3.csv)",
+        "url": "https://github.com/HPMLL/BurstGPT",
+        "release_tag": "v2.0",
+    },
+    "wfinstances": {
+        "name": "WfCommons WfInstances (WfFormat 1.6)",
+        "url": "https://github.com/wfcommons/WfInstances",
+        "release_tag": "main",
+    },
+    "vidur": {
+        "name": "Microsoft Vidur (MLSys '24)",
+        "url": "https://github.com/microsoft/vidur",
+        "release_tag": "main",
+    },
+}
+
 
 @dataclass(frozen=True)
 class ToolProfile:
@@ -160,6 +179,11 @@ class DatasetConfig:
 
     def seed_for(self, split: str, offset: int) -> int:
         """Return a deterministic, split-disjoint integer seed."""
+        if not (0 <= offset < 1000):
+            raise ValueError(
+                f"Seed offset {offset} out of disjoint range [0, 1000) "
+                f"(calib_base={self.calib_seed_base}, test_base={self.test_seed_base})."
+            )
         if split == "calibration":
             return self.calib_seed_base + offset
         if split == "test":

@@ -139,6 +139,15 @@ def parse_args() -> argparse.Namespace:
         help="In `--stage extensions`, also run optional 4x A100 TP=4 Meta-Llama-3-70B sweep.",
     )
     parser.add_argument(
+        "--load-multiplier-70b",
+        type=float,
+        default=4.5,
+        help=(
+            "Arrival rate multiplier for optional 4x A100 TP=4 Meta-Llama-3-70B sweep "
+            "(default: 4.5, scaled down from 8B 14.0x to avoid 100%% queue collapse)."
+        ),
+    )
+    parser.add_argument(
         "--dataset-dir",
         type=Path,
         default=DATASET_PROCESSED_DIR,
@@ -504,7 +513,7 @@ def stage_equivalence(
         num_flat_requests=100,
     )
 
-    # Benchmark 1 realistic Tier-1 200-workflow scenario for 9800X3D speed profiling (with event cache)
+    # Benchmark 1 realistic Tier-1 200-workflow scenario at operating load M_batch (with event cache)
     calib_scens = discover_scenarios(args.dataset_dir, "calibration", quick=True)
     bench_sid, bench_path = next(iter(calib_scens.items()))
     raw_wfs = load_workflows_jsonl(bench_path)
@@ -514,6 +523,7 @@ def stage_equivalence(
         runtime_cfg=runtime_cfg,
         obs_mode=ObservationMode("full"),
         policy_cfg=PolicyConfig(policy_name="family2"),
+        arrival_rate_scale=float(args.load_multiplier),
     )
     res = sim.run()
     bench_metrics = compute_run_metrics(res, PolicyConfig(policy_name="family2"), bench_sid)
@@ -542,6 +552,7 @@ def stage_equivalence(
         "validation_gate": gate,
         "speed_benchmark": {
             "scenario_id": bench_sid,
+            "load_multiplier": float(args.load_multiplier),
             "num_workflows": bench_metrics["num_workflows"],
             "wall_clock_s": bench_metrics["wall_clock_s"],
             "amortized_online_overhead_us": bench_metrics["mean_decision_overhead_us"],
@@ -835,24 +846,54 @@ def stage_step2_ablation(
                     all_test_rows.append(r)
                 return prev_cfg, prev_closs, prev_tloss, prev_tnm
 
-            print(f"  -> RART [{label}] features={feats} (C={c_var}, W={w_var})...", flush=True)
-            res = tune_family2_rart(
-                study_name=label,
-                active_features=feats,
-                calib_scenarios=calib_scens,
-                fifo_calib_metrics=fifo_calib,
-                sim_params=sim_params,
-                runtime_cfg=runtime_cfg,
-                obs_mode=obs_full,
-                c_variant=c_var,
-                w_variant=w_var,
-                n_trials=trials,
-                arrival_rate_scale=load_mult,
-                executor=pool,
-                max_workflows=max_wfs,
-            )
+            if len(feats) == 1:
+                # Exact 1-trial monotone shortcut: any single positive weight w_f > 0 (or theta_w > 0)
+                # yields the identical strict queue order under Family-2 without U-gating / rho_t.
+                f0 = feats[0]
+                print(
+                    f"  -> RART [{label}] features={feats} (C={c_var}, W={w_var}) "
+                    f"[1-trial exact monotone shortcut]...",
+                    flush=True,
+                )
+                best_cfg = PolicyConfig(
+                    policy_name="family2",
+                    active_features=feats,
+                    w_low={f0: 1.0} if f0 != "W" else {},
+                    w_high={f0: 1.0} if f0 != "W" else {},
+                    theta_w=1.0 if f0 == "W" else 0.0,
+                    use_u_gating=False,
+                    use_load_adaptation=False,
+                    use_p_eta_flip=True,
+                    c_variant=c_var,
+                    w_variant=w_var,
+                )
+                calib_m = evaluate_policy_across_scenarios(
+                    calib_scens, sim_params, runtime_cfg, obs_full, best_cfg,
+                    arrival_rate_scale=load_mult, executor=pool, max_workflows=max_wfs,
+                )
+                best_calib_loss, _, _ = compute_rart_objective(calib_m, fifo_calib, lam_p95=1.0)
+            else:
+                print(f"  -> RART [{label}] features={feats} (C={c_var}, W={w_var})...", flush=True)
+                res = tune_family2_rart(
+                    study_name=label,
+                    active_features=feats,
+                    calib_scenarios=calib_scens,
+                    fifo_calib_metrics=fifo_calib,
+                    sim_params=sim_params,
+                    runtime_cfg=runtime_cfg,
+                    obs_mode=obs_full,
+                    c_variant=c_var,
+                    w_variant=w_var,
+                    n_trials=trials,
+                    arrival_rate_scale=load_mult,
+                    executor=pool,
+                    max_workflows=max_wfs,
+                )
+                best_cfg = res.best_policy_cfg
+                best_calib_loss = res.best_loss
+
             test_m = evaluate_policy_across_scenarios(
-                test_scens, sim_params, runtime_cfg, obs_full, res.best_policy_cfg,
+                test_scens, sim_params, runtime_cfg, obs_full, best_cfg,
                 arrival_rate_scale=load_mult, executor=pool, max_workflows=max_wfs,
             )
             t_loss, t_nm, t_np95 = compute_rart_objective(test_m, fifo_test, lam_p95=1.0)
@@ -863,14 +904,14 @@ def stage_step2_ablation(
                 "features": list(feats),
                 "c_variant": c_var,
                 "w_variant": w_var,
-                "calib_loss": round(res.best_loss, 6),
+                "calib_loss": round(best_calib_loss, 6),
                 "test_loss": round(t_loss, 6),
                 "test_norm_mean_wct": round(t_nm, 6),
                 "test_norm_p95_wct": round(t_np95, 6),
                 "mean_decision_overhead_us": round(mean_ov, 4),
                 "p95_decision_overhead_us": round(p95_ov, 4),
-                "observability_footprint": res.best_policy_cfg.observability_footprint(),
-                "best_policy_cfg": res.best_policy_cfg.to_dict(),
+                "observability_footprint": best_cfg.observability_footprint(),
+                "best_policy_cfg": best_cfg.to_dict(),
             }
             ablation_records.append(rec_entry)
             for sid, rec in sorted(test_m.items()):
@@ -878,14 +919,14 @@ def stage_step2_ablation(
                 r["policy_label"] = label
                 all_test_rows.append(r)
             evaluated_cache[cache_key] = (
-                res.best_policy_cfg,
-                res.best_loss,
+                best_cfg,
+                best_calib_loss,
                 t_loss,
                 t_nm,
                 rec_entry,
                 test_m,
             )
-            return res.best_policy_cfg, res.best_loss, t_loss, t_nm
+            return best_cfg, best_calib_loss, t_loss, t_nm
 
         # 1. Full-State reference
         full_cfg, full_calib_loss, full_test_loss, _ = _tune_and_eval("full_5", all_5)
@@ -983,6 +1024,14 @@ def stage_step3_partial_stress(
         s_min_full_cfg = PolicyConfig("family2", active_features=s_min_full)
         full_cfg = PolicyConfig("family2", active_features=("C", "D", "P", "R", "W"))
 
+    b1_file = args.results_dir / "Full_DAG" / "step1_baselines" / "tuned_baselines.json"
+    b1_cfgs = _load_json(b1_file) if b1_file.exists() else {}
+    req_prio_cfg = (
+        _policy_cfg_from_dict(b1_cfgs["req_priority"])
+        if "req_priority" in b1_cfgs
+        else PolicyConfig("req_priority")
+    )
+
     calib_scens = discover_scenarios(
         args.dataset_dir, "calibration", quick=args.quick, for_calibration_tuning=True
     )
@@ -1045,6 +1094,7 @@ def stage_step3_partial_stress(
         eval_policies = {
             "fifo": PolicyConfig("fifo"),
             "sjf": PolicyConfig("sjf"),
+            "req_priority": req_prio_cfg,
             "autellix": PolicyConfig("autellix"),
             "heft": PolicyConfig("heft"),
             "full_state_static": full_cfg,
@@ -1081,6 +1131,8 @@ def stage_step3_partial_stress(
         {
             "load_multiplier": load_mult,
             "batch_size_cap": int(runtime_cfg.batch_size_cap),
+            "rart_trials": trials,
+            "max_workflows": max_wfs,
             "s_min_full": list(s_min_full),
             "s_min_partial": list(s_min_partial),
             "s_min_partial_static_policy": s_min_partial_cfg.to_dict(),
@@ -1102,14 +1154,28 @@ def stage_step4_adaptive(
     max_wfs = _effective_max_workflows(args)
     load_mult = float(args.load_multiplier)
 
+    s3_file = args.results_dir / "Partial_DAG" / "step3_partial_stress" / "s_min_partial.json"
+    s3_data: Optional[Dict[str, Any]] = _load_json(s3_file) if s3_file.exists() else None
     if args.features:
         s_min_partial = tuple(args.features)
+    elif s3_data is not None:
+        s_min_partial = tuple(s3_data["s_min_partial"])
     else:
-        s3_file = args.results_dir / "Partial_DAG" / "step3_partial_stress" / "s_min_partial.json"
-        if s3_file.exists():
-            s_min_partial = tuple(_load_json(s3_file)["s_min_partial"])
-        else:
-            s_min_partial = ("C", "P", "R", "W")
+        s_min_partial = ("C", "P", "R", "W")
+
+    reused_static_cfg: Optional[PolicyConfig] = None
+    static_trials_target = min(40, trials)
+    if (
+        not args.features
+        and s3_data is not None
+        and "s_min_partial_static_policy" in s3_data
+        and float(s3_data.get("load_multiplier", -1.0)) == load_mult
+        and int(s3_data.get("batch_size_cap", -1)) == int(runtime_cfg.batch_size_cap)
+        and s3_data.get("max_workflows", "__missing__") == max_wfs
+        and int(s3_data.get("rart_trials", -1)) == static_trials_target
+        and tuple(s3_data["s_min_partial_static_policy"].get("active_features", ())) == s_min_partial
+    ):
+        reused_static_cfg = _policy_cfg_from_dict(s3_data["s_min_partial_static_policy"])
 
     b1_file = args.results_dir / "Full_DAG" / "step1_baselines" / "tuned_baselines.json"
     b1_cfgs = _load_json(b1_file) if b1_file.exists() else {}
@@ -1140,12 +1206,22 @@ def stage_step4_adaptive(
             calib_scens, sim_params, runtime_cfg, obs_train, PolicyConfig("fifo"),
             arrival_rate_scale=load_mult, executor=pool, max_workflows=max_wfs,
         )
-        static_res = tune_family2_rart(
-            "step4_static_smin_partial", s_min_partial, calib_scens, fifo_calib,
-            sim_params, runtime_cfg, obs_train,
-            use_u_gating=False, use_load_adaptation=False,
-            n_trials=min(40, trials), arrival_rate_scale=load_mult, executor=pool, max_workflows=max_wfs,
-        )
+        if reused_static_cfg is not None:
+            print(
+                f"  -> Reusing exact static S_min^Partial policy from Step 3 "
+                f"(identical features={s_min_partial}, trials={static_trials_target}, "
+                f"M_batch={load_mult}x, cap={runtime_cfg.batch_size_cap}).",
+                flush=True,
+            )
+            static_policy_cfg = reused_static_cfg
+        else:
+            static_res = tune_family2_rart(
+                "step4_static_smin_partial", s_min_partial, calib_scens, fifo_calib,
+                sim_params, runtime_cfg, obs_train,
+                use_u_gating=False, use_load_adaptation=False,
+                n_trials=static_trials_target, arrival_rate_scale=load_mult, executor=pool, max_workflows=max_wfs,
+            )
+            static_policy_cfg = static_res.best_policy_cfg
         adaptive_res = tune_family2_rart(
             "step4_proposed_adaptive", s_min_partial, calib_scens, fifo_calib,
             sim_params, runtime_cfg, obs_train,
@@ -1160,7 +1236,7 @@ def stage_step4_adaptive(
             "autellix": PolicyConfig("autellix"),
             "heft": PolicyConfig("heft"),
             "full_state_static": full_cfg,
-            "s_min_partial_static": static_res.best_policy_cfg,
+            "s_min_partial_static": static_policy_cfg,
             "proposed_adaptive": adaptive_res.best_policy_cfg,
         }
 
@@ -1168,6 +1244,7 @@ def stage_step4_adaptive(
         summary: Dict[str, Any] = {}
 
         for regime_name, obs_eval in (
+            ("full_clean", ObservationMode("full", "none", 0.0)),
             ("partial_h1_n30", ObservationMode("partial_h1", "multiplicative", 0.30)),
             ("frontier_n30", ObservationMode("frontier_only", "multiplicative", 0.30)),
         ):
@@ -1208,7 +1285,8 @@ def stage_step4_adaptive(
             "batch_size_cap": int(runtime_cfg.batch_size_cap),
             "s_min_partial": list(s_min_partial),
             "proposed_adaptive_policy": adaptive_res.best_policy_cfg.to_dict(),
-            "static_s_min_partial_policy": static_res.best_policy_cfg.to_dict(),
+            "static_s_min_partial_policy": static_policy_cfg.to_dict(),
+            "reused_static_from_step3": reused_static_cfg is not None,
             "summary": summary,
         },
         out_dir / "proposed_adaptive_policy.json",
@@ -1233,6 +1311,14 @@ def stage_step4_5_hpc_scalability(
         proposed_cfg = PolicyConfig("family2", active_features=feats, use_u_gating=True, use_load_adaptation=True)
         static_cfg = PolicyConfig("family2", active_features=feats)
 
+    b1_file = args.results_dir / "Full_DAG" / "step1_baselines" / "tuned_baselines.json"
+    b1_cfgs = _load_json(b1_file) if b1_file.exists() else {}
+    req_prio_cfg = (
+        _policy_cfg_from_dict(b1_cfgs["req_priority"])
+        if "req_priority" in b1_cfgs
+        else PolicyConfig("req_priority")
+    )
+
     test_scens = discover_scenarios(args.dataset_dir, "test", quick=args.quick)
     max_wfs = _effective_max_workflows(args)
     load_mult = float(args.load_multiplier)
@@ -1241,6 +1327,7 @@ def stage_step4_5_hpc_scalability(
     policies = {
         "fifo": PolicyConfig("fifo"),
         "sjf": PolicyConfig("sjf"),
+        "req_priority": req_prio_cfg,
         "autellix": PolicyConfig("autellix"),
         "heft": PolicyConfig("heft"),
         "s_min_partial_static": static_cfg,
@@ -1386,16 +1473,22 @@ def stage_extensions(
                 "policy": res.best_policy_cfg.to_dict(),
             }
 
-        # 2. Defense Layer 2: Tiny MLP (CMA-ES) on S_min^Partial vs Full-5
+        # 2. Defense Layer 2: Tiny MLP (CMA-ES, hidden_dim=4 -> 37 params) on S_min^Partial vs Full-5
+        mlp_hidden = 4
+        mlp_max_evals = 20 if args.quick else max(trials * 3, 150)
         for lbl, feats in (
             ("mlp_s_min_partial", s_min_partial),
             ("mlp_full_5", ("C", "D", "P", "R", "W")),
         ):
-            print(f"  -> Layer 2 Tiny MLP CMA-ES [{lbl}]...", flush=True)
+            print(
+                f"  -> Layer 2 Tiny MLP CMA-ES [{lbl}] (H={mlp_hidden}, max_evals={mlp_max_evals})...",
+                flush=True,
+            )
             mlp_res = tune_tiny_mlp_cmaes(
                 lbl, feats, calib_scens, fifo_calib,
                 sim_params, runtime_cfg, obs_p1,
-                max_evals=20 if args.quick else max(trials, 60),
+                hidden_dim=mlp_hidden,
+                max_evals=mlp_max_evals,
                 arrival_rate_scale=load_mult, executor=pool, max_workflows=max_wfs,
             )
             tm = evaluate_policy_across_scenarios(
@@ -1405,6 +1498,9 @@ def stage_extensions(
             loss, nm, np95 = compute_rart_objective(tm, fifo_test, lam_p95=1.0)
             ext_summary["layer2_tiny_mlp"][lbl] = {
                 "features": list(feats),
+                "hidden_dim": mlp_hidden,
+                "max_evals": mlp_max_evals,
+                "calib_loss": round(mlp_res.best_loss, 6),
                 "test_loss": round(loss, 6),
                 "test_norm_mean_wct": round(nm, 6),
                 "test_norm_p95_wct": round(np95, 6),
@@ -1412,7 +1508,12 @@ def stage_extensions(
 
         # 3. Optional 4x A100 TP=4 Meta-Llama-3-70B sweep
         if args.include_70b:
-            print("  -> Optional 4x A100 TP=4 Meta-Llama-3-70B validation...", flush=True)
+            load_mult_70b = float(args.load_multiplier_70b)
+            print(
+                f"  -> Optional 4x A100 TP=4 Meta-Llama-3-70B validation "
+                f"(M_batch_70b={load_mult_70b}x)...",
+                flush=True,
+            )
             cfg_70b = VidurRuntimeConfig(
                 device="a100",
                 network_device="a100_pairwise_nvlink",
@@ -1430,14 +1531,15 @@ def stage_extensions(
             )
             f70 = evaluate_policy_across_scenarios(
                 test_scens, sim_params, cfg_70b, obs_p1, PolicyConfig("fifo"),
-                arrival_rate_scale=load_mult, executor=pool, max_workflows=max_wfs,
+                arrival_rate_scale=load_mult_70b, executor=pool, max_workflows=max_wfs,
             )
             p70 = evaluate_policy_across_scenarios(
                 test_scens, sim_params, cfg_70b, obs_p1, prop_cfg,
-                arrival_rate_scale=load_mult, executor=pool, max_workflows=max_wfs,
+                arrival_rate_scale=load_mult_70b, executor=pool, max_workflows=max_wfs,
             )
             loss70, nm70, np95_70 = compute_rart_objective(p70, f70, lam_p95=1.0)
             ext_summary["llama3_70b_tp4"] = {
+                "load_multiplier_70b": load_mult_70b,
                 "test_loss": round(loss70, 6),
                 "test_norm_mean_wct": round(nm70, 6),
                 "test_norm_p95_wct": round(np95_70, 6),

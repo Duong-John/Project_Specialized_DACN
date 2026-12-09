@@ -244,7 +244,7 @@ class ObservationWrapper:
         self._wf_snapshot_cache: Dict[
             str,
             Tuple[
-                Tuple[int, int, int, int, str, int],
+                Tuple[int, int, int, int, int, str, int],
                 float,
                 Dict[str, float],
                 Dict[str, float],
@@ -265,7 +265,7 @@ class ObservationWrapper:
     def _visible_nodes(self, wf: WorkflowRuntimeState) -> Set[str]:
         """Project DAG onto observation window I_t (full, partial_h1, partial_h2, frontier_only)."""
         if self._obs_mode.mode == "full":
-            return set(wf.nodes.keys())
+            return set(wf.nodes.keys()) - wf.pruned_nodes
 
         vis: Set[str] = set(wf.revealed_nodes)
         hops = self._obs_mode.horizon_hops
@@ -278,7 +278,7 @@ class ObservationWrapper:
             for u in frontier:
                 for e in wf.outgoing_edges.get(u, ()):
                     dst = str(e["dst"])
-                    if dst not in vis:
+                    if dst not in vis and dst not in wf.pruned_nodes:
                         vis.add(dst)
                         next_layer.add(dst)
             if not next_layer:
@@ -336,8 +336,8 @@ class ObservationWrapper:
             if vis_out:
                 cv_emp = max(self.tool_stats.estimate_cv(str(e["tool_type"])) for e in vis_out)
             else:
-                # Sink node or no outgoing tool call -> fallback to global CV only if workflow uses tools
-                cv_emp = self.tool_stats.global_cv() if wf.edges else 0.0
+                # Sink node or no outgoing tool call -> fallback to global empirical CV
+                cv_emp = self.tool_stats.global_cv()
 
         u_time = cv_emp / (1.0 + cv_emp) if cv_emp > 0.0 else 0.0
 
@@ -543,13 +543,12 @@ class ObservationWrapper:
             w_hat_v = self._node_proxy_w_hat(wf, node_id)
 
             if need_snapshot:
-                uses_tool = (c_uses_tool_stats and bool(wf.edges)) or (
-                    need_u and (is_frontier or bool(wf.edges))
-                )
+                uses_tool = (c_uses_tool_stats and bool(wf.edges)) or need_u
                 t_key = t_ver if uses_tool else 0
                 sig = (
                     len(wf.completed_nodes),
                     len(wf.revealed_nodes),
+                    len(wf.pruned_nodes),
                     t_key,
                     h_key,
                     c_var,
@@ -604,11 +603,12 @@ class ObservationWrapper:
             else:
                 w_norm = max(0.0, current_time - wf.arrival_time_s) / h_age
 
-            # Autellix critical-path attained service (past-only)
-            autellix_att = max(
+            # Autellix critical-path attained service (past-only, including own prior retries)
+            parent_att = max(
                 (wf.node_cp_attained_s.get(p, 0.0) for p in wf.nodes[node_id].get("parents", [])),
                 default=0.0,
             )
+            autellix_att = max(parent_att, wf.node_cp_attained_s.get(node_id, 0.0))
 
             feats.append(
                 CandidateFeatures(

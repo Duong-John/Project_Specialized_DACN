@@ -97,6 +97,10 @@ def _resolve_selection(raw_values: List[str], all_values: List[str]) -> List[str
 
 def main() -> int:
     args = parse_args()
+    if args.workflows_per_scenario <= 0:
+        raise ValueError(
+            f"--workflows-per-scenario must be positive (got {args.workflows_per_scenario})"
+        )
     config = DatasetConfig(workflows_per_scenario=args.workflows_per_scenario)
     if args.out_dir is not None:
         config.output_dir = args.out_dir.resolve()
@@ -195,6 +199,7 @@ def main() -> int:
             _export_tier_map("tier3_dynamic_agentic", split_name, t3_map)
             print(f"     Done: {len(t3_map)} scenarios")
 
+    is_partial_run = (set(splits) != {"calibration", "test"}) or (set(tiers) != {"1", "2", "3"})
     params_path = write_simulator_params(
         config=config,
         proxy=proxy,
@@ -206,6 +211,7 @@ def main() -> int:
         burstgpt_stats=bs,
         wfinstances_audit=wf_audit,
         scenario_records=scenario_records,
+        merge_existing=is_partial_run,
     )
 
     print("\n" + "=" * 76)

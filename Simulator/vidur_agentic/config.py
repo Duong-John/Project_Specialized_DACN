@@ -300,6 +300,8 @@ class VidurRuntimeConfig:
             self.model_name,
             self.tensor_parallel_size,
             self.num_pipeline_stages,
+            self.chunk_size,
+            self.batch_size_cap,
             self.block_size,
             self.max_tokens,
         )

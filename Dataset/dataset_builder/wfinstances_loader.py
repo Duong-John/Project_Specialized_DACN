@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict, deque
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Set, Tuple
 
@@ -122,13 +122,25 @@ def _extract_structure_preserving_subgraph(
             dp_prev[u] = best_p
 
     best_end = max(topo_order, key=lambda u: (dp_score[u][0], dp_score[u][1], u))
-    kept_set: Set[str] = set()
+    backbone: List[str] = []
     curr = best_end
     while True:
-        kept_set.add(curr)
+        backbone.append(curr)
         if curr not in dp_prev:
             break
         curr = dp_prev[curr]
+    backbone.reverse()
+
+    # Guard against deep DAGs whose backbone exceeds max_nodes: evenly sample preserving entry & exit
+    if len(backbone) > max_nodes:
+        indices = [
+            int(round(i * (len(backbone) - 1) / max(max_nodes - 1, 1)))
+            for i in range(max_nodes)
+        ]
+        # Ensure strict uniqueness while preserving entry (0) and exit (len-1)
+        picked_idx = sorted(set(indices))
+        backbone = [backbone[i] for i in picked_idx[:max_nodes]]
+    kept_set: Set[str] = set(backbone)
 
     # Step 2: Preserve small bottleneck / synchronization levels (<= 4 tasks)
     sorted_levels = sorted(by_level.keys())
@@ -342,8 +354,12 @@ class WfInstancesStore:
             tid = str(st["id"])
             nodes.append(tid)
             roles[tid] = _extract_role_from_task_name(str(st.get("name", tid)))
-            parents[tid] = [str(p) for p in st.get("parents", []) if str(p) in valid_ids]
-            children[tid] = [str(c) for c in st.get("children", []) if str(c) in valid_ids]
+            parents[tid] = list(
+                dict.fromkeys(str(p) for p in st.get("parents", []) if str(p) in valid_ids and str(p) != tid)
+            )
+            children[tid] = list(
+                dict.fromkeys(str(c) for c in st.get("children", []) if str(c) in valid_ids and str(c) != tid)
+            )
             runtimes_s[tid] = rt_lookup.get(tid, 1.0)
 
         # Symmetrize parents/children in case a WfFormat file omits one side

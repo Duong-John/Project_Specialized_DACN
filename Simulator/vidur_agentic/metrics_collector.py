@@ -44,6 +44,12 @@ def compute_run_metrics(
 
     if not wcts:
         raise RuntimeError(f"Scenario '{scenario_id}' completed 0 workflows!")
+    if len(wcts) != len(sim_res.workflows):
+        missing = len(sim_res.workflows) - len(wcts)
+        raise RuntimeError(
+            f"Scenario '{scenario_id}' completed only {len(wcts)}/{len(sim_res.workflows)} "
+            f"workflows ({missing} incomplete — possible DAG deadlock)."
+        )
 
     wct_arr = np.asarray(wcts, dtype=np.float64)
     slr_arr = np.asarray(slrs, dtype=np.float64)

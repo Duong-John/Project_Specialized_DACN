@@ -72,8 +72,8 @@ class BurstGPTStore:
         cls,
         csv_path: Path,
         max_context_len: int = 4096,
-        min_prompt_tokens: int = 1,
-        min_output_tokens: int = 1,
+        min_prompt_tokens: int = 16,
+        min_output_tokens: int = 8,
         chunksize: int = 250_000,
     ) -> "BurstGPTStore":
         """Load BurstGPT_3.csv in streaming chunks, filter, and split chronologically."""
@@ -112,16 +112,17 @@ class BurstGPTStore:
             dropped_invalid += int(n_chunk - np.sum(valid_mask))
 
             ts = ts[valid_mask]
-            req = req[valid_mask].astype(np.int32)
-            resp = resp[valid_mask].astype(np.int32)
+            req_f = req[valid_mask]
+            resp_f = resp[valid_mask]
 
-            ctx_mask = (req + resp) <= max_context_len
-            dropped_over_ctx += int(len(req) - np.sum(ctx_mask))
+            # Check context window on float64 before narrowing to int32 to avoid overflow
+            ctx_mask = (req_f + resp_f) <= float(max_context_len)
+            dropped_over_ctx += int(len(req_f) - np.sum(ctx_mask))
 
             if np.any(ctx_mask):
                 ts_chunks.append(ts[ctx_mask])
-                req_chunks.append(req[ctx_mask])
-                resp_chunks.append(resp[ctx_mask])
+                req_chunks.append(req_f[ctx_mask].astype(np.int32))
+                resp_chunks.append(resp_f[ctx_mask].astype(np.int32))
 
         if not ts_chunks:
             raise ValueError(f"No valid rows remained after filtering {csv_path}")
@@ -250,20 +251,36 @@ class BurstGPTStore:
 
         if arrival_mode == "bursty":
             _, _, real_iats = self._data[split]
-            # Pick a contiguous window with strictly positive total span
-            max_start = max(len(real_iats) - n_gaps - 1, 1)
-            for _ in range(20):
-                start = int(rng.integers(0, max_start))
-                window = real_iats[start : start + n_gaps].astype(np.float64)
-                win_mean = float(np.mean(window))
-                if win_mean > 0.0:
-                    scaled = window * (mean_iat / win_mean)
-                    return np.concatenate(([0.0], np.cumsum(scaled)))
-            # Fallback if a very rare all-zero window was repeatedly hit
-            pos_mean = float(np.mean(real_iats))
-            scale = mean_iat / max(pos_mean, 1e-6)
-            idx = rng.integers(0, len(real_iats), size=n_gaps)
-            scaled = real_iats[idx].astype(np.float64) * scale
+            if len(real_iats) == 0:
+                iats = rng.exponential(scale=mean_iat, size=n_gaps)
+                return np.concatenate(([0.0], np.cumsum(iats)))
+
+            # Cap extreme multi-hour logging outages at P99.5 so a single outage gap does not
+            # compress the other N-1 workflows into an artificial instantaneous spike
+            outage_cap = float(np.percentile(real_iats, 99.5))
+            if outage_cap > 0.0:
+                capped_pool = np.minimum(real_iats.astype(np.float64), outage_cap)
+            else:
+                capped_pool = real_iats.astype(np.float64)
+
+            if len(capped_pool) >= n_gaps:
+                max_start = max(len(capped_pool) - n_gaps, 1)
+                for _ in range(20):
+                    start = int(rng.integers(0, max_start)) if max_start > 1 else 0
+                    window = capped_pool[start : start + n_gaps]
+                    win_mean = float(np.mean(window))
+                    if win_mean > 0.0:
+                        scaled = window * (mean_iat / win_mean)
+                        return np.concatenate(([0.0], np.cumsum(scaled)))
+
+            # Fallback (or short pool < n_gaps): sample exact n_gaps with replacement
+            idx = rng.integers(0, len(capped_pool), size=n_gaps)
+            window = capped_pool[idx]
+            win_mean = float(np.mean(window))
+            if win_mean > 0.0:
+                scaled = window * (mean_iat / win_mean)
+            else:
+                scaled = rng.exponential(scale=mean_iat, size=n_gaps)
             return np.concatenate(([0.0], np.cumsum(scaled)))
 
         raise ValueError(f"Unsupported arrival_mode '{arrival_mode}'. Expected 'poisson' or 'bursty'.")
