@@ -3,3 +3,5 @@ Dataset/BurstGPT/
 Dataset/WfInstances/
 Dataset/data_venv/
 Dataset/processed/
+Simulator/vidur_venv/
+Simulator/vidur_cache/

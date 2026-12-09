@@ -1,0 +1,24 @@
+# Dependencies for Phase 3.2: Vidur Agentic Simulator & RART Optimizer
+# Install inside dedicated virtual environment `Simulator/vidur_venv`:
+#   python3 -m venv Simulator/vidur_venv
+#   source Simulator/vidur_venv/bin/activate
+#   pip install --upgrade pip
+#   pip install -r Simulator/requirements.txt
+#   pip install -e Simulator/vidur --no-deps
+
+# Core Microsoft Vidur (MLSys '24) dependencies
+numpy>=1.24.0,<2.0.0
+pandas>=2.0.0,<3.0.0
+scikit-learn>=1.3.0,<1.6.0
+fasteners>=0.18
+ddsketch>=2.0.4
+matplotlib>=3.7.0
+seaborn>=0.12.0
+plotly_express>=0.4.1
+kaleido>=0.2.1
+wandb>=0.15.0
+
+# Phase 3.2 Research Dependencies (RART Optimization, Phase A Correlation, Layer 2 MLP)
+optuna>=3.6.0
+scipy>=1.11.0
+cma>=3.3.0
