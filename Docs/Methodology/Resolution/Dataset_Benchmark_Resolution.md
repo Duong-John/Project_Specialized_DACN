@@ -139,8 +139,8 @@ Mọi nguồn dữ liệu (cả real-lifted lẫn bộ sinh tổng hợp) đều
 | **3. Downstream Impact (`D`)** | `children` (trong $\mathcal{I}_t$), `parents`, $\mathcal{C}_t$ | Đếm số nút con mở khóa ngay lập tức (*fork* vs. *join*, TOPAS Eq. 11). |
 | **4. Workflow Progress (`P`)** | Tập $\mathcal{C}_t$, dịch vụ đã tích lũy $S_w(t)$ | Tự sinh động trong Simulator; ở *Full* tính $S_w/(S_w+\hat{R}_w)$, ở *Partial/Frontier* dùng $S_w(t)$ gắn dấu hệ số nhớ $\eta$. |
 | **5. Remaining Work (`R`)** | Tập nút đang chờ trong $\mathcal{I}_t$ và $\hat{w}_u$ | Tổng $\hat{w}_u$ (giây GPU) trên phần đồ thị quan sát được $\mathcal{I}_t$. |
-| **6. Waiting Time (`W`)** | `arrival_time_s` ($a_w$), thời điểm $t$, thời điểm vào hàng đợi | Tự sinh động trong Simulator: tuổi chờ cấp workflow $(t - \tau_w)/H_{\text{age}}$. |
-| **7. Uncertainty (`U`)** | `branch_prob`, `retry_prob`, *Empirical CDF* theo `tool_type`, tỷ lệ phần chưa lộ | Tính tường minh $U(r,t) = \max\big(\frac{\text{CV}_{\text{emp}}}{1+\text{CV}_{\text{emp}}},\, U_{\text{struct}}\big) \in [0, 1]$ (theo `Methodology_Resolution.md §3.2.1`). |
+| **6. Waiting Time (`W`)** | `arrival_time_s` ($a_w$), thời điểm hiện tại $t$ | Tự sinh động trong Simulator: chốt cứng tuổi chờ cấp workflow $(t - a_w)/H_{\text{age}}$ ($\tau_w = a_w$). |
+| **7. Uncertainty (`U`)** | `branch_prob`, `retry_prob`, *Empirical CDF* theo `tool_type`, lịch sử kích thước workflow $N$ đã hoàn tất | Tính tường minh $U(r,t) = \max\big(\frac{\text{CV}_{\text{emp}}}{1+\text{CV}_{\text{emp}}},\, U_{\text{struct}}\big) \in [0, 1]$ với quy tắc $\max$/fallback cho $\text{CV}_{\text{emp}}$, tách entropy OR/$H_2(p_{\text{retry}})$ ở `Partial`, và $\hat{\mathbb{P}}(N>k\mid N\ge k)$ (khóa biên $<5\Rightarrow 1.0$) ở `Frontier-only` (0% Oracle Leakage, xem `Methodology_Resolution.md §3.2.1`). |
 | **8. Cache / KV State** | *(Mở rộng tùy chọn)* `shared_prefix_tokens` | Cố định cấu hình KV nền giống nhau cho mọi scheduler theo quyết định `D3`. |
 
 ---
@@ -161,7 +161,7 @@ Kế thừa trực tiếp bộ sinh chuẩn mực của **HEFT (Topcuoglu et al.
 | **5** | Độ bất định (`CV`, $p_{\text{branch}}$, $p_{\text{retry}}$) | SAGA Table 10 + Continuum Table 2 + Plan110 §2.4 | $\text{CV} \in \{0.5, 1.0, 2.0, 3.0\}$; $p_{\text{retry}} \in \{0, 0.15, 0.30\}$ | Cô lập tác động của `Uncertainty (U)` và kiểm chứng **Adaptive `U`-Gating** (Bước 3–4). |
 | **6** | Tải hệ thống & phân bố đến ($\rho$) | Plan110 §9 + BurstGPT | Poisson vs. Bursty; $\rho \in \{0.4, 0.7, 0.9\}$ | Kiểm chứng **Giả thuyết H4** dưới tải thấp / trung bình / cao. |
 
-- *Gán thuộc tính token & tool cho Tầng 1:* Cặp `(L_in, L_out)` lấy mẫu từ phân phối thực nghiệm của `BurstGPT` (cố định seed); $T_{\text{tool}}$ lấy mẫu từ phân phối **Log-normal** khớp theo trung bình mục tiêu $\text{CCR}_{\text{tool}} \cdot \bar{T}_{\text{LLM}}$ và hệ số biến thiên `CV`.
+- *Gán thuộc tính token & tool cho Tầng 1:* Cặp `(L_in, L_out)` lấy mẫu từ tập `BurstGPT` đã lọc giới hạn ngữ cảnh (`L_in + L_out <= max_context_len` của bảng profiling `Vidur`, cố định seed); $T_{\text{tool}}$ lấy mẫu từ phân phối **Log-normal** khớp theo trung bình mục tiêu $\text{CCR}_{\text{tool}} \cdot \bar{T}_{\text{LLM}}$ và hệ số biến thiên `CV`, **áp trần ngưỡng thực tế `tool_timeout = 60s`** (chống ngoại lai cực đoan phá vỡ phương sai RART).
 
 ### 3.2. Tầng 2 — Đồ thị & Lưu lượng Thực tế Nâng chuẩn (*Real-Lifted Workflows: `WfInstances` × `BurstGPT` × `Continuum`*)
 Kết hợp topology thật từ `WfInstances`, lưu lượng/token thật từ `BurstGPT` và thống kê $T_{\text{tool}}$ thật từ Continuum Table 2 thông qua **Quy trình Ánh xạ Bảo toàn Thứ hạng (*Deterministic Rank-Preserving Lifting* — phương án (a) đã chốt)**:
@@ -177,7 +177,7 @@ Kết hợp topology thật từ `WfInstances`, lưu lượng/token thật từ 
    - *Giá trị khoa học:* Bảo toàn nguyên vẹn cấu trúc **nút nặng–nút nhẹ và đường găng tự nhiên** của đồ thị khoa học thực tế, đồng thời đảm bảo độ dài prompt/decode tuân theo 100% phân phối production thật của `BurstGPT`.
 3. **Ánh xạ Luồng đến Bursty & $T_{\text{tool}}$:**
    - Lấy chuỗi khoảng cách thời gian đến (`inter-arrival`) trực tiếp từ cột `Timestamp` của `BurstGPT` (co giãn hệ số thời gian để đạt đúng mức tải $\rho \in \{0.4, 0.7, 0.9\}$).
-   - Gán độ trễ công cụ $T_{\text{tool}}$ trên các cạnh theo phân phối đuôi nặng hiệu chuẩn từ **Continuum Table 2** (*SWE-Bench* `CV ≈ 3.84` và *BFCL v4* `CV ≈ 1.11`).
+   - Gán độ trễ công cụ $T_{\text{tool}}$ trên các cạnh theo phân phối đuôi nặng hiệu chuẩn từ **Continuum Table 2** (*SWE-Bench* `CV ≈ 3.84` và *BFCL v4* `CV ≈ 1.11`), **cắt trần `tool_timeout = 60s`**; mọi mẫu `(L_in, L_out)` từ `BurstGPT` đều được lọc cứng theo `L_in + L_out <= max_context_len` của bảng profiling `Meta-Llama-3-8B` trong `Vidur` (ghi tỷ lệ lọc & giới hạn vào `dataset_manifest.json` và [Limitation.md — L3](file:///d:/Visual_Studio_Code_New/BTL/Project_Specialized_DACN/Docs/Methodology/Resolution/Limitation.md)).
 
 ### 3.3. Tầng 3 — Bộ Mẫu AI Agent Động Đặc thù (*Dynamic Agentic Suite*)
 Tập trung trực tiếp vào bài toán cốt lõi của đề tài (*DAG động & quan sát một phần* — Bước 3 và Bước 4):
@@ -204,7 +204,7 @@ Tập trung trực tiếp vào bài toán cốt lõi của đề tài (*DAG đ�
 Mọi đợt tạo bộ dữ liệu `WorkflowIR` bắt buộc xuất kèm một file `dataset_manifest.json` ghi lại:
 - Đường dẫn gốc & phiên bản commit/release của các nguồn thô (`WfInstances`, `BurstGPT`),
 - Danh sách chính xác các file & random seed thuộc `calibration` và `test`,
-- Bảng thống kê mô tả kiểm định (*sanity stats*): số workflow, số nút min/median/max, `CCR_tool`, `CV` thực tế, hệ số nhớ $\eta$ thực đo trên từng kịch bản.
+- Bảng thống kê mô tả kiểm định (*sanity stats*): số workflow, số nút min/median/max, `CCR_tool`, `CV` thực tế, hệ số nhớ $\eta$ thực đo trên từng kịch bản, cùng **ngưỡng lọc ngữ cảnh `max_context_len`, tỷ lệ bản ghi `BurstGPT` bị lọc và ngưỡng `tool_timeout = 60s`**.
 
 ### Ba Cạm bẫy Dữ liệu cần Kiểm soát Nghiêm ngặt
 1. **Chống *Synthetic Overfitting*:** Mọi kết luận chính trong báo cáo đều phải được xác nhận chéo trên cả Tầng 1 (kiểm soát tham số) lẫn Tầng 2–3 (đồ thị/lưu lượng thực tế & agent động).
@@ -234,7 +234,7 @@ Theo đúng thỏa thuận gọn nhẹ và quy định không tự ý sao chép 
 | **B2** | **Kiến trúc 3 Tầng** | Kết hợp **Tầng 1** (*Parametric Agentic DAGs* — 6 tham số từ HEFT), **Tầng 2** (*Real-Lifted*: `WfInstances` × `BurstGPT` × `Continuum`), và **Tầng 3** (*Dynamic Agentic*: 5 mẫu Helium + ReAct $\eta>0/\eta\le 0$ + LATS Tree). |
 | **B3** | **Xử lý `vllm-continuum`** | Do repo không commit raw per-turn trace, sử dụng trực tiếp bộ thông số thực đo PVLDB '27 (**Continuum Table 2 & Fig. 5**: SWE-Bench `CV ≈ 3.84`, BFCL `CV ≈ 1.11`) để hiệu chuẩn phân phối $T_{\text{tool}}$ đuôi nặng. |
 | **B4** | **Quy tắc Lifting `WfInstances`** | Áp dụng **Deterministic Rank-Preserving Lifting** (cách a): ánh xạ nút nặng–nhẹ theo phân vị `runtimeInSeconds` sang phân vị token tương ứng của `BurstGPT` để bảo toàn đường găng tự nhiên của DAG gốc. |
-| **B5** | **Chống rò rỉ & Tái lập** | Tách cứng *Calibration* vs. *Unseen Test* (khác seed, khác file JSON `WfInstances`, khác khung ngày `BurstGPT`); mọi tập `WorkflowIR` xuất kèm `dataset_manifest.json` và khóa `Observation Wrapper` chống *Oracle Leakage*. |
+| **B5** | **Chống rò rỉ, Lọc ngoại lai & Tái lập** | Tách cứng *Calibration* vs. *Unseen Test* (khác seed, khác file JSON `WfInstances`, khác khung ngày `BurstGPT`); lọc cứng `L_in + L_out <= max_context_len` của Vidur và cắt trần `tool_timeout = 60s`; mọi tập `WorkflowIR` xuất kèm `dataset_manifest.json` và khóa `Observation Wrapper` chống *Oracle Leakage*. |
 | **B6** | **Danh mục tải thủ công** | Chỉ cần tải 2 nguồn gốc gọn nhẹ (`WfInstances` 6 họ đại diện + 1 file CSV `BurstGPT`) sau khi chốt xong toàn bộ phần Phương pháp luận 2.2. |
 
 ---

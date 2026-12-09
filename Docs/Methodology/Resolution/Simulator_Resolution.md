@@ -36,7 +36,7 @@ Gắn biến tải hệ thống $\rho_t \in [0, 1]$ trong công thức Họ 2 ([
 $$\rho_t = \max\Big(\text{KV\_Block\_Util}(t),\; \text{Normalized\_Batch\_Pressure}(t)\Big) \in [0, 1]$$
 - Trong đó:
   - $\text{KV\_Block\_Util}(t) = \frac{\text{num\_allocated\_blocks}(t)}{\text{num\_total\_blocks}}$ đo tỷ lệ chiếm dụng khối bộ nhớ KV-cache thực tế trên VRAM GPU (vốn quyết định trực tiếp nguy cơ xảy ra *preemption* đuổi request khỏi batch).
-  - $\text{Normalized\_Batch\_Pressure}(t) = \min\left(1,\; \frac{\text{pending\_tokens}(t)}{\text{chunk\_size} \cdot \kappa_{\text{ref}}}\right)$ đo áp lực tính toán hàng đợi so với ngân sách *chunked prefill*.
+  - $\text{Normalized\_Batch\_Pressure}(t) = \min\left(1,\; \frac{\text{pending\_tokens}(t)}{\text{chunk\_size} \cdot \kappa_{\text{ref}}}\right)$ đo áp lực tính toán hàng đợi so với ngân sách *chunked prefill*, chốt cứng hằng số tham chiếu **$\kappa_{\text{ref}} = 4$** (4 chu kỳ *chunked prefill* đầy hàng đợi tương ứng áp lực `1.0`).
 - **Giá trị HPC:** Khi VRAM KV-cache căng ($\rho_t \to 1$), bộ lập lịch nhận biết trực tiếp áp lực bộ nhớ GPU để tự động chuyển trọng số (ưu tiên giải phóng sớm workflow sắp xong để thu hồi khối KV-cache đang bị giam trên VRAM, giảm *preemption* dây chuyền).
 
 ### 2.2. Cơ chế HPC 2 — Cấu hình GPU, Model Chuẩn & Mở rộng Cụm Đa GPU (*Bước 4.5*)
@@ -45,10 +45,11 @@ $$\rho_t = \max\Big(\text{KV\_Block\_Util}(t),\; \text{Normalized\_Batch\_Pressu
   - **Model chính:** **`Meta-Llama-3-8B`** (`TP=1`) — khớp trực tiếp bảng đo sẵn của Vidur, mô phỏng đầy đủ KV-cache block & continuous batching giống vLLM/Sarathi, đồng thời tốc độ mô phỏng nhanh và dễ đối chứng nếu triển khai Phase E thật.
   - **Lý do chạy Trục chính (RART Ablation) trên `1× A100 80GB`:** Giống chuẩn thực nghiệm của **TOPAS** (`1× A100 80GB`) và **KVFlow** (`1 GPU`), ngay trên 1 GPU chạy *Continuous Batching* thì các nhánh song song của DAG Fork-Join **đã thực thi đồng thời trong cùng batch**, tạo sự cạnh tranh tài nguyên KV-cache & compute sắc nét nhất mà không bị nhiễu bởi thuật toán chọn replica khi đang đánh giá *Information Sufficiency*.
 - **Mở rộng Cụm Đa GPU HPC (*Bước 4.5 — Multi-GPU Scalability Sweep*, chạy tách biệt từng đợt ngay sau Bước 4):**
-  - **Không chạy lại toàn bộ RART cho mọi số lượng GPU.** Giữ nguyên giải thuật & tập lõi $S_{\min}$ đã chốt ở Bước 4, nhân tỷ lệ lưu lượng đầu vào tương ứng $1\times, 2\times, 4\times$ để giữ cùng mức tải $\rho$, và chạy **3 đợt tách biệt** theo kiến trúc **Data-Parallel Multi-Replica** sẵn có của Vidur (`Global Priority Queue` theo công thức Họ 2 + bộ định tuyến **`LOR` — *Least Outstanding Requests*** trong `vidur/scheduler/global_scheduler/` đẩy request ưu tiên cao nhất sang replica có tải/KV-cache thấp nhất):
+  - **Không chạy lại toàn bộ RART cho mọi số lượng GPU.** Giữ nguyên giải thuật & tập lõi $S_{\min}^{\text{Partial}}$ đã chốt ở Bước 4, nhân tỷ lệ lưu lượng đầu vào tương ứng $1\times, 2\times, 4\times$ để giữ cùng mức tải $\rho$, và chạy **3 đợt tách biệt** theo kiến trúc **Push `LOR` nguyên bản của Vidur + Sắp xếp ưu tiên cục bộ tại từng Replica** (phương án `a` trong quyết định `R5`: giữ nguyên 100% `LORGlobalScheduler` đẩy ngay request mới đến sang replica ít việc nhất, còn `WorkflowPriorityReplicaScheduler` sắp xếp hàng đợi `_request_queue` cục bộ bằng tín hiệu VRAM $\rho_t$ của chính replica đó):
     1. **`1× A100 80GB`** (1 replica `Meta-Llama-3-8B`, mốc đối chứng).
-    2. **`2× A100 80GB`** (2 replicas Data-Parallel `Meta-Llama-3-8B` + `LOR`).
-    3. **`4× A100 80GB`** (4 replicas Data-Parallel `Meta-Llama-3-8B` + `LOR`).
+    2. **`2× A100 80GB`** (2 replicas Data-Parallel `Meta-Llama-3-8B` + Push `LOR`).
+    3. **`4× A100 80GB`** (4 replicas Data-Parallel `Meta-Llama-3-8B` + Push `LOR`).
+  - *(Ghi chú minh bạch về KV-Cache trên Vidur — xem thêm [Limitation.md — L2](file:///d:/Visual_Studio_Code_New/BTL/Project_Specialized_DACN/Docs/Methodology/Resolution/Limitation.md)):* Nhánh `main` của `Vidur` mô phỏng chính xác **phân bổ khối bộ nhớ VRAM KV-cache và preemption**, nhưng **không mô phỏng tái sử dụng tiền tố (*prefix reuse*)** — hoàn toàn nhất quán với quyết định cô lập `D3`.
   - *(Mở rộng tùy chọn khi dư thời gian):* Chạy thêm 1 đợt **`4× A100 80GB` (`TP=4`)** với model lớn **`Meta-Llama-3-70B`** (hoặc **`Qwen-72B`** có sẵn trong Vidur) và/hoặc 1 đợt kiểm chứng trên **`H100`** để khẳng định tính tổng quát theo quy mô mô hình & thế hệ phần cứng.
 
 ---
@@ -59,7 +60,7 @@ Toàn bộ mã nguồn mới của Đồ án được gom gọn trong một gói
 
 1. **Điểm móc 1 (`WorkflowDAGManager` + `ObservationWrapper`):** Nạp tập `WorkflowIR` (`Dataset_Benchmark_Resolution.md`), chỉ đẩy các nút khởi đầu vào `RequestArrivalEvent` của Vidur; cô lập dữ liệu thật (`output_tokens_true`, `tool_delay_true_s`, nhánh chưa lộ) và tính trực tuyến 8 Features + *Empirical CDF* cho `U`.
 2. **Điểm móc 2 (`ToolCallCompleteEvent` trong vòng lặp `heapq` của `vidur/simulator.py`):** Lắng nghe `RequestEndEvent` khi 1 lời gọi LLM chạy xong trên GPU; cập nhật tập $\mathcal{C}_t$, kiểm tra điều kiện *retry* / rẽ nhánh động / hội tụ `AND/OR`, rồi đặt lịch sự kiện `ToolCallCompleteEvent(t_ready = t_now + T_tool_true)` trước khi nhả nút con sang `RequestArrivalEvent`.
-3. **Điểm móc 3 (`WorkflowPriorityReplicaScheduler` kế thừa `SarathiReplicaScheduler` / `BaseReplicaScheduler`):** Giữ nguyên **100% logic phần cứng** (*Continuous Batching*, *Chunked Prefill*, *KV-Cache Block Allocation*, *Preemption*), chỉ ghi đè duy nhất **luật sắp xếp hàng đợi ứng viên `_request_queue`** (và `Global Priority Queue` khi chạy đa replica) bằng công thức Họ 2 (hoặc 6 Baseline: `FIFO`, `SJF`, `Req-Priority`, `Autellix ATLAS/PLAS`, `HEFT Rank`, `Full-State`).
+3. **Điểm móc 3 (`WorkflowPriorityReplicaScheduler` kế thừa `SarathiReplicaScheduler` / `BaseReplicaScheduler`):** Giữ nguyên **100% logic phần cứng** (*Continuous Batching*, *Chunked Prefill*, *KV-Cache Block Allocation*, *Preemption*) và giữ nguyên **100% `LORGlobalScheduler` push-based** ở đa GPU, chỉ ghi đè duy nhất **luật sắp xếp hàng đợi ứng viên cục bộ `_request_queue`** bằng công thức Họ 2 (hoặc 6 Baseline: `FIFO`, `SJF`, `Req-Priority`, `Autellix ATLAS/PLAS`, `HEFT Rank`, `Full-State`).
 
 ### 3.1. Tách biệt Hàm Proxy $O(1)$ của Scheduler khỏi `ExecutionTimePredictor` của Lõi Vidur
 Đây là điểm kiến trúc cực kỳ quan trọng để đảm bảo **tính đúng đắn khi đo `Scheduler Decision Overhead` (RQ6/H5)** và sát thực tế triển khai:
@@ -121,13 +122,13 @@ flowchart TD
 
     subgraph StageB["Chặng 2: Trục Thực nghiệm Chính trên 1x A100 80GB (Meta-Llama-3-8B)"]
         B1["Bước 1 và 1.5: Chạy 6 Baselines (gồm Req-Priority) + Phase A Characterization (Spearman và eta)"]
-        B2["Bước 2: Chạy Song song RART (Optuna/CMA-ES trên Calibration Set, mục tiêu Mean + P95) -> Chốt S_min"]
+        B2["Bước 2: Chạy Song song RART (Optuna/CMA-ES trên Calibration Set, mục tiêu Mean + P95) -> Chốt S_min^Full"]
         B3["Lớp phản biện 1: Swap Test cục bộ cho C và W (4-5 lượt RART) + Đo 3 chiều Overhead (RQ6/H5)"]
-        B4["Bước 3 và 4: Stress-test Partial Info + DAG Động + CV tool -> Kích hoạt Adaptive U-Gating + rho_t"]
+        B4["Bước 3 và 4: Partial Info + DAG Động -> Chốt S_min^Partial và Kích hoạt Risk-Averse U-Gating + rho_t"]
     end
 
     subgraph StageC["Chặng 3: Mở rộng Cụm HPC & Phân tích Chuyên sâu"]
-        C1["Bước 4.5 (HPC Scalability): Chạy tách biệt 1x, 2x, 4x A100 (Data-Parallel + LOR), giữ nguyên S_min"]
+        C1["Bước 4.5 (HPC Scalability): Chạy tách biệt 1x, 2x, 4x A100 (Push LOR + Local Priority Queue), giữ S_min^Partial"]
         C2["Mở rộng tùy chọn (khi trục chính xong): 4x A100 TP=4 Llama-3-70B, Lớp 2 Tiny MLP, Mục tiêu (c) Pareto"]
         C3["Xuất toàn bộ bảng/biểu đồ tự động từ manifest (kiểu FATE Exporter)"]
     end
@@ -158,9 +159,9 @@ flowchart TD
 | :-: | :--- | :--- |
 | **S1** | **Simulator chính** | Chọn **Phương án A: mở rộng trực tiếp trên `microsoft/vidur` (MLSys '24)**; loại `LLMServingSim` (quá chậm/nặng C++), `Splitwise-sim` (thiếu chunked prefill), `GenZ` đơn lẻ (không có hàng đợi). Giữ Phương án B chỉ như dự phòng rất hiếm gặp. |
 | **S2** | **Hạ tầng chạy mô phỏng** | Máy PC **Ubuntu + AMD Ryzen 7 9800X3D + 64GB DDR5 + 100GB SSD**; song song hóa RART trên 8–12 CPU workers. Phạm vi Đồ án Chuyên ngành (ĐACN) tập trung trọn vẹn trên Simulator `Vidur`; triển khai thực tế trên GPU rời (`RTX 5080 16GB` / cụm GPU với vLLM/SGLang — Phase E) định vị cho giai đoạn **Đồ án Tốt nghiệp (ĐATN)**. |
-| **S3** | **Độ chi tiết GPU & KV-Cache** | **Giữ nguyên 100% lõi Vidur** (*Continuous Batching*, *Chunked Prefill* kiểu Sarathi, *Block-based KV-Cache `MemoryPlanner`*, *Preemption*); không giản lược. |
-| **S4** | **Tích hợp Tín hiệu HPC ($\rho_t$)** | Nối trực tiếp áp lực phần cứng GPU thật $\rho_t = \max(\text{KV\_Block\_Util}(t), \text{Normalized\_Batch\_Pressure}(t))$ từ Vidur vào trọng số thích nghi $w_{k,0}(\rho_t)$ (chấm dứt coi GPU là hộp đen). |
-| **S5** | **Cấu hình GPU & Model** | Trục chính (Bước 1–4): **`1× A100 80GB` (`Meta-Llama-3-8B`, `TP=1`)**. Cụm mở rộng HPC (**Bước 4.5**): chạy tách biệt **`1× / 2× / 4× A100 80GB`** (Data-Parallel + `LOR` Global Routing, giữ nguyên $S_{\min}$); tùy chọn `4× A100 TP=4` với `Meta-Llama-3-70B` / `Qwen-72B` khi có thời gian. |
+| **S3** | **Độ chi tiết GPU & KV-Cache** | **Giữ nguyên 100% lõi Vidur** (*Continuous Batching*, *Chunked Prefill* kiểu Sarathi, *Block-based KV-Cache `MemoryPlanner`*, *Preemption*); ghi minh bạch Vidur `main` không mô phỏng *prefix reuse* (khớp `D3` & `Limitation.md — L2`). |
+| **S4** | **Tích hợp Tín hiệu HPC ($\rho_t$)** | Nối trực tiếp áp lực phần cứng GPU thật $\rho_t = \max(\text{KV\_Block\_Util}(t), \text{Normalized\_Batch\_Pressure}(t))$ với $\kappa_{\text{ref}} = 4$ từ Vidur vào nội suy lồi $w_{k,0}(\rho_t)$ (chấm dứt coi GPU là hộp đen). |
+| **S5** | **Cấu hình GPU & Model** | Trục chính (Bước 1–4): **`1× A100 80GB` (`Meta-Llama-3-8B`, `TP=1`)**. Cụm mở rộng HPC (**Bước 4.5**): chạy tách biệt **`1× / 2× / 4× A100 80GB`** theo mô hình **Push `LOR` nguyên bản Vidur + Local Priority Queue** (giữ nguyên $S_{\min}^{\text{Partial}}$); tùy chọn `4× A100 TP=4` với `Meta-Llama-3-70B` / `Qwen-72B` khi có thời gian. |
 | **S6** | **Kiến trúc tích hợp & Kiểm định** | Cô lập mã mới trong 1 gói plugin với đúng **3 điểm móc** (`WorkflowDAGManager`, `ToolCallCompleteEvent`, `WorkflowPriorityReplicaScheduler`), bắt buộc vượt qua **Unit Test tương đương 100.00% với Vidur gốc** trước khi chạy Ablation. |
 | **S7** | **Tách Proxy $O(1)$ & Đo Overhead** | Scheduler dùng **hàm giải tích bậc 2 $O(1)$** (Continuum §5.2, khớp offline trên bảng profiling `Vidur`) để ước lượng $\hat{w}_v$ (< 1 µs/nút), tách sạch khỏi Random Forest `ExecutionTimePredictor` của lõi Vidur để không gây méo mó tốc độ và kết quả đo **RQ6 / H5**. |
 
