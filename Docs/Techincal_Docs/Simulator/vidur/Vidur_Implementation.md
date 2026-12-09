@@ -77,11 +77,15 @@ Results/vidur/                         # Đầu ra thí nghiệm theo đúng PLA
 
 Trong mô phỏng *iteration-level continuous batching* (ghép mẻ liên tục theo từng bước sinh token) như `vLLM`, `Sarathi-Serve` hay `SGLang`, `SarathiReplicaScheduler._get_next_batch()` được gọi lại ở **mỗi bước decode (~10 ms)**. Việc tính lại toàn bộ cấu trúc đồ thị DAG (*topological sort*, đường găng `C`, `D`, `U`) bằng Python thuần trên từng nhịp ~10 ms cho kịch bản 64 nút gây lãng phí CPU lớn khi chạy RART đa luồng, đồng thời không phản ánh cách các hệ thống thực tế triển khai (*event-driven state update* — chỉ cập nhật khi có sự kiện đổi trạng thái). Do đó, mã nguồn áp dụng **3 tối ưu bảo toàn 100.00% hành vi lập lịch** và **tách bạch 2 chỉ số đo Overhead cho RQ6**:
 
-1. **Bộ đệm DAG hướng sự kiện (*Event-Driven DAG State Memoization*) trong [observation_wrapper.py](file:///extend/Project_Specialized/Simulator/vidur_agentic/observation_wrapper.py):**
-   - Trong một lượt quét tô-pô $O(|V| + |E|)$ duy nhất (`_compute_workflow_dag_snapshot`), hệ thống tính trọn bộ `(R_w, C, D, U)` cho mọi nút chưa xong của một workflow và lưu đệm theo khóa trạng thái bất biến:
-     $$\text{sig}(w) = \big(|\mathcal{C}_t(w)|,\; |\text{revealed}(w)|,\; \text{ver}_{\text{tool}},\; \text{ver}_{\text{hist}},\; \text{c\_variant}\big)$$
-   - Bộ đệm **tự động vô hiệu hóa tức thì** ngay khi workflow có nút mới hoàn tất, có nút mới lộ diện sau lời gọi công cụ, có mẫu độ trễ công cụ mới (`OnlineToolStats.version`), hoặc có workflow mới hoàn tất làm thay đổi thống kê sống sót / $\hat{\eta}_{\text{emp}}$ (`OnlineWorkflowHistory.version`).
-   - **Bất biến tuyệt đối không được cache (*Never-Cached Signals*):** Các đại lượng biến thiên theo thời gian thực hoặc theo số lần thử lại (`retry`) gồm **`W(w, t)`** (*Waiting Time*), **`call_wait_s`**, **`P`** (*Progress* phụ thuộc `attained_service_s`), **`flip_p_eta`** và **`autellix_attained_s`** luôn được tính trực tiếp $O(1)$ tại mỗi lần gọi. Ngoài ra, các baseline cấp yêu cầu / chỉ dùng quá khứ (`sjf`, `req_priority`, `autellix`) bỏ qua hoàn toàn bước quét đồ thị DAG để giữ nguyên độ phức tạp $O(1)$/yêu cầu đúng bản chất thuật toán. Nhờ đó, đầu ra điểm ưu tiên khớp **từng bit** (*bit-exact*) so với tính lại hoàn toàn.
+1. **Bộ đệm DAG hướng sự kiện, Trích xuất Lười (*Lazy Extraction*) & Welford $O(1)$ trong [observation_wrapper.py](file:///extend/Project_Specialized/Simulator/vidur_agentic/observation_wrapper.py):**
+   - Trong một lượt quét duy nhất (`_compute_workflow_dag_snapshot`), hệ thống chỉ tính đúng nhóm đặc trưng đang được bật bởi `policy_cfg` (`need_c`, `need_d`, `need_u`, `need_rem_w`) và lưu đệm theo khóa trạng thái tối tiểu:
+     $$\text{sig}(w) = \big(|\mathcal{C}_t(w)|,\; |\text{revealed}(w)|,\; t_{\text{key}},\; h_{\text{key}},\; \text{c\_variant},\; \text{feat\_mask}\big)$$
+   - **Tối ưu khóa cache & thống kê trực tuyến bảo toàn độ chính xác toán học:**
+     - `OnlineToolStats` dùng thuật toán **Welford trực tuyến $O(1)$** (`ddof=0`, đẳng thức đại số với `np.mean`/`np.std`) thay vì quét lại mảng lịch sử $O(N^2)$ mỗi khi hoàn tất lời gọi công cụ.
+     - Khóa `h_key` (`wf_history.version`) chỉ được đưa vào `sig` khi `need_u` bật ở chế độ `frontier_only` (nơi duy nhất dùng phân phối sống sót $\hat{\mathbb{P}}(N > k \mid N \ge k)$), tránh xóa bộ đệm oan ở các chế độ `full` / `partial_h1` / `partial_h2`. Tương tự, khóa `t_key` (`tool_stats.version`) chỉ kích hoạt khi tập con thực sự cần `C` (khác `depth`) hoặc `U` trên workflow có cạnh công cụ.
+     - **Khóa an toàn 2 bẫy của *Lazy Feature Extraction*:** *(i)* Ở chế độ `full`, bất cứ khi nào `"P"` bật (`P = S_w / (S_w + R_w)`), hệ thống luôn giữ `need_rem_w = True` và chỉ bỏ *Kahn topo-sort* của `C` khi `"C"` tắt; *(ii)* Khi gọi từ `fifo` (callback Bước 1.5 *Phase A Characterization*), hệ thống luôn trích xuất trọn bộ cả 6 biến `(C, D, P, R, W, U)`.
+   - **Bất biến tuyệt đối không được cache (*Never-Cached Signals*):** Các đại lượng biến thiên theo thời gian thực hoặc theo số lần thử lại (`retry`) gồm **`W(w, t)`** (*Waiting Time*), **`call_wait_s`**, **`P`** (*Progress* phụ thuộc `attained_service_s`), **`flip_p_eta`** và **`autellix_attained_s`** luôn được tính trực tiếp $O(1)$ tại mỗi lần gọi. Ngoài ra, các baseline cấp yêu cầu / chỉ dùng quá khứ (`sjf`, `req_priority`, `autellix`) bỏ qua hoàn toàn bước quét đồ thị DAG để giữ nguyên độ phức tạp $O(1)$/yêu cầu đúng bản chất thuật toán. Nhờ đó, điểm ưu tiên và WCT bảo toàn **khớp từng bit (*bit-exact*)**, đồng thời `mean_decision_overhead_us` của các tập con nhỏ (không chứa `C`/`D`/`U`) phản ánh đúng chi phí tính toán thực tế hơn.
+   - **Chống chạy trùng tập con nội bộ trong Bước 2 ([run_vidur_experiments.py](file:///extend/Project_Specialized/Simulator/run_vidur_experiments.py)):** Trong cùng một phiên chạy `step2` (cùng tuyệt đối `n_trials = 60`, `load_multiplier`, `batch_size_cap`, tập Calibration/Test), bộ đệm `evaluated_cache[(sorted_feats, c_var, w_var)]` tái sử dụng trực tiếp kết quả khi *Greedy Forward Selection* gặp lại đúng tập 4 biến đã tối ưu ở *Leave-One-Out* (ví dụ `loo_no_D` và `fwd_C_P_R_W`), tiết kiệm 2–4 bộ RART mà giữ nguyên **100.00% ngân sách tối ưu công bằng** giữa mọi tập con.
 
 2. **Bỏ qua sắp xếp tiền điều kiện an toàn tuyệt đối (*Strictly Safe Pre-Sort Short-Circuit*) trong [replica_scheduler.py](file:///extend/Project_Specialized/Simulator/vidur_agentic/replica_scheduler.py):**
    - Trước khi gọi `_reorder_request_queue(rho_t)` trong `_get_next_batch()`, hàm `_can_possibly_admit_from_queue()` kiểm tra xem `SarathiReplicaScheduler` gốc có **bất kỳ khả năng nào** nạp thêm yêu cầu mới từ `_request_queue` ở nhịp hiện tại hay không.
@@ -169,20 +173,26 @@ python Simulator/run_vidur_experiments.py --stage step4_5 --quick --workers 8
 ```
 
 ### Bước 3 — Chạy Trục Thực nghiệm Chính Đầy đủ (Bỏ `--quick`)
-Sau khi kiểm tra `--quick` sạch 100%, chạy tuần tự từng chặng chính (mỗi chặng tự đọc cấu hình tối ưu của chặng trước từ `Results/vidur/`):
+Sau khi kiểm tra `--quick` sạch 100%, chạy tuần tự từng chặng chính (mỗi chặng tự đọc cấu hình tối ưu của chặng trước từ `Results/vidur/`, tự dùng mặc định `--batch-size-cap 16 --load-multiplier 14.0`, đủ **200 workflow/kịch bản**).
+
+Ngân sách tối ưu Optuna TPE được chuẩn hóa đồng đều theo số chiều tham số (bảo đảm **100% công bằng RART** giữa mọi tập con trong cùng một bước): **`40` trials** cho các mô hình tĩnh 1–5 tham số (Bước 1, 2, 3, Pareto) và **`60` trials** cho mô hình thích nghi 9 tham số (Bước 4; Tiny MLP CMA-ES dùng `60` evals). Trên **Ryzen 7 9800X3D (8C/16T, 64GB RAM)** khuyên dùng `--workers 14` (tận dụng đa luồng SMT để rút 18 kịch bản Calibration từ 3 đợt xuống 2 đợt ngắn):
+
 ```bash
+# Kiểm chứng lại nhanh Cổng Tương đương 100.00% sau các tối ưu bit-exact (~15s)
+python Simulator/run_vidur_experiments.py --stage equivalence --workers 14
+
 # Chặng 2 — Full DAG (lưu vào Results/vidur/Full_DAG/)
-python Simulator/run_vidur_experiments.py --stage step1 --workers 8 --rart-trials 60
-python Simulator/run_vidur_experiments.py --stage step1_5 --workers 8
-python Simulator/run_vidur_experiments.py --stage step2 --workers 8 --rart-trials 60
+python Simulator/run_vidur_experiments.py --stage step1 --workers 14 --rart-trials 40
+python Simulator/run_vidur_experiments.py --stage step1_5 --workers 14
+python Simulator/run_vidur_experiments.py --stage step2 --workers 14 --rart-trials 40
 
 # Chặng 2–3 — Partial Info, Adaptive & HPC Multi-GPU (lưu vào Results/vidur/Partial_DAG/)
-python Simulator/run_vidur_experiments.py --stage step3 --workers 8 --rart-trials 60
-python Simulator/run_vidur_experiments.py --stage step4 --workers 8 --rart-trials 100
-python Simulator/run_vidur_experiments.py --stage step4_5 --workers 8
+python Simulator/run_vidur_experiments.py --stage step3 --workers 14 --rart-trials 40
+python Simulator/run_vidur_experiments.py --stage step4 --workers 14 --rart-trials 60
+python Simulator/run_vidur_experiments.py --stage step4_5 --workers 14
 
-# Mở rộng sau khi trục chính ổn định (Lớp 2 Tiny MLP, Pareto Mục tiêu c; thêm --include-70b nếu muốn chạy TP=4 Llama-3-70B)
-python Simulator/run_vidur_experiments.py --stage extensions --workers 8 --rart-trials 60
+# Mở rộng sau khi trục chính ổn định (Lớp 2 Tiny MLP 60 evals, Pareto Mục tiêu c 40 trials; thêm --include-70b nếu muốn chạy TP=4 Llama-3-70B)
+python Simulator/run_vidur_experiments.py --stage extensions --workers 14 --rart-trials 40
 ```
 
 *(Khi xong, thoát môi trường ảo bằng lệnh `deactivate`.)*
