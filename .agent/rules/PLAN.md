@@ -26,6 +26,7 @@
 
 3. Hiện thực:
     Phần hiện thực sẽ bao gồm 2 công việc chính: Hiện thực kiểm tra sơ và viết tài liệu sơ về hiện thực. Thư mục bạn ghi tài Document đặt tại [Technical Document](../../Docs/Techincal_Docs/)
+    Khi hiện thực, phải tạo môi trường venv và requirements.txt
     3.1. Hiện thực chuẩn bị cho Dataset và các thông số cần thiết cho Simulator, bám sát [Data Benchmark Resolution](../../Docs/Methodology/Resolution/Dataset_Benchmark_Resolution.md) và [Simulator Resolution](../../Docs/Methodology/Resolution/Simulator_Resolution.md). Lưu ý: bạn không thủ công đọc và ghi từ một Dataset sang cái của chúng ta, mà bạn phải code ra file tường minh. Không cần thiết kế testcase mà chỉ đọc logic code để kiểm tra nếu cần. Song song với hiện thực, chúng ta sẽ cần Document cho cách hiện thực đó:
         + Về những thư mục liên quan đã tải: [WfInstances](../../Dataset/WfInstances/) là repo đã tải từ Github và [BurstGPT](../../Dataset/BurstGPT/) trong đó hiện tại có "BurstGPT_3.csv" đã tải từ tag 2.0 từ Github. Source code sẽ nằm đặt tại [Source code](../../Dataset/) luôn ngang cấp với WfInstances và BurstGPT.
         + Về BurstGPT, dạng bảng nó là CSV cụ thể các dòng đầu: 
@@ -36,10 +37,13 @@
         ```
         + Với WfInstances. bạn hãy đọc qua thư mục để rõ về cấu trúc thành phần.
         + Sau khi rõ WfInstances vả BurstGPT thì mới tiến hành code/hiện thực theo kế hoạch
+        + Sau khi hiện thực, bạn không được tự ý chạy mà phải nói với người dùng để người dùng chạy thủ công. Phải tạo venv nhé: data_venv
         + Document thiết kế cần ghi lại sẽ đặt tại [Technical Document](../../Docs/Techincal_Docs/Dataset/) với tên là "Dataset_Implementation.md"
     3.2. Hiện thực chỉnh sửa cho Simulator để hiện thực Scheduler đã định nghĩa trong [Methodology Resolution](../../Docs/Methodology/Resolution/Methodology_Resolution.md), bám sát [Data Benchmark Resolution](../../Docs/Methodology/Resolution/Dataset_Benchmark_Resolution.md) và [Simulator Resolution](../../Docs/Methodology/Resolution/Simulator_Resolution.md).ong song với hiện thực, chúng ta sẽ cần Document cho cách hiện thực đó. Không ghi testcase mà chỉ cần check logic code.
         + Về những thư mục đã tải: mã nguồn Vidur tại [Vidur](../../Simulator/vidur/)
         + Với Vidur, bạn hãy đọc qua thư mục để nắm rõ thư mục của Vidur và các thành phần, sau mới mới tiến hành code/hiện thực
+        + Sau khi hiện thực, bạn không được tự ý chạy mà phải nói với người dùng để người dùng chạy thủ công. Phải tạo venv nhé: vidur_venv
         + Document thiết kế cần ghi lại sẽ đặt tại [Vidur Technical Document](../../Docs/Techincal_Docs/Simulator/vidur/) với tên là "Vidur_Implementation.md"
-
+        + Bám theo Resolution ta đã đề ra, thì tôi lưu kết, kết quả chạy được thì sẽ được đặt tại [Results Vidur Simulator](../../Results/vidur/), trong đây ta sẽ tách ra thành nhiều folder là "Full_DAG" và folder "Partial_DAG"
+    3.3. Với kết quả thí nghiệm tại [Results Vidur Simulator](../../Results/vidur/), nếu ta cần thực hiện bước phân tích số liệu, trực quan hóa, vân vân,... thì mã nguồn sẽ được đặt tại đó ngang cấp với thư mục "vidur" luôn.
 >Lưu ý: Hiện tại chỉ có 2 nhiệm vụ là 0., 1., 2. và 3. và những nhiệm vụ khác sẽ được cập nhật sau khi người dùng tuyên bố đi tiếp

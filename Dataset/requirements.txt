@@ -1,0 +1,9 @@
+# Dependencies for Phase 3.1: Dataset & Offline Simulator Parameter Preparation
+# Install inside dedicated virtual environment `Dataset/data_venv`:
+#   python3 -m venv Dataset/data_venv
+#   source Dataset/data_venv/bin/activate
+#   pip install --upgrade pip
+#   pip install -r Dataset/requirements.txt
+
+numpy>=1.24.0,<3.0.0
+pandas>=2.0.0,<3.0.0
