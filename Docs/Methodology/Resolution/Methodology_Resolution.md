@@ -205,24 +205,24 @@ Sơ đồ dưới đây mô tả trình tự thực nghiệm khép kín từ chu
 ```mermaid
 flowchart TD
     S0["Bước 0: Thiết lập Dataset 3 tầng, Vidur Simulator và Tách tập Calibration vs. Test (Mục 2.2.b-c)"]
-    S1["Bước 1: Chạy 6 Baselines trên Test Set (FIFO, SJF, Req-Priority, Autellix, HEFT Rank, Full-State RART)"]
-    S15["Bước 1.5 (Phase A): Workload và Feature Characterization (Tương quan Spearman/Kendall với WCT và đo hệ số nhớ eta)"]
-    S2["Bước 2 (Phase B): Feature Ablation bằng RART dưới Full DAG -> Chốt tập lõi S_min^Full"]
-    S2b["Lớp phản biện 1: Swap Test cục bộ cho C và W (Xác nhận không thiên lệch định nghĩa)"]
-    S3["Bước 3 (Phase C): Stress-test Partial Info và DAG Động -> Đánh giá lại vai trò mỏ neo P thành S_min^Partial"]
-    S4["Bước 4 (Phase D): Đánh giá Giải thuật Chính - Adaptive Scheduler (S_min^Partial + U-Gating + rho_t trên 1x A100 80GB)"]
-    S45["Bước 4.5 (HPC Scalability): Mở rộng Cụm Đa GPU tách biệt 1x, 2x, 4x A100 (Push LOR + Local Priority Queue)"]
-    S4b["Phân tích Mở rộng (sau Bước 4.5): Lớp phản biện 2 (Tiny MLP Cross-Check), TP=4 Llama-3-70B và Mục tiêu (c) Pareto"]
+    subgraph FullBranch["Nhánh Full DAG (Độc lập — Kết luận trên DAG tĩnh toàn phần)"]
+        S1["Bước 1: Chạy 6 Baselines trên Test Set (FIFO, SJF, Req-Priority, Autellix, HEFT Rank, Full-State RART)"]
+        S15["Bước 1.5 (Phase A): Workload và Feature Characterization (Tương quan Spearman/Kendall với WCT và đo hệ số nhớ eta)"]
+        S2["Bước 2 (Phase B): Feature Ablation bằng RART dưới Full DAG -> Chốt S_min^Full (+ bổ sung k=2,3) & Swap Test Lớp 1"]
+        S1 --> S15 --> S2
+    end
+    subgraph PartialBranch["Nhánh Partial DAG (Độc lập — Không kế thừa cứng S_min^Full)"]
+        S3["Bước 3 (Phase C): Stress-test Full Adaptive (Full-5 + U + rho_t) vs. 7 Baselines qua 6 chế độ che mờ & nhiễu"]
+        S4["Bước 4 (Phase D1): Fresh Adaptive RART Ablation (bật U & rho_t) -> Chốt S_min^Partial (+ bổ sung k=2,3)"]
+        S41["Bước 4.1 (Phase D2): Kiểm chứng 2x2 tách riêng Static / +U / +rho_t / +U+rho_t trên tập --features chọn tường minh"]
+        S45["Bước 4.5 (HPC Scalability): Mở rộng Cụm Đa GPU tách biệt 1x, 2x, 4x A100 (Push LOR + Local Priority Queue)"]
+        S4b["Phân tích Mở rộng (sau Bước 4.5): Lớp phản biện 2 (Tiny MLP Cross-Check), TP=4 Llama-3-70B và Mục tiêu (c) Pareto"]
+        S3 --> S4 --> S41 --> S45 --> S4b
+    end
     S5["Bước 5 (Phase E - Giai đoạn Đồ án Tốt nghiệp): External HTTP Queue Router trên vLLM/SGLang (GPU thật)"]
 
     S0 --> S1
-    S1 --> S15
-    S15 --> S2
-    S2 --> S2b
-    S2b --> S3
-    S3 --> S4
-    S4 --> S45
-    S45 --> S4b
+    S0 --> S3
     S45 -.-> S5
 ```
 
@@ -247,7 +247,7 @@ flowchart TD
 | Giai đoạn 2 (Baselines) | Bước 1 (6 Baselines) | Chặng 2 (`1× A100`, `Llama-3-8B`) |
 | Phase A / Giai đoạn 3a (Characterization) | Bước 1.5 | Chặng 2 |
 | Phase B / Giai đoạn 3b (Feature Ablation) | Bước 2 + Lớp phản biện 1 | Chặng 2 (RART song song 8–12 workers) |
-| Phase C–D / Giai đoạn 4–5 (Partial, Adaptive, Stress-test) | Bước 3 → Bước 4 → Bước 4.5 (HPC Multi-GPU) | Chặng 2 → Chặng 3 (`1×/2×/4× A100`, mở rộng) |
+| Phase C–D / Giai đoạn 4–5 (Partial, Adaptive, Stress-test) | Bước 3 (Full Adaptive Stress) → Bước 4 (Partial RART Ablation) → Bước 4.1 (`2×2` U/$\rho_t$) → Bước 4.5 (HPC Multi-GPU) | Chặng 2 → Chặng 3 (`1×/2×/4× A100`, mở rộng) |
 | Phase E / Giai đoạn 6 (Real Serving Prototype) | Bước 5 *(Chuyển sang Đồ án Tốt nghiệp)* | Triển khai thực tế `vLLM / SGLang` (ĐATN) |
 
 ---

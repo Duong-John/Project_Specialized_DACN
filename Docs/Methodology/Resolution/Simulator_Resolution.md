@@ -128,20 +128,21 @@ flowchart TD
     end
 
     subgraph StageC["Chặng 3: Mở rộng Cụm HPC & Phân tích Chuyên sâu"]
-        C1["Bước 4.5 (HPC Scalability): Chạy tách biệt 1x, 2x, 4x A100 (Push LOR + Local Priority Queue), giữ S_min^Partial"]
+        C1["Bước 4.5 (HPC Scalability): Chạy tách biệt 1x, 2x, 4x A100 (Push LOR + Local Priority Queue), giữ chính sách từ Bước 4.1"]
         C2["Mở rộng tùy chọn (khi trục chính xong): 4x A100 TP=4 Llama-3-70B, Lớp 2 Tiny MLP, Mục tiêu (c) Pareto"]
         C3["Xuất toàn bộ bảng/biểu đồ tự động từ manifest (kiểu FATE Exporter)"]
     end
 
     A1 --> A2 --> A3 --> A4
-    A4 --> B1 --> B2 --> B3 --> B4
-    B4 --> C1 --> C2 --> C3
+    A4 --> B1 --> B2
+    A4 --> B3 --> B4 --> C1 --> C2 --> C3
 ```
 
 ### Quy tắc Kiểm định & Giám sát Code (*Verification & Auditability*)
 1. **Cổng Kiểm định Tương đương (*Equivalence Unit Test* — Chặng 1):** Chạy cùng 1 tập request phẳng (DAG 1 nút, $T_{\text{tool}}=0$, chính sách `FIFO`) trên cả `Vidur` nguyên bản và `Vidur + 3 Điểm móc`. Mọi chỉ số độ trễ và thống kê KV-cache/preemption phải **khớp 100.00%** mới được phép sang Chặng 2 — bảo chứng tuyệt đối không làm hỏng lõi Vidur.
 2. **Kiểm tra Chống rò rỉ (*Zero Oracle Leakage Test*):** Kiểm thử đơn vị xác nhận `ObservationWrapper` chỉ trả về các nút trong $\mathcal{I}_t$ và giá trị ước lượng có nhiễu $\hat{L}_{\text{out}}$ (không truyền bất kỳ trường `*_true` nào vào Scheduler).
-3. **Kỷ luật chạy mã (theo [CONTRACT.md](file:///d:/Visual_Studio_Code_New/BTL/Project_Specialized_DACN/.agent/rules/CONTRACT.md#L12)):** Mọi script cài đặt, benchmark tốc độ và chạy thực nghiệm trên máy Ubuntu đều được giải thích rõ chức năng trước, có hướng dẫn chạy thủ công minh bạch để người dùng kiểm duyệt từng bước.
+3. **Giao thức bổ sung đa máy đồng nhất RQ6 (`--supplement-k23` & `--reeval-supplement-test`):** Khi tận dụng máy phụ chạy song song các tập bổ sung `k = 2, 3` (tách ra tệp riêng `supplement_k23.{json,csv}` rồi hợp nhất an toàn bằng `--merge-supplement`), mọi chỉ số mô phỏng (`WCT`, `P95`, `SLR`, `Loss`) khớp tuyệt đối 100% theo đồng hồ ảo; riêng chỉ số thời gian chạy CPU `mean_decision_overhead_us` (RQ6) được chạy lại 1 lượt Test duy nhất (`--reeval-supplement-test`, 0 trials RART) trên đúng máy chủ chính **9800X3D** trước khi hợp nhất để mọi điểm đo RQ6 đồng nhất phần cứng.
+4. **Kỷ luật chạy mã (theo [CONTRACT.md](file:///d:/Visual_Studio_Code_New/BTL/Project_Specialized_DACN/.agent/rules/CONTRACT.md#L12)):** Mọi script cài đặt, benchmark tốc độ và chạy thực nghiệm trên máy Ubuntu đều được giải thích rõ chức năng trước, có hướng dẫn chạy thủ công minh bạch để người dùng kiểm duyệt từng bước.
 
 ---
 

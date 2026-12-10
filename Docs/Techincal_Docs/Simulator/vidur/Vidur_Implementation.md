@@ -38,8 +38,9 @@ Results/vidur/                         # Đầu ra thí nghiệm theo đúng PLA
 │   ├── step1_5_characterization/      # Bước 1.5 (Phase A): Tương quan Spearman/Kendall với WCT
 │   └── step2_ablation_rart/           # Bước 2 (Phase B): Ablation -> S_min^Full + Swap Test Lớp 1
 └── Partial_DAG/
-    ├── step3_partial_stress/          # Bước 3 (Phase C): Full->H2->H1->Frontier + Nhiễu -> S_min^Partial
-    ├── step4_adaptive/                # Bước 4 (Phase D): Proposed Adaptive (S_min^Partial + U + rho_t)
+    ├── step3_partial_stress/          # Bước 3: Full Adaptive (Full-5 + U + rho_t) vs. 7 Baselines qua 6 chế độ che mờ/nhiễu
+    ├── step4_partial_ablation/        # Bước 4: Fresh Adaptive RART Ablation (U & rho_t ON) -> S_min^Partial (+ supplement k=2,3)
+    ├── step4_1_factorial_2x2/         # Bước 4.1: Ma trận 2x2 (Static / +U / +rho_t / +U+rho_t) trên --features chọn tường minh
     ├── step4_5_hpc_scalability/       # Bước 4.5: Mở rộng đa GPU 1x / 2x / 4x A100 Push LOR
     └── extensions/                    # Mở rộng: Lớp 2 Tiny MLP, Pareto (c), tùy chọn TP=4 Llama-3-70B
 ```
@@ -90,9 +91,11 @@ Trong mô phỏng *iteration-level continuous batching* (ghép mẻ liên tục 
    - **Bất biến tuyệt đối không được cache (*Never-Cached Signals*):** Các đại lượng biến thiên theo thời gian thực hoặc theo số lần thử lại (`retry`) gồm **`W(w, t)`** (*Waiting Time*), **`call_wait_s`**, **`P`** (*Progress* phụ thuộc `attained_service_s`), **`flip_p_eta`** và **`autellix_attained_s`** luôn được tính trực tiếp $O(1)$ tại mỗi lần gọi. Ngoài ra, các baseline cấp yêu cầu / chỉ dùng quá khứ (`sjf`, `req_priority`, `autellix`) bỏ qua hoàn toàn bước quét đồ thị DAG để giữ nguyên độ phức tạp $O(1)$/yêu cầu đúng bản chất thuật toán. Nhờ đó, điểm ưu tiên và WCT bảo toàn **khớp từng bit (*bit-exact*)**, đồng thời `mean_decision_overhead_us` của các tập con nhỏ (không chứa `C`/`D`/`U`) phản ánh đúng chi phí tính toán thực tế hơn.
    - **Tối ưu RART Bit-Exact không ảnh hưởng ngân sách công bằng trong [run_vidur_experiments.py](file:///extend/Project_Specialized/Simulator/run_vidur_experiments.py):**
      - **Chống chạy trùng tập con nội bộ Bước 2 (`evaluated_cache`):** Trong cùng phiên `step2`, bộ đệm `evaluated_cache[(sorted_feats, c_var, w_var)]` tái sử dụng trực tiếp kết quả khi *Greedy Forward Selection* gặp lại tập 4 biến đã tối ưu ở *Leave-One-Out* (tiết kiệm 2–4 bộ RART).
-     - **Tối ưu 1-trial đơn điệu tuyệt đối cho 5 tập đơn Bước 2 (`single_C/D/P/R/W`):** Khi chỉ có 1 đặc trưng và tắt `U`-gating lẫn $\rho_t$, mọi trọng số dương $w_f > 0$ (hoặc $\theta_W > 0$) tạo ra **cùng một thứ tự sắp xếp duy nhất** $\rightarrow$ chạy đúng 1 lần xác định (`w = 1.0` hoặc `theta_w = 1.0`) thay vì lặp 40 trials Optuna trùng nhau.
-     - **Tái sử dụng `s_min_partial_static` từ Bước 3 sang Bước 4:** Bước 3 lưu kèm `(rart_trials, max_workflows, load_multiplier, batch_size_cap)` trong `s_min_partial.json`; ở Bước 4 nếu trùng khớp 100% cấu hình và không ghi đè `--features`, tái sử dụng thẳng chính sách tĩnh đã tối ưu (tiết kiệm 40 trials).
-     - **Đồng bộ bảng đối chứng & Lớp 2 Tiny MLP:** Baseline 3 (`req_priority`) được nạp tự động vào cả Bước 3 và Bước 4.5; Bước 4 đánh giá thêm chế độ `full_clean` để xác minh trực tiếp *Graceful Degradation* (`D2`); Lớp 2 Tiny MLP dùng `hidden_dim = 4` (37 tham số) với ngân sách `max_evals = max(trials * 3, 150)` và lưu thêm `calib_loss`; tùy chọn `--include-70b` dùng cờ tải riêng `--load-multiplier-70b` (mặc định `4.5`).
+     - **Tối ưu 1-trial & 1-tham-số đơn điệu cho 5 tập đơn (`single_C/D/P/R/W`):** Ở Bước 2 (tĩnh), mọi trọng số dương $w_f > 0$ (hoặc $\theta_W > 0$) tạo ra cùng 1 thứ tự xếp hàng $\rightarrow$ chạy đúng **1 trial**. Ở Bước 4 (bật `U` & $\rho_t$), `single_P` và `single_W` tiếp tục chạy **1 trial**, còn `single_C/D/R` tự động rút gọn đại số trong `rart_optimizer.py` (khóa $w_k^{\text{low}} = w_k^{\text{high}} = 1.0$, chỉ tối ưu duy nhất $\lambda_k \in [0, 4]$ trong `min(15, trials)` trials).
+     - **Tái sử dụng chính sách xuyên chặng (`Step 3 → Step 4 → Step 4.1`):** `step4` tự động tái sử dụng `proposed_full_adaptive` từ `step3` (tiết kiệm 60 trials); `step4_1` tự động tái sử dụng nhánh `both_u_rho` từ `step4` hoặc `step3` khi khớp 100% `(features, load_multiplier, batch_size_cap, max_workflows, rart_trials)`.
+     - **Cơ chế bổ sung `k = 2, 3` đa máy an toàn (`--supplement-k23`, `--extra-subsets`, `--reeval-supplement-test`, `--merge-supplement`):** Áp dụng đồng nhất cho cả `step2` và `step4`. Khi Greedy dừng sớm ở `k = 1` hoặc `k = 2`, có thể chạy riêng các tập `k = 2, 3` (trên PC hoặc máy phụ) ra file tách biệt `supplement_k23.{json,csv}` (không đụng file gốc), chạy lại 1 lượt Test không RART (`--reeval-supplement-test`) trên PC 9800X3D để đồng nhất số đo `overhead_us` (RQ6), rồi dùng `--merge-supplement` (tự tạo bản sao lưu `.bak`) để ghép đủ đường cong Pareto `k = 1..5`.
+     - **Kiểm chứng `2 × 2` có kiểm soát toán học (`step4_1`):** Bắt buộc truyền `--features` thủ công (ví dụ `--features C P R W`) và áp dụng khóa *fail-fast* bảo đảm tập biến có ít nhất 1 biến `{C, D, R}` cho `U` và đủ tương tác cho $\rho_t$; đánh giá đủ 4 nhánh `static`, `only_u`, `only_rho`, `both_u_rho` + 6 đối thủ nền trên 3 chế độ (`full_clean`, `partial_h1_n30`, `frontier_n30`).
+     - **Đồng bộ bảng đối chứng & Lớp 2 Tiny MLP:** Baseline 3 (`req_priority`) được nạp tự động vào Bước 3, 4.1, 4.5; Lớp 2 Tiny MLP dùng `hidden_dim = 4` (37 tham số) với ngân sách `max_evals = max(trials * 3, 150)` và lưu thêm `calib_loss`; tùy chọn `--include-70b` dùng cờ tải riêng `--load-multiplier-70b` (mặc định `4.5`).
 
 2. **Bỏ qua sắp xếp tiền điều kiện an toàn tuyệt đối (*Strictly Safe Pre-Sort Short-Circuit*) trong [replica_scheduler.py](file:///extend/Project_Specialized/Simulator/vidur_agentic/replica_scheduler.py):**
    - Trước khi gọi `_reorder_request_queue(rho_t)` trong `_get_next_batch()`, hàm `_can_possibly_admit_from_queue()` kiểm tra xem `SarathiReplicaScheduler` gốc có **bất kỳ khả năng nào** nạp thêm yêu cầu mới từ `_request_queue` ở nhịp hiện tại hay không.
@@ -169,33 +172,45 @@ python Simulator/run_vidur_experiments.py --stage equivalence --workers 8
 - Xem bảng `continuous_batching_load_probe` (`batch_size_cap = 16`, $M_{\text{batch}} \in \{1, 8, 12, 14, 16\}$ trên tập Calibration $\rho=0.9$) để xác nhận cặp thông số `--batch-size-cap` (mặc định `16`) và `--load-multiplier` (mặc định `14.0`) tạo hàng đợi cạnh tranh rõ rệt trên cả 3 tầng mà vẫn ổn định.
 - Xem thời gian chạy 1 kịch bản 200 workflows (`wall_clock_s`, `amortized_online_overhead_us`) và bảng `uncached_overhead_microbenchmark` ($v \in \{4..64\}, |\mathcal{R}_t| \in \{4, 16, 32\}$).
 
-### Bước 2 — Chạy kiểm thử nhanh toàn luồng (`--quick`, ~40–60 giây/chặng) trước khi chạy Full
-Khuyên chạy nhanh trước 1 vòng với cờ `--quick` (6 kịch bản đại diện, 50 workflows/kịch bản, 10 trial, có log trực tiếp từng trial) để xác minh định dạng đầu ra trên cả `Full_DAG/` và `Partial_DAG/`:
+### Bước 2 — Chạy kiểm thử nhanh luồng mới (`--quick`, ~3–5 phút) vào thư mục nháp để không đụng kết quả Full
+Khuyên dùng thêm `--results-dir Results/vidur_smoke` khi kiểm thử nhanh `--quick` (6 kịch bản đại diện, 50 workflows/kịch bản, 10 trial) để giữ nguyên 100% kết quả Full đã chạy ở `Results/vidur/Full_DAG/`:
 ```bash
-python Simulator/run_vidur_experiments.py --stage step1 --quick --workers 8
-python Simulator/run_vidur_experiments.py --stage step2 --quick --workers 8
-python Simulator/run_vidur_experiments.py --stage step3 --quick --workers 8
-python Simulator/run_vidur_experiments.py --stage step4 --quick --workers 8
-python Simulator/run_vidur_experiments.py --stage step4_5 --quick --workers 8
+python Simulator/run_vidur_experiments.py --stage step3 --quick --workers 14 --results-dir Results/vidur_smoke
+python Simulator/run_vidur_experiments.py --stage step4 --quick --workers 14 --results-dir Results/vidur_smoke
+python Simulator/run_vidur_experiments.py --stage step4 --quick --supplement-k23 --seed-feature P --workers 14 --results-dir Results/vidur_smoke
+python Simulator/run_vidur_experiments.py --stage step4 --merge-supplement --results-dir Results/vidur_smoke
+python Simulator/run_vidur_experiments.py --stage step4_1 --quick --features C P R W --workers 14 --results-dir Results/vidur_smoke
+python Simulator/run_vidur_experiments.py --stage step4_5 --quick --workers 14 --results-dir Results/vidur_smoke
 ```
 
-### Bước 3 — Chạy Trục Thực nghiệm Chính Đầy đủ (Bỏ `--quick`)
-Sau khi kiểm tra `--quick` sạch 100%, chạy tuần tự từng chặng chính (mỗi chặng tự đọc cấu hình tối ưu của chặng trước từ `Results/vidur/`, tự dùng mặc định `--batch-size-cap 16 --load-multiplier 14.0`, đủ **200 workflow/kịch bản**).
-
-Ngân sách tối ưu Optuna TPE được chuẩn hóa đồng đều theo số chiều tham số (bảo đảm **100% công bằng RART** giữa mọi tập con trong cùng một bước): **`40` trials** cho các mô hình tĩnh 1–5 tham số (Bước 1, 2, 3, Pareto) và **`60` trials** cho mô hình thích nghi 9 tham số (Bước 4; Lớp 2 Tiny MLP `H=4` 37 tham số dùng `150` evals CMA-ES). Trên **Ryzen 7 9800X3D (8C/16T, 64GB RAM)** khuyên dùng `--workers 14` (tận dụng đa luồng SMT để rút 18 kịch bản Calibration từ 3 đợt xuống 2 đợt ngắn):
+### Bước 3 — Chạy Trục Thực nghiệm Chính Đầy đủ (Bỏ `--quick`, mặc định `Results/vidur/`)
+Toàn bộ các chặng mặc định dùng `--batch-size-cap 16 --load-multiplier 14.0`, đủ **200 workflow/kịch bản**. Phân bổ ngân sách tối ưu Optuna TPE đồng đều theo số chiều tham số: **`40` trials** cho mô hình tĩnh (`Step 1`, `Step 2`, `k = 2, 3`, nhánh `static`), **`60` trials** cho mô hình thích nghi bật `U` & $\rho_t$ (`Step 3`, `Step 4`, `Step 4.1`; riêng tập đơn `P/W` dùng 1 trial và `C/D/R` dùng 15 trials cho 1 tham số $\lambda_k$; Lớp 2 Tiny MLP `H=4` dùng `150` evals CMA-ES). Trên **Ryzen 7 9800X3D (8C/16T, 64GB RAM)** khuyên dùng `--workers 14`:
 
 ```bash
-# Kiểm chứng lại nhanh Cổng Tương đương 100.00% sau các tối ưu bit-exact (~15s)
+# Kiểm chứng Cổng Tương đương 100.00% (~20s)
 python Simulator/run_vidur_experiments.py --stage equivalence --workers 14
 
-# Chặng 2 — Full DAG (lưu vào Results/vidur/Full_DAG/)
+# Chặng 2a — Nhánh Full DAG (lưu vào Results/vidur/Full_DAG/)
 python Simulator/run_vidur_experiments.py --stage step1 --workers 14 --rart-trials 40
 python Simulator/run_vidur_experiments.py --stage step1_5 --workers 14
 python Simulator/run_vidur_experiments.py --stage step2 --workers 14 --rart-trials 40
 
-# Chặng 2–3 — Partial Info, Adaptive & HPC Multi-GPU (lưu vào Results/vidur/Partial_DAG/)
-python Simulator/run_vidur_experiments.py --stage step3 --workers 14 --rart-trials 40
+# (Tùy chọn chạy song song trên Laptop phụ WSL sau khi copy nguyên Dataset/processed/ từ PC)
+# Bổ sung 7 tập k=2,3 từ P + cặp R,W cho đường cong Pareto Bước 2:
+python Simulator/run_vidur_experiments.py --stage step2 --supplement-k23 --seed-feature P --extra-subsets R,W --workers 8 --rart-trials 40
+# Sau khi copy supplement_k23.json về PC 9800X3D, đo lại Test overhead trên 9800X3D (~20 phút) rồi hợp nhất an toàn:
+python Simulator/run_vidur_experiments.py --stage step2 --reeval-supplement-test --workers 14
+python Simulator/run_vidur_experiments.py --stage step2 --merge-supplement
+
+# Chặng 2b–3 — Nhánh Partial DAG độc lập (lưu vào Results/vidur/Partial_DAG/)
+python Simulator/run_vidur_experiments.py --stage step3 --workers 14 --rart-trials 60
 python Simulator/run_vidur_experiments.py --stage step4 --workers 14 --rart-trials 60
+# (Nếu step4 dừng sớm ở k=1 hoặc k=2 và cần đủ đường cong k=1..5, chạy thêm 2 lệnh bổ sung + hợp nhất:)
+# python Simulator/run_vidur_experiments.py --stage step4 --supplement-k23 --workers 14 --rart-trials 60
+# python Simulator/run_vidur_experiments.py --stage step4 --merge-supplement
+
+# Sau khi đọc Results/vidur/Partial_DAG/step4_partial_ablation/s_min_partial.json, truyền tường minh --features vào step4_1:
+python Simulator/run_vidur_experiments.py --stage step4_1 --features C P R W --workers 14 --rart-trials 60
 python Simulator/run_vidur_experiments.py --stage step4_5 --workers 14
 
 # Mở rộng sau khi trục chính ổn định (Lớp 2 Tiny MLP H=4 150 evals, Pareto Mục tiêu c 40 trials; thêm --include-70b nếu muốn chạy TP=4 Llama-3-70B)
