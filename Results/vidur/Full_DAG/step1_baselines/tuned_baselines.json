@@ -1,0 +1,220 @@
+{
+  "fifo": {
+    "policy_name": "fifo",
+    "active_features": [
+      "C",
+      "D",
+      "P",
+      "R",
+      "W"
+    ],
+    "w_low": {
+      "C": 1.0,
+      "D": 0.5,
+      "P": 0.5,
+      "R": 1.0
+    },
+    "w_high": {
+      "C": 1.0,
+      "D": 0.5,
+      "P": 0.5,
+      "R": 1.0
+    },
+    "lambda_u": {
+      "C": 0.0,
+      "D": 0.0,
+      "R": 0.0
+    },
+    "theta_w": 0.5,
+    "theta_req": 0.5,
+    "autellix_beta": 2.0,
+    "use_u_gating": false,
+    "use_load_adaptation": false,
+    "use_p_eta_flip": true,
+    "c_variant": "canonical",
+    "w_variant": "wf_log",
+    "mlp_hidden_dim": 8,
+    "has_mlp_weights": false
+  },
+  "sjf": {
+    "policy_name": "sjf",
+    "active_features": [
+      "C",
+      "D",
+      "P",
+      "R",
+      "W"
+    ],
+    "w_low": {
+      "C": 1.0,
+      "D": 0.5,
+      "P": 0.5,
+      "R": 1.0
+    },
+    "w_high": {
+      "C": 1.0,
+      "D": 0.5,
+      "P": 0.5,
+      "R": 1.0
+    },
+    "lambda_u": {
+      "C": 0.0,
+      "D": 0.0,
+      "R": 0.0
+    },
+    "theta_w": 0.5,
+    "theta_req": 0.5,
+    "autellix_beta": 2.0,
+    "use_u_gating": false,
+    "use_load_adaptation": false,
+    "use_p_eta_flip": true,
+    "c_variant": "canonical",
+    "w_variant": "wf_log",
+    "mlp_hidden_dim": 8,
+    "has_mlp_weights": false
+  },
+  "req_priority": {
+    "policy_name": "req_priority",
+    "active_features": [
+      "C",
+      "D",
+      "P",
+      "R",
+      "W"
+    ],
+    "w_low": {
+      "C": 1.0,
+      "D": 0.5,
+      "P": 0.5,
+      "R": 1.0
+    },
+    "w_high": {
+      "C": 1.0,
+      "D": 0.5,
+      "P": 0.5,
+      "R": 1.0
+    },
+    "lambda_u": {
+      "C": 0.0,
+      "D": 0.0,
+      "R": 0.0
+    },
+    "theta_w": 0.5,
+    "theta_req": 4.794133073368652,
+    "autellix_beta": 2.0,
+    "use_u_gating": false,
+    "use_load_adaptation": false,
+    "use_p_eta_flip": true,
+    "c_variant": "canonical",
+    "w_variant": "wf_log",
+    "mlp_hidden_dim": 8,
+    "has_mlp_weights": false
+  },
+  "autellix": {
+    "policy_name": "autellix",
+    "active_features": [
+      "C",
+      "D",
+      "P",
+      "R",
+      "W"
+    ],
+    "w_low": {
+      "C": 1.0,
+      "D": 0.5,
+      "P": 0.5,
+      "R": 1.0
+    },
+    "w_high": {
+      "C": 1.0,
+      "D": 0.5,
+      "P": 0.5,
+      "R": 1.0
+    },
+    "lambda_u": {
+      "C": 0.0,
+      "D": 0.0,
+      "R": 0.0
+    },
+    "theta_w": 0.5,
+    "theta_req": 0.5,
+    "autellix_beta": 2.0,
+    "use_u_gating": false,
+    "use_load_adaptation": false,
+    "use_p_eta_flip": true,
+    "c_variant": "canonical",
+    "w_variant": "wf_log",
+    "mlp_hidden_dim": 8,
+    "has_mlp_weights": false
+  },
+  "heft": {
+    "policy_name": "heft",
+    "active_features": [
+      "C",
+      "D",
+      "P",
+      "R",
+      "W"
+    ],
+    "w_low": {
+      "C": 1.0,
+      "D": 0.5,
+      "P": 0.5,
+      "R": 1.0
+    },
+    "w_high": {
+      "C": 1.0,
+      "D": 0.5,
+      "P": 0.5,
+      "R": 1.0
+    },
+    "lambda_u": {
+      "C": 0.0,
+      "D": 0.0,
+      "R": 0.0
+    },
+    "theta_w": 0.5,
+    "theta_req": 0.5,
+    "autellix_beta": 2.0,
+    "use_u_gating": false,
+    "use_load_adaptation": false,
+    "use_p_eta_flip": true,
+    "c_variant": "canonical",
+    "w_variant": "wf_log",
+    "mlp_hidden_dim": 8,
+    "has_mlp_weights": false
+  },
+  "full_state_rart": {
+    "policy_name": "family2",
+    "active_features": [
+      "C",
+      "D",
+      "P",
+      "R",
+      "W"
+    ],
+    "w_low": {
+      "C": 2.143748920307929,
+      "D": 0.2949765772275163,
+      "P": 2.297248489170416,
+      "R": 1.7495758620671327
+    },
+    "w_high": {
+      "C": 2.143748920307929,
+      "D": 0.2949765772275163,
+      "P": 2.297248489170416,
+      "R": 1.7495758620671327
+    },
+    "lambda_u": {},
+    "theta_w": 4.443427033529239,
+    "theta_req": 0.5,
+    "autellix_beta": 2.0,
+    "use_u_gating": false,
+    "use_load_adaptation": false,
+    "use_p_eta_flip": true,
+    "c_variant": "canonical",
+    "w_variant": "wf_log",
+    "mlp_hidden_dim": 8,
+    "has_mlp_weights": false
+  }
+}

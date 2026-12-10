@@ -5,3 +5,5 @@ Dataset/data_venv/
 Dataset/processed/
 Simulator/vidur_venv/
 Simulator/vidur_cache/
+Simulator/vidur_agentic/__pycache__/
+Dataset/dataset_builder/__pycache__/
