@@ -1,0 +1,160 @@
+% =============================================================================
+% PHỤ LỤC: TỔNG HỢP QUYẾT ĐỊNH CỘT MỐC, LƯỢC ĐỒ WORKFLOWIR VÀ HƯỚNG DẪN TÁI LẬP
+% Nguồn chuẩn hóa: Methodology_Resolution.md (§7), Dataset_Benchmark_Resolution.md (§2, §6),
+%                  Simulator_Resolution.md (§6), Dataset_Implementation.md (§5),
+%                  Vidur_Implementation.md (§4), Bugs_Errors.md (§5)
+% =============================================================================
+
+\chapter{Bảng Tổng hợp các Quyết định Thiết kế Cốt lõi}
+\label{app:design_decisions}
+
+Bảng \ref{tab:milestone_decisions} tổng hợp hệ thống mã quyết định phương pháp luận (\texttt{D1--D10}), dữ liệu (\texttt{B1--B6}) và hạ tầng mô phỏng (\texttt{S1--S7}) đã được thảo luận phản biện và khóa chuẩn xuyên suốt đồ án.
+
+\begin{longtable}{P{1.4cm} P{3.6cm} P{9.2cm}}
+\caption{Danh mục các quyết định thiết kế cột mốc của Đồ án Chuyên ngành.}
+\label{tab:milestone_decisions} \\
+\toprule
+\textbf{Mã} & \textbf{Hạng mục} & \textbf{Nội dung quyết định đã khóa} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Mã} & \textbf{Hạng mục} & \textbf{Nội dung quyết định đã khóa} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+
+\texttt{D1} & Định vị nghiên cứu & Đặt Giải thuật lập lịch thích nghi theo độ bất định dưới thông tin một phần làm trái tim thuật toán; dùng Minimal State Ablation làm chân đế tối ưu hóa công thức. \\
+\texttt{D2} & Kiến trúc thống nhất & Một kiến trúc bộ lập lịch duy nhất cho cả \texttt{Full}, \texttt{Partial-}$H$ và \texttt{Frontier-only}; \texttt{Full DAG} đóng vai trò \textit{Mốc tham chiếu giàu thông tin} (\textit{Upper-Information Reference}). \\
+\texttt{D3} & Phân vai 8 đặc trưng & \texttt{Readiness} = Cổng khả thi; $\{C, D, P, R, W\}$ = 5 biến ưu tiên lõi; $U$ = Siêu trạng thái điều biến; \texttt{KV} = Tầng trực giao cố định nền. \\
+\texttt{D4} & Chuẩn hóa đặc trưng & Định nghĩa chuẩn tắc kết hợp phép chiếu $\mathcal{I}_t$ và chuẩn hóa min--max có chặn về $[0, 1]$ ngay trên hàng đợi sẵn sàng $\mathcal{R}_t$. \\
+\texttt{D5} & Cấu trúc hàm Họ 2 & $\text{Score}(r, t) = g_W(W(w, t)) \times \Phi_+(r, t; U, \rho_t)$ với khóa dương $\Phi_+ \ge \epsilon_0 > 0$ chống đảo chiều già hóa. \\
+\texttt{D6} & Giao thức RART & Tối ưu lại tham số độc lập cho từng tập con trên \textit{Calibration Set} theo nguyên lý ROAR \cite{hooker2019roar}, đánh giá một lần trên \textit{Unseen Test Set}. \\
+\texttt{D7} & Hàm mục tiêu chuẩn & Trung bình hình học đa kịch bản $\mathcal{L}(S) = \text{NormMeanWCT}(S) + \lambda \cdot \text{NormP95WCT}(S)$ ($\lambda = 1.0$, FATE Phụ lục C.2 \cite{huang2026fate}). \\
+\texttt{D8} & Khóa phản biện 2 lớp & Lớp 1: hoán đổi định nghĩa cục bộ cho $C$ và $W$; Lớp 2: kiểm chứng chéo bằng mạng phi tuyến \textit{Tiny MLP + CMA-ES} và quét Pareto $\lambda \in \{0.0, 3.0\}$. \\
+\texttt{D9--10} & Gắn kết HPC \& Phạm vi & Phản hồi trực tiếp áp lực VRAM KV-cache và token chờ vào $\rho_t$; mở rộng $1\times / 2\times / 4\times$ A100 80GB (Push LOR); khóa ĐACN trên \texttt{Vidur}, chuyển Phase E sang ĐATN. \\
+\midrule
+\texttt{B1--2} & Chuẩn hóa \texttt{WorkflowIR} & Không lưu cứng 8 States trong tệp tĩnh; xây dựng bộ benchmark 3 tầng (\textit{Parametric}, \textit{Real-Lifted}, \textit{Dynamic Agentic}). \\
+\texttt{B3--4} & Hiệu chuẩn thực tế & Ánh xạ bảo toàn thứ hạng từ \texttt{WfInstances} sang \texttt{BurstGPT v2.0}; hiệu chuẩn $T_{\text{tool}}$ từ thống kê thực đo Continuum PVLDB '27 \cite{li2027continuum}. \\
+\texttt{B5--6} & Chống rò rỉ dữ liệu & Tách cứng mầm ngẫu nhiên, chia chẵn/lẻ tệp \texttt{WfInstances} (\texttt{overlap\_count == 0}), chia đôi 55 ngày \texttt{BurstGPT}, lọc $\le 4096$ token và cắt trần \texttt{tool\_timeout = 60\,s}. \\
+\midrule
+\texttt{S1--3} & Nền tảng mô phỏng & Giữ nguyên bản 100\% lõi \texttt{microsoft/vidur} \cite{agrawal2024vidur} (MLSys '24), thực thi đa luồng trên máy chủ Ubuntu Ryzen 7 9800X3D (64\,GB RAM). \\
+\texttt{S4--6} & Tích hợp 3 điểm móc & Cô lập mã mở rộng trong \texttt{Simulator/vidur\_agentic/}; bắt buộc vượt cổng kiểm định tương đương 100.00\% với \texttt{Vidur} gốc trước khi chạy Ablation. \\
+\texttt{S7} & Phân tách 2 khâu độ trễ & Tách rạch ròi \textit{Mô hình dự đoán độ dài đầu ra} (\textit{Sequence-Length Proxy Model} cho $\hat{L}_{\text{out}}$) với \textit{Hàm ước lượng độ trễ bậc 2} (\textit{Analytical Quadratic Latency Estimator} $O(1)$ cho $\hat{w}_v$). \\
+\end{longtable}
+
+\chapter{Đặc tả Lược đồ \texttt{WorkflowIR} và Hằng số Hệ thống}
+\label{app:schema_constants}
+
+\section{Ví dụ Lược đồ Dữ liệu \texttt{WorkflowIR} Chuẩn hóa}
+Mỗi dòng trong các tệp \texttt{Dataset/processed/\{calibration,test\}/\{tier\}/*.jsonl} tuân thủ nghiêm ngặt lược đồ JSON dưới đây:
+
+\begin{lstlisting}
+{
+  "workflow_id": "wf_montage_0042",
+  "tier": "tier2_real_lifted",
+  "source_family": "wfcommons_montage_deep",
+  "arrival_time_s": 12.48,
+  "dag_mode": "dynamic_revealed",
+  "nodes": [
+    {
+      "node_id": "n0",
+      "role": "planner",
+      "parents": [],
+      "children": ["n1", "n2"],
+      "join_semantics": "AND",
+      "prompt_tokens": 1420,
+      "output_tokens_true": 280,
+      "retry_prob": 0.10,
+      "max_retries": 2
+    }
+  ],
+  "edges": [
+    {
+      "src": "n0",
+      "dst": "n1",
+      "branch_prob": 1.0,
+      "tool_type": "swe_bench",
+      "tool_delay_true_s": 1.85
+    }
+  ]
+}
+\end{lstlisting}
+
+\section{Bảng Hằng số Hệ thống Bất biến (\texttt{simulator\_params.json})}
+
+Bảng \ref{tab:system_constants} liệt kê các hằng số vật lý và tham số khóa biên được sử dụng đồng nhất trong quá trình sinh dữ liệu và chạy mô phỏng.
+
+\begin{table}[htbp]
+\centering
+\caption{Danh mục các hằng số hệ thống và tham số bảo vệ toán học trong mã nguồn.}
+\label{tab:system_constants}
+\footnotesize
+\begin{tabular}{lll}
+\toprule
+\textbf{Tên hằng số} & \textbf{Giá trị chuẩn} & \textbf{Ý nghĩa và vai trò bảo vệ toán học / vật lý} \\
+\midrule
+\texttt{max\_context\_len} & $4096$ token & Giới hạn ngữ cảnh tối đa $L_{\text{in}} + L_{\text{out}}$ của bảng đo \texttt{Meta-Llama-3-8B} trong \texttt{Vidur}. \\
+\texttt{min\_prompt / min\_output} & $16$ / $8$ token & Ngưỡng lọc tối thiểu loại bỏ các bản ghi rỗng hoặc lỗi trong \texttt{BurstGPT\_3.csv}. \\
+\texttt{max\_subgraph\_nodes} & $64$ nút & Trần số nút khi trích xuất đồ thị con bảo toàn đường xương sống từ \texttt{WfInstances}. \\
+\texttt{tool\_timeout\_s} & $60.0$\,s & Ngưỡng cắt trần bảo vệ cho mẫu độ trễ công cụ đuôi nặng Log-normal. \\
+\texttt{kappa\_ref} ($\kappa_{\text{ref}}$) & $4$ & Số chu kỳ \textit{chunked prefill} tham chiếu khi chuẩn hóa áp lực token chờ trong $\rho_t$. \\
+\texttt{epsilon\_0} ($\epsilon_0$) & $0.05$ & Hằng số nền của khóa dương $\Phi_+ = \epsilon_0 + \Phi > 0$ chống đảo chiều già hóa $g_W$. \\
+\texttt{eta\_deadzone} & $-0.05$ & Vùng chết chống rung nhiễu khi xét đảo chiều tiến độ $\widetilde{P}_{\eta} = 1 - \widetilde{P}$. \\
+\texttt{min\_eta / tool\_cold\_start} & $30$ mẫu & Ngưỡng mẫu hoàn tất tối thiểu trước khi kích hoạt đảo chiều $\eta$ hoặc rời khởi động lạnh công cụ. \\
+\texttt{frontier\_min\_count} & $5$ mẫu & Khóa biên mẫu nhỏ ($\text{count}(N \ge k) < 5 \Rightarrow U_{\text{struct}} = 1.0$) chống chia $0/0$. \\
+\texttt{batch\_size\_cap} & $16$ chuỗi & Trần kích thước mẻ tương tác chuẩn của Sarathi nhằm bảo vệ độ trễ TBT-SLO. \\
+\texttt{load\_multiplier} & $14.0\times$ & Hệ số quy đổi lưu lượng từ mốc mẻ đơn sang ghép mẻ liên tục $B=16$ trên $1\times$ A100. \\
+\texttt{H\_age\_s} ($H_{\text{age}}$) & \textit{(Từ Calib)} & Trung vị thời gian đường găng cô lập của tập \textit{Calibration} (0\% rò rỉ tập Test). \\
+$(c_0, c_1, c_2, c_3)$ & \textit{(OLS Offline)} & Bốn hệ số không âm của Hàm ước lượng độ trễ bậc 2 khớp từ bảng \texttt{Vidur A100}. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\chapter{Quy trình Thiết lập Môi trường và Lệnh Chạy Tái lập Thủ công}
+\label{app:reproducibility_cli}
+
+Tuân thủ nguyên tắc minh bạch hóa toàn bộ quy trình thực nghiệm (không chạy hộp đen tự động), dưới đây là trình tự các lệnh dòng lệnh để người nghiên cứu chủ động tái lập 100\% bộ dữ liệu và các chặng thực nghiệm trên máy chủ Ubuntu tại thư mục gốc của dự án. \textit{(Ghi chú đồng bộ mã nguồn: các bản vá kiểm toán tĩnh cấp độ \texttt{P0/P1} tại báo cáo \texttt{Docs/Techincal\_Docs/Bugs\_Errors.md} --- bao gồm đồng bộ sự kiện công cụ theo từng cạnh cho nút \texttt{AND-join}, truy xuất thuộc tính công khai \texttt{req.scheduling\_delay} / \texttt{req.execution\_time} của \texttt{Vidur}, tách luồng ngẫu nhiên \texttt{rng\_noise} và cắt tỉa \texttt{pruned\_nodes} --- đã được tích hợp đầy đủ vào mã nguồn kho lưu trữ hiện tại; trên máy chủ Ubuntu chỉ cần đồng bộ nhánh mã nguồn mới nhất trước khi thực thi).}
+
+\section{Thiết lập \texttt{data\_venv} và Sinh Bộ Dữ liệu Chuẩn hóa (Mục 3.1)}
+\begin{lstlisting}
+# 1. Khoi tao va kich hoat moi truong ao rieng cho tang Dataset
+python3 -m venv Dataset/data_venv
+source Dataset/data_venv/bin/activate
+pip install --upgrade pip
+pip install -r Dataset/requirements.txt
+
+# 2. Kiem tra nhanh hieu chuan Ham uoc luong do tre bac 2 O(1) (~1 giay)
+python Dataset/build_dataset.py --only-proxy
+
+# 3. Sinh toan bo Dataset 3 Tang (Calibration + Unseen Test, 200 workflows/kich ban)
+python Dataset/build_dataset.py --tiers all --splits all --workflows-per-scenario 200
+deactivate
+\end{lstlisting}
+
+\section{Thiết lập \texttt{vidur\_venv} và Chạy Toàn bộ Chặng Thực nghiệm (Mục 3.2)}
+\begin{lstlisting}
+# 1. Khoi tao moi truong ao cho Simulator va cai Microsoft Vidur che do editable
+python3 -m venv Simulator/vidur_venv
+source Simulator/vidur_venv/bin/activate
+pip install --upgrade pip
+pip install -r Simulator/requirements.txt
+pip install -e Simulator/vidur --no-deps
+
+# 2. Chang 1 (BAT BUOC): Cong kiem dinh tuong duong 100.00%, dau do tai & microbenchmark RQ6
+python Simulator/run_vidur_experiments.py --stage equivalence --workers 14
+
+# 3. Chang 2: Thuc nghiem duoi Full DAG (xuat vao Results/vidur/Full_DAG/)
+python Simulator/run_vidur_experiments.py --stage step1 --workers 14 --rart-trials 40
+python Simulator/run_vidur_experiments.py --stage step1_5 --workers 14
+python Simulator/run_vidur_experiments.py --stage step2 --workers 14 --rart-trials 40
+
+# 4. Chang 2-3: Partial Info, Adaptive 2x2 & HPC Multi-GPU (xuat vao Results/vidur/Partial_DAG/)
+python Simulator/run_vidur_experiments.py --stage step3 --workers 14 --rart-trials 40
+python Simulator/run_vidur_experiments.py --stage step4 --workers 14 --rart-trials 60
+python Simulator/run_vidur_experiments.py --stage step4_5 --workers 14
+
+# 5. Phan tich mo rong (Lop phan bien 2 Tiny MLP CMA-ES 150 evals & Pareto Muc tieu c)
+python Simulator/run_vidur_experiments.py --stage extensions --workers 14 --rart-trials 40
+deactivate
+\end{lstlisting}

@@ -1,0 +1,208 @@
+% =============================================================================
+% CHƯƠNG 5: THIẾT LẬP THỰC NGHIỆM, GIAO THỨC ĐÁNH GIÁ VÀ KHUNG KẾT QUẢ
+% Nguồn chuẩn hóa: Methodology_Resolution.md (§4.3, §5, §6),
+%                  Simulator_Resolution.md (§2, §4), Vidur_Implementation.md (§3-§4)
+% TUÂN THỦ NGHIÊM NGẶT .agent/rules/CONTRACT.md: KHÔNG BỊA SỐ LIỆU THỰC NGHIỆM
+% =============================================================================
+\chapter{Thiết lập Thực nghiệm, Giao thức Đánh giá và Khung Báo cáo Kết quả}
+\label{chap:evaluation}
+
+Chương này quy định chi tiết toàn bộ môi trường phần cứng mô phỏng, cấu hình mô hình ngôn ngữ lớn, hệ thống sáu phương pháp đối chứng chuẩn hóa, bốn nhóm chỉ số đo lường hiệu năng và quy trình đánh giá sáu bước tương ứng với từng khẳng định khoa học (\textit{Claims A--E}) và từng câu hỏi nghiên cứu (\textbf{RQ1--RQ6}).
+
+\begin{quote}
+\small
+\textbf{Ghi chú minh bạch về hiện trạng số liệu thực nghiệm:} Toàn bộ mã nguồn sinh dữ liệu (\texttt{Dataset/build\_dataset.py}) và mã nguồn điều phối mô phỏng (\texttt{Simulator/run\_vidur\_experiments.py}) được thiết kế để người nghiên cứu chủ động chạy thủ công trên máy chủ thực nghiệm chuyên dụng hệ điều hành Ubuntu (\textbf{AMD Ryzen 7 9800X3D}, 64\,GB DDR5 RAM, 100\,GB NVMe SSD), xuất kết quả tự động vào thư mục \texttt{Results/vidur/Full\_DAG/} và \texttt{Results/vidur/Partial\_DAG/}. Tại thời điểm biên soạn bản thảo báo cáo này trên nhánh kho mã nguồn hiện tại, thư mục \texttt{Results/vidur/} chưa nạp các tệp kết quả JSON sau khi chạy thực nghiệm đầy đủ. Tuân thủ nghiêm ngặt kỷ luật học thuật (tuyệt đối không suy diễn hay ước đoán bất kỳ con số thực nghiệm nào chưa có tệp xuất kiểm chứng), các bảng kết quả trong chương này được thiết kế chuẩn xác đến từng trường chỉ số và chỉ rõ đường dẫn tệp JSON nguồn để điền trực tiếp ngay sau khi hoàn tất phiên chạy trên máy chủ Ubuntu.
+\end{quote}
+
+\section{Cấu hình Hạ tầng Thực nghiệm và Ma trận Kịch bản}
+\label{sec:eval_setup_matrix}
+
+Bảng \ref{tab:experimental_config} tóm tắt toàn bộ thông số phần cứng máy chủ thực thi, cấu hình cụm GPU được mô phỏng bên trong \texttt{microsoft/vidur} \cite{agrawal2024vidur} và ngân sách tối ưu hóa RART đã được chuẩn hóa đồng đều nhằm bảo đảm tính công bằng tuyệt đối giữa mọi chính sách.
+
+\begin{table}[htbp]
+\centering
+\caption{Cấu hình hạ tầng thực thi, cụm GPU mô phỏng và tham số giao thức thực nghiệm.}
+\label{tab:experimental_config}
+\footnotesize
+\begin{tabularx}{\textwidth}{P{4.2cm} Y}
+\toprule
+\textbf{Hạng mục cấu hình} & \textbf{Thông số kỹ thuật đã khóa chuẩn} \\
+\midrule
+Máy chủ chạy mô phỏng & Hệ điều hành Ubuntu Linux; vi xử lý \textbf{AMD Ryzen 7 9800X3D} (8 nhân / 16 luồng), bộ nhớ \textbf{64\,GB DDR5}, ổ cứng \textbf{100\,GB SSD}; chạy song song 8--14 tiến trình (\texttt{ProcessPoolExecutor}). \\
+\addlinespace[2pt]
+Hạ tầng GPU mô phỏng (Trục chính Bước 1--4) & \textbf{$1\times$ NVIDIA A100 80GB} (dữ liệu đo nhân CUDA thực tế \texttt{data/profiling/compute/a100/} của \texttt{Vidur}), mô hình \textbf{\texttt{Meta-Llama-3-8B}} (\texttt{TP = 1}, 32 tầng Transformer, cửa sổ ngữ cảnh tối đa \texttt{4096} token). \\
+\addlinespace[2pt]
+Hạ tầng Cụm Đa GPU HPC (Bước 4.5 \& Mở rộng) & Mở rộng song song dữ liệu (\textit{Data-Parallel}) trên \textbf{$1\times$, $2\times$, $4\times$ NVIDIA A100 80GB} với bộ định tuyến đẩy \texttt{LORGlobalScheduler} + hàng đợi ưu tiên cục bộ tại từng replica; tùy chọn mở rộng mô hình lớn \textbf{\texttt{Meta-Llama-3-70B}} trên \textbf{$4\times$ A100 80GB (\texttt{TP = 4})}. \\
+\addlinespace[2pt]
+Bộ ghép mẻ \& Bộ nhớ VRAM & \texttt{SarathiReplicaScheduler} (\textit{Continuous Batching} + \textit{Chunked Prefill}), trần mẻ tương tác bảo vệ TBT-SLO \texttt{batch\_size\_cap = 16}, hệ số tải ghép mẻ \texttt{load\_multiplier = 14.0} trên $1\times$ A100 (nhân tuyến tính $14.0 \times N_{\text{GPU}}$ ở Bước 4.5; mặc định $4.5$ cho \texttt{Llama-3-70B TP=4}). \\
+\addlinespace[2pt]
+Quy mô bộ dữ liệu & 3 Tầng (\textit{Parametric}, \textit{Real-Lifted}, \textit{Dynamic Agentic}), \textbf{200 workflows / kịch bản}; tách cứng 100\% giữa tập \textit{Calibration} và tập \textit{Unseen Test} (\texttt{overlap\_count == 0}). \\
+\addlinespace[2pt]
+Ngân sách tối ưu hóa RART & Bộ tối ưu \textbf{Optuna TPE} trên tập \textit{Calibration} ($M = 18$ kịch bản cân bằng đại diện đủ 3 tầng: 6 kịch bản Tầng 1 + 6 họ Tầng 2 + 6 mẫu Tầng 3) với hàm mục tiêu $\mathcal{L}(S)$ ($\lambda = 1.0$): \textbf{1 lượt} tất định cho tập đơn biến đơn điệu; \textbf{40 lượt} cho mô hình trọng số tĩnh (1--5 tham số ở Bước 1, 2, 3, Pareto); \textbf{60 lượt} cho mô hình thích nghi (tối đa 9 tham số ở Bước 4); \textbf{150 lượt} tiến hóa \textbf{CMA-ES} cho mạng phi tuyến \textit{Tiny MLP} ($H=4$, 37 tham số). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Hệ thống Sáu Phương pháp Đối chứng (Baselines)}
+\label{sec:eval_baselines}
+
+Theo nguyên lý thiết kế thực nghiệm đối chứng có kiểm soát, mỗi phương pháp đối chứng được xây dựng để trả lời một câu hỏi kiểm chứng riêng biệt, và toàn bộ các phương pháp đều vận hành trên cùng bộ ghép mẻ Sarathi, cùng bể khối nhớ VRAM và nhận cùng giá trị ước lượng có nhiễu $\hat{L}_{\text{out}}$ khi cần ước lượng thời gian thực thi:
+
+\begin{enumerate}[leftmargin=1.8em]
+    \item \textbf{Baseline 1 --- \texttt{FIFO / FCFS} (Cấp yêu cầu, không ước lượng):} Phục vụ các yêu cầu sẵn sàng trong $\mathcal{R}_t$ theo đúng thứ tự thời điểm mở khóa đến hàng đợi GPU. Đây là mốc cơ sở gốc ($\mathcal{L}(\text{FIFO}) = 2.0$) để đo lợi ích ròng của mọi chiến lược lập lịch thông minh.
+    \item \textbf{Baseline 2 --- \texttt{SJF} (\textit{Shortest Estimated Work}, cấp yêu cầu):} Ưu tiên yêu cầu có thời gian thực thi GPU ước lượng của riêng bước hiện tại $\hat{w}_v$ nhỏ nhất, hoàn toàn bỏ qua vị trí của nút đó trong đồ thị workflow. Dùng để kiểm tra liệu chỉ tối ưu tham lam từng yêu cầu ngắn có đủ để giảm WCT hay không.
+    \item \textbf{Baseline 3 --- \texttt{Req-Priority} (Ưu tiên cấp yêu cầu có già hóa, được tối ưu RART công bằng):} Kết hợp ưu tiên việc ngắn cấp yêu cầu $1/\max(\hat{w}_v, 10^{-6})$ với hệ số già hóa logarit nhân theo thời gian chờ cục bộ của riêng yêu cầu đó $\Delta t_{\text{call}}(r, t) = t - t_r^{\text{arrived}}$: $\text{Score}_{\text{req}}(r, t) = \big(1 + \theta_{\text{req}}\ln(1 + \Delta t_{\text{call}}(r, t)/H_{\text{age}})\big) / \max(\hat{w}_v, 10^{-6})$, trong đó tham số $\theta_{\text{req}} \ge 0$ cũng được tối ưu bằng RART (40 lượt Optuna) trên tập \textit{Calibration}. Chính sách này đại diện cho giới hạn cao nhất của một bộ lập lịch cấp yêu cầu có chống bỏ đói nhưng không nhận thức cấu trúc DAG.
+    \item \textbf{Baseline 4 --- \texttt{Autellix (PLAS / ATLAS)} \cite{luo2025autellix} (Cấp chương trình không nhìn trước --- \textit{Non-clairvoyant}):} Đại diện cho hướng tiếp cận chỉ dùng lịch sử quá khứ mà không cần biết cấu trúc DAG tương lai hay ước lượng $\hat{w}_v$. Hệ thống ưu tiên workflow có dịch vụ tích lũy dọc đường găng đã qua thấp nhất (\textit{Program-Level Least Attained Service}), đi kèm tầng chống bỏ đói kích hoạt khi tỷ số thời gian chờ trên dịch vụ đã nhận vượt ngưỡng $\beta = 2.0$ (chỉ kích hoạt cho các nút giữa luồng đã có dịch vụ tích lũy $> 0$, bao gồm cả dịch vụ từ các lần thử lại trước đó).
+    \item \textbf{Baseline 5 --- \texttt{HEFT Upward Rank} \cite{topcuoglu2002heft} (Kinh điển nhận thức đường găng DAG):} Xếp hạng giảm dần trực tiếp theo độ dài đường găng có trọng số còn lại $C(v, t \mid \mathcal{I}_t)$ (Phương trình~\ref{eq:feat_C}), kiểm tra hiệu quả của một quy tắc lập lịch đồ thị đơn biến mạnh mà chưa có già hóa cấp workflow hay điều biến bất định.
+    \item \textbf{Baseline 6 --- \texttt{Full-State RART} (Mốc tham chiếu giàu thông tin --- \textit{Upper-Information Reference}):} Sử dụng đầy đủ cả 5 biến trạng thái lõi $\{C, D, P, R, W\}$ trong khung hàm Họ 2 với bộ trọng số tĩnh được tối ưu trọn vẹn bằng RART trên tập \textit{Calibration}. Đây là mốc tham chiếu thông tin để kiểm định giả thuyết \textbf{H2} (tính đủ dùng gần tối thiểu) và giả thuyết \textbf{H5} (độ mong manh khi ôm đủ 5 biến dưới nhiễu thông tin một phần).
+\end{enumerate}
+
+\section{Bộ Chỉ số Đánh giá Bốn Chiều}
+\label{sec:eval_metrics}
+
+Trên tập kiểm thử độc lập (\textit{Unseen Test Set}), mô-đun \texttt{metrics\_collector.py} thu thập bốn nhóm chỉ số toàn diện:
+\begin{enumerate}[leftmargin=1.8em]
+    \item \textbf{Nhóm 1 --- Hiệu năng hoàn thành Workflow toàn trình:} Trung bình thời gian hoàn thành (\textbf{Mean WCT}, giây), độ trễ đuôi phân vị 95 và 99 (\textbf{P95 WCT}, \textbf{P99 WCT}, giây), thông lượng hoàn thành (\textbf{Workflow Throughput}, workflows/giây), tỷ số độ dài lịch chuẩn hóa (\textbf{SLR} $= \text{WCT}_w / \text{WCT}_w^{\text{isolated}} \ge 1.0$, kế thừa HEFT Eq.~11 \cite{topcuoglu2002heft}), và điểm tổn thất tổng hợp trung bình hình học $\mathcal{L}(S)$ (\textbf{NormMeanWCT}, \textbf{NormP95WCT}).
+    \item \textbf{Nhóm 2 --- Hiệu năng hạ tầng tính toán hiệu năng cao (HPC):} Hiệu suất bận của GPU (\textbf{GPU Utilization / Batch Occupancy}), tỷ lệ chiếm dụng khối bộ nhớ VRAM KV-cache trung bình/cực đại, tổng số lần thu hồi bộ nhớ (\textbf{Preemption / Restart Count}), và độ trễ xếp hàng cấp yêu cầu (\textbf{Mean \& P95 Request Queueing Delay}, giây).
+    \item \textbf{Nhóm 3 --- Tính công bằng và chống bỏ đói (\textit{Fairness \& Starvation}):} Chỉ số công bằng \textbf{Jain's Fairness Index} tính trên hệ số chậm hóa chuẩn hóa $s_w = \text{WCT}_w / \text{WCT}_w^{\text{isolated}}$: $\mathcal{J} = \big(\sum_{w=1}^{K} s_w\big)^2 / \big(K \sum_{w=1}^{K} s_w^2\big) \in (0, 1]$, cùng hệ số chậm hóa tồi nhất (\textbf{Max Workflow Slowdown} $= \max_w s_w$).
+    \item \textbf{Nhóm 4 --- Ba chiều chi phí thông tin và lập lịch (trả lời RQ6 \& H5):} (i) Độ trễ tính toán ra quyết định trực tuyến phân bổ (\textit{Amortized Online Decision Overhead}, $\mu\text{s}$) và độ trễ tái tính toán lạnh không đệm (\textit{Uncached Microbenchmark}, $\mu\text{s}$) đo bằng \texttt{time.perf\_counter\_ns()}; (ii) Dấu chân quan sát (\textit{Observability Footprint}: số biến trạng thái và bộ dự đoán tương lai cần duy trì); và (iii) Chi phí khuếch đại nhiễu (\textit{Noise-Amplification Cost}: mức suy giảm $\mathcal{L}$ khi tiêm nhiễu ước lượng).
+\end{enumerate}
+
+\section{Cổng Kiểm định Tương đương 100\% và Đầu dò Bão hòa Tải (Chặng 1)}
+\label{sec:eval_stage1_equivalence}
+
+Trước khi thực hiện bất kỳ thí nghiệm so sánh thuật toán nào, hệ thống bắt buộc phải vượt qua \textbf{Cổng Kiểm định Tương đương} (\texttt{--stage equivalence}, xuất ra \texttt{Results/vidur/Full\_DAG/equivalence\_check.json}) gồm ba bài kiểm tra nền tảng:
+\begin{itemize}[leftmargin=1.8em]
+    \item \textbf{Kiểm định tương đương từng bit với \texttt{Vidur} nguyên bản:} Chạy cùng một tập yêu cầu phẳng (workflow 1 nút, $T_{\text{tool}} = 0$, chính sách \texttt{FIFO}) trên bộ mô phỏng \texttt{Vidur} gốc và trên \texttt{AgenticSimulator} đã gắn 3 điểm móc; yêu cầu sai khác tuyệt đối cực đại trên mọi yêu cầu bằng đúng $0.0000$\,s.
+    \item \textbf{Kiểm định 0\% rò rỉ tương lai (\textit{Zero Oracle Leakage}):} Kiểm tra phản xạ đối tượng (\textit{introspection}) xác nhận cấu trúc \texttt{CandidateFeatures} trả về cho bộ lập lịch không chứa bất kỳ trường sự thật ngầm \texttt{*\_true} nào và chỉ hiển thị đúng các nút thuộc cửa sổ $\mathcal{I}_t$.
+    \item \textbf{Đầu dò hiệu chuẩn tải ghép mẻ liên tục trên tập Calibration:} Quét hệ số nhân tải $M_{\text{batch}} \in \{1.0, 8.0, 12.0, 14.0, 16.0\}$ với \texttt{batch\_size\_cap = 16} ở kịch bản $\rho = 0.9$ của cả ba tầng trên tập \textit{Calibration} (Bảng \ref{tab:load_probe_template}).
+\end{itemize}
+
+\begin{table}[htbp]
+\centering
+\caption{Khung kết quả Cổng Kiểm định Tương đương và Đầu dò Bão hòa Tải trên tập Calibration ($\rho = 0.9$, \texttt{batch\_size\_cap = 16}) --- nguồn: \texttt{Results/vidur/Full\_DAG/equivalence\_check.json}.}
+\label{tab:load_probe_template}
+\footnotesize
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Hệ số tải $M_{\text{batch}}$} & \textbf{Tầng dữ liệu (Calib $\rho=0.9$)} & \textbf{Mean Queue Delay (s)} & \textbf{P95 Queue Delay (s)} & \textbf{Mean WCT (s)} & \textbf{KV Block Util. TB} \\
+\midrule
+$M_{\text{batch}} = 1.0\times$  & Tier 1 / Tier 2 / Tier 3 & \multicolumn{4}{c}{\textit{[Chờ điền từ \texttt{equivalence\_check.json} $\to$ \texttt{continuous\_batching\_load\_probe}]}} \\
+$M_{\text{batch}} = 8.0\times$  & Tier 1 / Tier 2 / Tier 3 & \multicolumn{4}{c}{\textit{[Chờ điền từ \texttt{equivalence\_check.json} $\to$ \texttt{continuous\_batching\_load\_probe}]}} \\
+$M_{\text{batch}} = 12.0\times$ & Tier 1 / Tier 2 / Tier 3 & \multicolumn{4}{c}{\textit{[Chờ điền từ \texttt{equivalence\_check.json} $\to$ \texttt{continuous\_batching\_load\_probe}]}} \\
+\textbf{$M_{\text{batch}} = 14.0\times$ (Chốt)} & \textbf{Tier 1 / Tier 2 / Tier 3} & \multicolumn{4}{c}{\textit{[Chờ điền từ \texttt{equivalence\_check.json} --- vùng cạnh tranh rõ \& ổn định]}} \\
+$M_{\text{batch}} = 16.0\times$ & Tier 1 / Tier 2 / Tier 3 & \multicolumn{4}{c}{\textit{[Chờ điền từ \texttt{equivalence\_check.json} $\to$ \texttt{continuous\_batching\_load\_probe}]}} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Giao thức và Khung Kết quả dưới Đồ thị Đầy đủ (Bước 1, 1.5 và 2)}
+\label{sec:eval_full_dag_steps}
+
+Chặng thực nghiệm dưới chế độ $\mathcal{I}_t = \text{Full}$ trên $1\times$ NVIDIA A100 80GB (\texttt{Meta-Llama-3-8B}) kiểm chứng trực tiếp \textbf{Claim A, B, C} (tương ứng \textbf{RQ1, RQ2, RQ3, H1, H2}):
+
+\begin{enumerate}[leftmargin=1.8em]
+    \item \textbf{Bước 1 (Đối sánh 6 Baselines) và Bước 1.5 (Đặc trưng hóa Phase A --- RQ1):} Chạy 6 phương pháp đối chứng trên toàn bộ tập \textit{Unseen Test} ở chế độ $\mathcal{I}_t = \text{Full}$ (Bảng \ref{tab:step1_baselines_template}); đồng thời trên vết chạy \texttt{FIFO} không thiên lệch (ghi nhận mỗi yêu cầu đúng 1 lần duy nhất qua tập \texttt{\_char\_seen\_req\_ids}), tính hệ số tương quan hạng \textbf{Spearman $\rho_s$} và \textbf{Kendall $\tau_k$} giữa từng đặc trưng $(C, D, P, R, W, U)$ với WCT thực tế cũng như đo hệ số có nhớ thực nghiệm $\hat{\eta}_{\text{emp}}$ của từng họ đồ thị.
+    \item \textbf{Bước 2 (RART Ablation hai chiều tìm $S_{\min}^{\text{Full}}$ \& Lớp khóa phản biện 1 --- RQ2, RQ3, H2):} Đánh giá 5 tập đơn biến (\texttt{single\_C..W}), 5 tập 4 biến bỏ một (\textit{Leave-One-Out}: \texttt{Full $\setminus \{X\}$}) và đường cong chọn tiến $k = 1 \dots 5$ trên tập \textit{Calibration} rồi khóa tham số kiểm thử trên \textit{Unseen Test} (Bảng \ref{tab:step2_ablation_template}), tiếp nối bởi 4 phép hoán đổi định nghĩa cục bộ cho $C$ (\texttt{upward\_rank} vs. \texttt{depth} vs. \texttt{float}) và $W$ (\texttt{wf\_log} vs. \texttt{call\_wait} vs. \texttt{linear\_add}).
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\caption{Khung kết quả Bước 1: Đối sánh 6 phương pháp đối chứng trên tập Unseen Test dưới chế độ Full DAG ($1\times$ A100 80GB, \texttt{Meta-Llama-3-8B}) --- nguồn: \texttt{Results/vidur/Full\_DAG/step1\_baselines/}.}
+\label{tab:step1_baselines_template}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Chính sách} & \textbf{NormMean} & \textbf{NormP95} & \textbf{Tổn thất $\mathcal{L}$} & \textbf{P99 WCT (s)} & \textbf{Preemptions} & \textbf{Jain $\mathcal{J}$} & \textbf{Overhead ($\mu$s)} \\
+\midrule
+1. \texttt{FIFO / FCFS}       & $1.000$ & $1.000$ & $2.000$ & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} \\
+2. \texttt{SJF}               & \textit{[Chờ]} & \textit{[Chờ]} & \textit{[Chờ]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} \\
+3. \texttt{Req-Priority (RART)} & \textit{[Chờ]} & \textit{[Chờ]} & \textit{[Chờ]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} \\
+4. \texttt{Autellix (ATLAS)}  & \textit{[Chờ]} & \textit{[Chờ]} & \textit{[Chờ]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} \\
+5. \texttt{HEFT Upward Rank}  & \textit{[Chờ]} & \textit{[Chờ]} & \textit{[Chờ]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} \\
+6. \texttt{Full-State RART}   & \textit{[Chờ]} & \textit{[Chờ]} & \textit{[Chờ]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Khung kết quả Bước 2: Lược bỏ đặc trưng hai chiều bằng RART dưới chế độ Full DAG và kiểm thử hoán đổi Lớp phản biện 1 --- nguồn: \texttt{Results/vidur/Full\_DAG/step2\_ablation\_rart/}.}
+\label{tab:step2_ablation_template}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{llccccc}
+\toprule
+\textbf{Nhóm phép thử} & \textbf{Tập đặc trưng / Biến thể} & \textbf{Số biến $k$} & \textbf{$\mathcal{L}_{\text{calib}}(S)$} & \textbf{GainRetention (\%)} & \textbf{$\mathcal{L}_{\text{test}}(S)$} & \textbf{Uncached ($\mu$s)} \\
+\midrule
+Đơn biến ($5/5$) & $\{C\}, \{D\}, \{P\}, \{R\}, \{W\}$ & $1$ & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} \\
+Leave-One-Out ($5/5$) & $\text{Full} \setminus \{X\}$ ($X \in \{C,D,P,R,W\}$) & $4$ & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} \\
+Đường cong chọn tiến & Best-$k$ ($k = 1 \to 5$, mốc $90/95/98\%$) & $1\dots 5$ & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} \\
+\textbf{Tập chốt Full} & \textbf{$S_{\min}^{\text{Full}}$ ($\text{GainRetention} \ge 95\%$)} & \textit{[Chờ]} & \textit{[Chờ điền]} & \textbf{$\ge 95.0\%$} & \textit{[Chờ điền]} & \textit{[Chờ điền]} \\
+\midrule
+Swap Test $C$ (Lớp 1) & \texttt{C\_canonical} vs. \texttt{C\_depth} vs. \texttt{C\_float} & $|S_{\min}^{\text{Full}}|$ & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} \\
+Swap Test $W$ (Lớp 1) & \texttt{W\_wf\_log} vs. \texttt{W\_call\_wait} vs. \texttt{W\_linear} & $|S_{\min}^{\text{Full}}|$ & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Giao thức và Khung Kết quả dưới Thông tin Một phần, Thích nghi $2 \times 2$ và Cụm Đa GPU HPC (Bước 3, 4 và 4.5)}
+\label{sec:eval_partial_adaptive_hpc}
+
+Chặng thực nghiệm trọng tâm trên thư mục \texttt{Results/vidur/Partial\_DAG/} kiểm chứng \textbf{Claim D, E} và khả năng mở rộng trên hạ tầng HPC (\textbf{RQ4, RQ5, RQ6, H3, H4, H5}):
+
+\begin{enumerate}[leftmargin=1.8em]
+    \item \textbf{Bước 3 --- Suy giảm thông tin, Nhiễu ước lượng và Tách vai mỏ neo $P$ (\textbf{RQ4, H3, H5}):} Giảm dần cửa sổ quan sát $\mathcal{I}_t$ từ \texttt{Full} $\to$ \texttt{Partial-H2} $\to$ \texttt{Partial-H1} $\to$ \texttt{Frontier-only} trên Tầng 2 và Tầng 3, kết hợp quét sai số $\hat{L}_{\text{out}}$ ($\pm 10\%, \pm 30\%$, lệch một chiều $\times 0.5, \times 2.0$) và quét hệ số biến thiên công cụ $\text{CV} \in \{0.5, 1.0, 2.0, 3.0\}$ trên Tầng 1 OFAT. Bước này đánh giá lại giá trị bổ sung của biến quá khứ chắc chắn $P$ khi $R$ bị nhiễu để chốt tập \textbf{$S_{\min}^{\text{Partial}}$}.
+    \item \textbf{Bước 4 --- Kiểm chứng tách thành phần $2 \times 2$ của Giải thuật Đề xuất (\textbf{RQ5, H3, H4}):} Trên cùng tập đặc trưng $S_{\min}^{\text{Partial}}$, chạy tối ưu RART công bằng cho đủ \textbf{bốn tổ hợp bật/tắt độc lập} của hai cơ chế thích nghi (Bảng \ref{tab:step4_adaptive_2x2_template}): (i) \texttt{Static} ($\lambda_k = 0, w^{\text{low}} = w^{\text{high}}$); (ii) \texttt{+ $\rho_t$ only} (chỉ bật nội suy lồi theo áp lực VRAM/batch, tắt cổng $U$); (iii) \texttt{+ $U$-Gating only} (chỉ bật chiết khấu tránh rủi ro $\exp(-\lambda_k U)$, khóa trọng số tải tĩnh); và (iv) \textbf{\texttt{Proposed Adaptive} ($S_{\min}^{\text{Partial}} + U + \rho_t$)}, đồng thời kiểm tra trên cả chế độ \texttt{full\_clean} để xác nhận tính chất suy giảm mượt (\textit{Graceful Degradation}) khi $U \to 0$.
+    \item \textbf{Bước 4.5 --- Mở rộng Cụm Đa GPU HPC ($1\times, 2\times, 4\times$ A100 80GB) \& Vi chuẩn Chi phí RQ6:} Khóa cứng bộ tham số tối ưu của Bước 4 (không chạy lại RART), nhân lưu lượng tuyến tính theo số lượng GPU và đánh giá song song trên $1\times, 2\times, 4\times$ NVIDIA A100 80GB với bộ định tuyến \texttt{LORGlobalScheduler} nguyên bản của \texttt{Vidur} (Bảng \ref{tab:step4_5_hpc_overhead_template}), tiếp nối bởi gói mở rộng \texttt{extensions} (Lớp khóa phản biện 2 \textit{Tiny MLP + CMA-ES}, hai cực mục tiêu Pareto $\lambda \in \{0.0, 3.0\}$ và tùy chọn \texttt{4x A100 TP=4 Meta-Llama-3-70B}).
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\caption{Khung kết quả Bước 4: Thí nghiệm tách thành phần $2 \times 2$ cô lập đóng góp của cổng bất định $U$ và tín hiệu áp lực phần cứng $\rho_t$ trên tập Unseen Test --- nguồn: \texttt{Results/vidur/Partial\_DAG/step4\_adaptive/}.}
+\label{tab:step4_adaptive_2x2_template}
+\footnotesize
+\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{lcc|ccc}
+\toprule
+\textbf{Cấu hình chính sách} & \textbf{Cổng $U$} & \textbf{Tín hiệu $\rho_t$} & \textbf{$\mathcal{L}_{\text{test}}$ (\texttt{Full Clean})} & \textbf{$\mathcal{L}_{\text{test}}$ (\texttt{Partial-H1 + 30\%})} & \textbf{$\mathcal{L}_{\text{test}}$ (\texttt{Frontier + 30\%})} \\
+\midrule
+\texttt{FIFO / FCFS}                     & Tắt & Tắt & $2.000$ & $2.000$ & $2.000$ \\
+\texttt{Autellix (PLAS/ATLAS)}           & Tắt & Tắt & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} \\
+\texttt{Full-State Static RART} (5 biến) & Tắt & Tắt & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} \\
+\midrule
+1. $S_{\min}^{\text{Partial}}$ (\texttt{Static})           & Tắt ($\lambda_k=0$) & Tắt ($w^{\text{low}}=w^{\text{high}}$) & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} \\
+2. $S_{\min}^{\text{Partial}} + \rho_t$ (\texttt{HPC-only}) & Tắt ($\lambda_k=0$) & \textbf{Bật} & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} \\
+3. $S_{\min}^{\text{Partial}} + U$ (\texttt{U-only})       & \textbf{Bật} & Tắt ($w^{\text{low}}=w^{\text{high}}$) & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} \\
+\textbf{4. Proposed ($S_{\min}^{\text{Partial}} + U + \rho_t$)} & \textbf{Bật} & \textbf{Bật} & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Khung kết quả Bước 4.5 \& RQ6: Độ mở rộng cụm đa GPU HPC ($1\times, 2\times, 4\times$ NVIDIA A100 80GB với Push LOR) và Vi chuẩn Chi phí Ra quyết định --- nguồn: \texttt{Results/vidur/Partial\_DAG/step4\_5\_hpc\_scalability/} \& \texttt{overhead\_microbenchmark.json}.}
+\label{tab:step4_5_hpc_overhead_template}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{llccccc}
+\toprule
+\textbf{Quy mô cụm GPU} & \textbf{Chính sách} & \textbf{NormMeanWCT} & \textbf{NormP95WCT} & \textbf{Throughput (wf/s)} & \textbf{Amortized ($\mu$s)} & \textbf{Uncached $v=64$ ($\mu$s)} \\
+\midrule
+\multirow{3}{*}{$1\times$ A100 80GB} & \texttt{FIFO + LOR}      & $1.000$ & $1.000$ & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} \\
+                                     & \texttt{Full-State + LOR} & \textit{[Chờ]} & \textit{[Chờ]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} \\
+                                     & \textbf{\texttt{Proposed + LOR}} & \textit{[Chờ]} & \textit{[Chờ]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} \\
+\midrule
+\multirow{3}{*}{$2\times$ A100 80GB} & \texttt{FIFO + LOR}      & $1.000$ & $1.000$ & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \multirow{6}{*}{\textit{(Đo độc lập số GPU)}} \\
+                                     & \texttt{Full-State + LOR} & \textit{[Chờ]} & \textit{[Chờ]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \\
+                                     & \textbf{\texttt{Proposed + LOR}} & \textit{[Chờ]} & \textit{[Chờ]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \\
+\cmidrule{1-6}
+\multirow{3}{*}{$4\times$ A100 80GB} & \texttt{FIFO + LOR}      & $1.000$ & $1.000$ & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \\
+                                     & \texttt{Full-State + LOR} & \textit{[Chờ]} & \textit{[Chờ]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \\
+                                     & \textbf{\texttt{Proposed + LOR}} & \textit{[Chờ]} & \textit{[Chờ]} & \textit{[Chờ điền]} & \textit{[Chờ điền]} & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Toàn bộ giao thức thực nghiệm ở Chương \ref{chap:evaluation} đã thiết lập một quy trình kiểm định khép kín, tách bạch rạch ròi từng nhân tố đóng góp mà không để lọt bất kỳ thiên lệch tham số hay rò rỉ thông tin nào. Chương \ref{chap:conclusion} cuối cùng sẽ tổng kết các kết quả cốt lõi của giai đoạn Đồ án Chuyên ngành, phân tích thẳng thắn năm giới hạn nghiên cứu (\texttt{L1--L5}) và trình bày lộ trình phát triển tiếp lên giai đoạn Đồ án Tốt nghiệp.

@@ -1,0 +1,100 @@
+% =============================================================================
+% CHƯƠNG 1: TỔNG QUAN ĐỀ TÀI
+% Nguồn chuẩn hóa: Methodology_Resolution.md (§1, §6, §7), Self_Review.md,
+%                  Respone_Self_Review_2.md (R1-R6), Simulator_Resolution.md (§2)
+% =============================================================================
+\chapter{Tổng quan Đề tài}
+\label{chap:introduction}
+
+Chương này mở đầu báo cáo bằng việc trình bày bối cảnh chuyển dịch của các hệ thống phục vụ mô hình ngôn ngữ lớn (Large Language Model --- LLM) từ mô hình hỏi--đáp đơn lẻ sang mô hình luồng công việc đa bước của tác nhân trí tuệ nhân tạo (AI Agent) trên hạ tầng tính toán hiệu năng cao (High-Performance Computing --- HPC). Từ đó, chương phát biểu bài toán nghiên cứu, xác lập trình tự kỹ thuật đặt giải thuật lập lịch thích nghi làm trung tâm trên nền tảng tối ưu hóa không gian trạng thái đủ dùng gần tối thiểu, nêu sáu câu hỏi nghiên cứu cùng năm giả thuyết khoa học, và phân định rõ ranh giới phạm vi của giai đoạn Đồ án Chuyên ngành.
+
+\section{Bối cảnh và Động lực Nghiên cứu}
+\label{sec:intro_background}
+
+Trong những năm gần đây, các ứng dụng dựa trên mô hình ngôn ngữ lớn đã vượt ra khỏi khuôn mẫu hội thoại một lượt (\textit{single-turn chat}) để chuyển sang kiến trúc tác nhân tự chủ (\textit{autonomous AI agents}) và đa tác nhân phối hợp (\textit{multi-agent systems}). Khi giải quyết một yêu cầu phức tạp của người dùng --- chẳng hạn như sửa lỗi kho mã nguồn phần mềm, phân tích tài chính đa tài liệu hoặc tổng hợp tri thức khoa học --- một tác nhân AI hiếm khi hoàn tất tác vụ chỉ bằng một lần suy luận duy nhất. Thay vào đó, hệ thống trải qua một chuỗi bước lập kế hoạch (\textit{planning}), suy luận ngôn ngữ (\textit{LLM inference}), gọi công cụ bên ngoài (\textit{external tool execution} như trình biên dịch mã, máy tìm kiếm web, cơ sở dữ liệu), kiểm định kết quả (\textit{reflection/verification}), thử lại khi gặp lỗi (\textit{retry}) và tổng hợp câu trả lời cuối cùng.
+
+Về mặt cấu trúc tính toán, mỗi yêu cầu người dùng sẽ khởi phát một \textbf{luồng công việc} (\textit{workflow}) được biểu diễn dưới dạng \textbf{Đồ thị có hướng không chu trình} (\textit{Directed Acyclic Graph --- DAG}), theo chuỗi biến đổi khái niệm:
+\[
+\text{Yêu cầu người dùng} \longrightarrow \text{Tác nhân AI} \longrightarrow \text{Đồ thị Workflow/DAG} \longrightarrow \text{Chuỗi yêu cầu LLM \& Công cụ} \longrightarrow \text{Cụm GPU} \longrightarrow \text{Kết quả cuối}.
+\]
+Trong một tải làm việc thực tế, cấu trúc của các đồ thị này trải dài trên năm hình thái đặc trưng:
+\begin{enumerate}[leftmargin=1.8em]
+    \item \textbf{Chuỗi tuần tự (\textit{Linear Chain}):} $A \to B \to C \to D$, thường gặp trong các vòng lặp suy luận--hành động tuần tự kiểu ReAct \cite{li2027continuum}.
+    \item \textbf{Phân nhánh--Hội tụ rộng (\textit{Fork--Join}):} $A \to \{B, C, D\} \to E$, xuất hiện trong các mẫu chia để trị (\textit{Map-Reduce}) hoặc tranh luận đa tác nhân (\textit{Multi-Agent Debate}) \cite{wadlom2026helium}.
+    \item \textbf{Hình thoi (\textit{Diamond}):} $A \to \{B, C\} \to D$, nơi hai nhánh xử lý song song có thời lượng chênh lệch nhau cùng hội tụ vào một nút tổng hợp.
+    \item \textbf{Đồ thị rẽ nhánh động (\textit{Dynamic Branching Workflow}):} các nhánh thực thi kế tiếp chỉ được xác định và tiết lộ trực tuyến sau khi bước suy luận hiện tại hoàn tất, ví dụ cây tìm kiếm tác nhân kiểu LATS \cite{peng2026hexagent}.
+    \item \textbf{Đồ thị phụ thuộc công cụ và thử lại (\textit{Tool-Dependent \& Retry Workflow}):} giữa hai bước suy luận LLM tồn tại khoảng chờ công cụ bên ngoài $T_{\text{tool}}$ có phương sai rất lớn, kèm khả năng phát sinh vòng lặp thử lại khi kiểm định thất bại \cite{guo2026saga,li2027continuum}.
+\end{enumerate}
+
+Tuy nhiên, các động cơ phục vụ suy luận LLM phổ biến trên cụm GPU hiện nay như vLLM \cite{kwon2023vllm}, Sarathi-Serve \cite{agrawal2024sarathi} hay SGLang \cite{zheng2024sglang} chủ yếu ra quyết định lập lịch hàng đợi ở \textbf{cấp độ từng yêu cầu riêng lẻ} (\textit{request-level}), chẳng hạn theo thứ tự đến trước phục vụ trước (\textit{First-In-First-Out --- FIFO}) hoặc chỉ xét trạng thái cục bộ tức thời của yêu cầu. Sự lệch pha giữa đơn vị lập lịch (từng yêu cầu rời rạc) và đơn vị trải nghiệm của người dùng (toàn bộ workflow hoàn tất) gây ra một hệ quả nghiêm trọng: các yêu cầu nằm trong cùng một hàng đợi GPU thực chất có vai trò hoàn toàn khác nhau đối với tiến độ chung. Một yêu cầu có thể nằm trực tiếp trên \textbf{đường găng} (\textit{critical path} --- chuỗi phụ thuộc dài nhất quyết định thời điểm kết thúc của cả đồ thị \cite{kelley1959cpm}) hoặc đóng vai trò nút thắt mở khóa hàng loạt tác vụ kế tiếp, trong khi một yêu cầu khác chỉ thuộc một nhánh phụ còn dư nhiều thời gian rỗi (\textit{slack/float}). Khi bộ lập lịch chọn một yêu cầu ``dễ chạy'' hoặc đến sớm ở cấp độ cục bộ mà trì hoãn nút nằm trên đường găng của một workflow sắp hoàn tất, độ trễ của từng bước riêng lẻ có thể thấp nhưng \textbf{Thời gian hoàn thành toàn bộ luồng công việc} (\textit{Workflow Completion Time --- WCT}) lại bị kéo dài đáng kể, đồng thời các khối bộ nhớ đệm Khóa--Giá trị (\textit{KV-cache}) của các nhánh song song phải nằm chờ trên bộ nhớ VRAM của GPU lâu hơn, làm gia tăng nguy cơ thu hồi bộ nhớ (\textit{preemption}) dưới tải cao \cite{ni2026topas,li2027continuum}.
+
+\section{Phát biểu Bài toán và Định vị Nghiên cứu}
+\label{sec:intro_positioning}
+
+Đề tài chính thức của Đồ án Chuyên ngành được xác lập là: \textit{``Nghiên cứu và phát triển giải thuật lập lịch dựa trên đặc điểm thực thi của workflow AI agent trên hạ tầng tính toán hiệu năng cao''}.
+
+Khi đặt mục tiêu này vào bối cảnh học thuật cập nhật nhất giai đoạn 2025--2027, một nhận định phản biện quan trọng được rút ra từ quá trình khảo sát tài liệu là: bản thân ý tưởng ``lập lịch có nhận thức luồng công việc'' (\textit{workflow-aware scheduling}) một cách chung chung không còn đủ tính mới độc lập. Hàng loạt công trình mới công bố như KVFlow \cite{pan2025kvflow}, Helium \cite{wadlom2026helium}, FATE \cite{huang2026fate}, HexAGenT \cite{peng2026hexagent}, SAGA \cite{guo2026saga}, TOPAS \cite{ni2026topas} và Continuum \cite{li2027continuum} đã khai thác thông tin đồ thị tác nhân dưới nhiều lát cắt khác nhau. Mặc dù vậy, sự đối chiếu chéo giữa các hệ thống này làm lộ rõ hai khoảng trống khoa học gắn kết chặt chẽ với nhau:
+\begin{itemize}[leftmargin=1.8em]
+    \item \textbf{Thứ nhất (Khoảng trống thuật toán cốt lõi) --- Lập lịch thích nghi theo độ bất định dưới thông tin một phần trên hạ tầng GPU:} Phần lớn các hệ thống lập lịch DAG hiện hữu vẫn giả định cấu trúc đồ thị tĩnh biết trước hoàn toàn tại thời điểm $t=0$ \cite{wadlom2026helium,huang2026fate,ni2026topas} hoặc chỉ xét chuỗi tuần tự đơn tuyến \cite{guo2026saga,li2027continuum}. Ngay cả công trình hiếm hoi mô hình hóa đồ thị lộ diện trực tuyến là HexAGenT \cite{peng2026hexagent} cũng bỏ qua độ trễ công cụ $T_{\text{tool}}$ đuôi nặng và chưa đưa biến định lượng \textbf{Độ bất định} ($U$) trực tiếp vào hàm điểm ưu tiên hàng đợi thích nghi trên đồ thị đa nhánh.
+    \item \textbf{Thứ hai (Khoảng trống tối ưu hóa không gian trạng thái) --- Tính đủ dùng của thông tin (\textit{Information Sufficiency}) và độ nhạy nhiễu:} Việc thu thập, truyền tải, dự đoán và duy trì toàn bộ trạng thái đồ thị đầy đủ (\textit{Full Workflow State}) trên hệ thống trực tuyến vừa phát sinh chi phí lập lịch (\textit{scheduler overhead}), vừa đòi hỏi dự phóng toàn bộ nhánh tương lai vốn dễ khuếch đại nhiễu khi ước lượng sai. Trong kỹ thuật hệ thống (tương tự tinh thần tối giản hàm hạng trong HEFT §6 \cite{topcuoglu2002heft} hay cắt tầm nhìn trong FATE \cite{huang2026fate}), việc xác định một tập đặc trưng gọn nhẹ đủ dùng không phải bài toán chọn biến rời rạc trên công thức cộng tuyến tính đơn giản, mà là \textbf{chân đế thiết kế và bước tối ưu hóa công thức} cho chính giải thuật lập lịch thích nghi.
+\end{itemize}
+
+Trên cơ sở đó, đồ án xác lập định vị và trình tự kỹ thuật thống nhất xoay quanh hai trụ cột:
+\begin{enumerate}[leftmargin=1.8em]
+    \item \textbf{Trái tim thuật toán (\textit{Algorithmic Core}):} Thiết kế và phát triển \textbf{Giải thuật Lập lịch Thích nghi theo Độ bất định gắn kết Phản hồi Phần cứng HPC cho Workflow AI Agent động dưới Thông tin Một phần} (\textit{Uncertainty-Aware Adaptive Workflow Scheduler}). Toàn hệ thống dùng duy nhất một kiến trúc hàm điểm vận hành xuyên suốt mọi góc nhìn thông tin $\mathcal{I}_t$, tự động điều biến trọng số giữa các đặc trưng dự phóng tương lai và các mỏ neo quan sát chắc chắn dựa trên tín hiệu bất định $U(r, t)$ cùng áp lực bộ nhớ VRAM KV-cache / mẻ tính toán thực tế $\rho_t$ của GPU.
+    \item \textbf{Chân đế khoa học và tối ưu hóa không gian trạng thái (\textit{Empirical Justification}):} Xây dựng khung chuẩn hóa đặc trưng công bằng và giao thức lược bỏ--tối ưu lại tham số (\textbf{RART}, kế thừa nguyên lý của ROAR \cite{hooker2019roar}) để thu gọn đầu vào của giải thuật về tập \textbf{Trạng thái Đủ dùng Gần tối thiểu phụ thuộc chế độ quan sát} ($S_{\min}^{\text{Full}}$ dưới đồ thị đầy đủ và $S_{\min}^{\text{Partial}}$ dưới đồ thị lộ dần có nhiễu), đồng thời chứng minh định lượng lợi thế của cơ chế thích nghi theo $U$ và $\rho_t$.
+\end{enumerate}
+
+\section{Câu hỏi Nghiên cứu và Giả thuyết Khoa học}
+\label{sec:intro_rq_hypotheses}
+
+Toàn bộ thiết kế phương pháp luận và giao thức thực nghiệm của đồ án được dẫn dắt bởi câu hỏi trung tâm: \textit{``Một bộ lập lịch cần tối thiểu những thông tin nào về workflow để đạt phần lớn lợi ích của lập lịch nhận thức workflow, và làm thế nào để bộ lập lịch thích nghi hiệu quả khi trạng thái workflow được tiết lộ dần hoặc chứa độ bất định cao?''} Câu hỏi trung tâm này được cụ thể hóa thành sáu câu hỏi nghiên cứu (\textit{Research Questions --- RQ1--RQ6}):
+\begin{itemize}[leftmargin=2.8em]
+    \item[\textbf{RQ1:}] Những đặc trưng trạng thái nào của workflow có mối tương quan và ảnh hưởng lớn nhất đến thời gian hoàn thành toàn trình (WCT)?
+    \item[\textbf{RQ2:}] Thông tin toàn diện của đồ thị đầy đủ (\textit{Full Workflow Information}) có thực sự bắt buộc để đạt hiệu năng lập lịch tốt hay không?
+    \item[\textbf{RQ3:}] Một tập con đặc trưng kích thước nhỏ có thể thu hồi bao nhiêu phần trăm lợi ích hiệu năng của mốc tham chiếu giàu thông tin (\textit{Full-State Reference})?
+    \item[\textbf{RQ4:}] Hiệu năng của các chính sách lập lịch suy giảm và biến đổi như thế nào khi thông tin workflow chỉ được quan sát một phần hoặc tiết lộ dần trực tuyến (\textit{online revelation})?
+    \item[\textbf{RQ5:}] Cơ chế lập lịch thích nghi (điều biến theo độ bất định $U$ và áp lực phần cứng GPU $\rho_t$) có giúp giảm thiểu tác động tiêu cực của nhiễu ước lượng, độ trễ công cụ đuôi nặng và biến động tải hay không?
+    \item[\textbf{RQ6:}] Điểm cân bằng đánh đổi (\textit{trade-off}) giữa chất lượng lập lịch và chi phí thông tin / độ trễ ra quyết định của bộ lập lịch nằm ở đâu?
+\end{itemize}
+
+Tương ứng với sáu câu hỏi nghiên cứu trên, đồ án kiểm chứng năm giả thuyết khoa học (\textit{Hypotheses --- H1--H5}):
+\begin{itemize}[leftmargin=2.8em]
+    \item[\textbf{H1:}] Các đặc trưng ở cấp độ đồ thị workflow có khả năng giải thích và tối ưu hóa WCT vượt trội hơn các đặc trưng chỉ xét từng yêu cầu đơn lẻ trong các tải làm việc có cấu trúc phụ thuộc rõ ràng.
+    \item[\textbf{H2:}] Không phải toàn bộ không gian trạng thái workflow đều cần thiết; trong từng chế độ quan sát tồn tại một tập con nhỏ gọn ($S_{\min}^{\text{Full}}$ dưới đồ thị đầy đủ và $S_{\min}^{\text{Partial}}$ dưới thông tin một phần, nơi tiến độ quá khứ $P$ tách vai khỏi ước lượng $R$ để làm mỏ neo không nhiễu) đạt phần lớn lợi ích hiệu năng ($\ge 95\%$ mức cải thiện so với FIFO) của mốc tham chiếu đầy đủ trạng thái.
+    \item[\textbf{H3:}] Khi thông tin đồ thị bị thiếu hụt hoặc tiết lộ dần theo thời gian, bộ lập lịch thích nghi duy trì hiệu năng ổn định hơn so với bộ lập lịch sử dụng trọng số tĩnh.
+    \item[\textbf{H4:}] Dưới chế độ tải hệ thống cao, rẽ nhánh động hoặc độ trễ công cụ biến thiên mạnh, lợi thế của cơ chế lập lịch thích nghi có nhận thức độ bất định sẽ thể hiện rõ nét hơn.
+    \item[\textbf{H5:}] Tồn tại sự đánh đổi thực tế giữa lượng thông tin trạng thái đưa vào bộ lập lịch với chi phí ra quyết định và độ nhạy nhiễu; việc ôm trọn toàn bộ trạng thái (\textit{Full-State}) không nhất thiết là điểm vận hành tối ưu khi thông tin tương lai chứa sai số.
+\end{itemize}
+
+\section{Đóng góp của Đồ án và Phạm vi Nghiên cứu}
+\label{sec:intro_contributions_scope}
+
+\subsection{Các đóng góp chính trong giai đoạn Đồ án Chuyên ngành}
+Trong khuôn khổ giai đoạn Đồ án Chuyên ngành, nghiên cứu mang lại bốn đóng góp cụ thể theo đúng trình tự từ kiến trúc giải thuật trung tâm tới nền tảng chuẩn hóa và hạ tầng kiểm chứng:
+\begin{enumerate}[leftmargin=1.8em]
+    \item \textbf{Giải thuật lập lịch thích nghi theo độ bất định gắn kết phản hồi phần cứng HPC (Họ 2):} Đề xuất một kiến trúc hàm ưu tiên thống nhất có cấu trúc nhân--cộng kèm khóa dương toán học $\Phi_+ > 0$, tích hợp đồng thời hệ số già hóa logarit cấp workflow, cổng chiết khấu tránh rủi ro $\exp(-\lambda_k U)$ cho các biến dự phóng tương lai và phép nội suy lồi không âm theo áp lực VRAM KV-cache / batch token $\rho_t$ đọc trực tiếp từ tầng GPU.
+    \item \textbf{Khảo sát so sánh chéo 9 công trình và chuẩn hóa không gian 8 đặc trưng dưới phép chiếu $\mathcal{I}_t$:} Phân tích đối chiếu có hệ thống trên 9 công trình nền tảng và hiện đại (1959--2027) để hóa giải các xung đột thứ nguyên/ngữ nghĩa, từ đó xây dựng định nghĩa chuẩn tắc và phép chiếu thông tin $\mathcal{I}_t \in \{\text{Full}, \text{Partial-}H, \text{Frontier-only}\}$ bảo chứng 0\% rò rỉ tương lai.
+    \item \textbf{Giao thức tối ưu hóa trạng thái đủ dùng gần tối thiểu phụ thuộc chế độ quan sát (RART):} Chỉ ra ba cạm bẫy phương pháp luận của tổ hợp cộng tuyến tính cố định trọng số và thiết lập giao thức lược bỏ--tối ưu lại tham số công bằng RART (tách cứng tập \textit{Calibration} và \textit{Unseen Test}) kèm hai lớp khóa phản biện, làm rõ sự chuyển dịch từ $S_{\min}^{\text{Full}}$ sang $S_{\min}^{\text{Partial}}$ khi xuất hiện nhiễu ước lượng.
+    \item \textbf{Hạ tầng benchmark \texttt{WorkflowIR} ba tầng và tích hợp không xâm lấn trên \texttt{microsoft/vidur}:} Xây dựng quy trình chuẩn hóa dữ liệu 0\% rò rỉ kết hợp đồ thị thực tế \texttt{WfInstances} \cite{coleman2022wfcommons}, lưu lượng thực tế \texttt{BurstGPT} \cite{wang2024burstgpt}, thống kê độ trễ công cụ từ Continuum \cite{li2027continuum} và các mẫu tác nhân động; tích hợp thành gói mở rộng ba điểm móc sạch trên bộ mô phỏng sự kiện rời rạc \texttt{Vidur} \cite{agrawal2024vidur} hỗ trợ đánh giá từ $1\times$ đến $2\times, 4\times$ GPU NVIDIA A100 80GB.
+\end{enumerate}
+
+\subsection{Ranh giới phạm vi giữa Đồ án Chuyên ngành và Đồ án Tốt nghiệp}
+Để đảm bảo chiều sâu kiểm chứng thuật toán, tính cô lập biến nhiễu và tính khả thi kỹ thuật, ranh giới phạm vi của đề tài được khoanh vùng tường minh như sau:
+\begin{itemize}[leftmargin=1.8em]
+    \item \textbf{Phạm vi Đồ án Chuyên ngành (báo cáo này):} Toàn bộ quá trình mô hình hóa toán học, xây dựng bộ dữ liệu ba tầng, cài đặt giải thuật cùng 6 phương pháp đối chứng và thiết lập giao thức đánh giá mở rộng cụm đa GPU ($1\times / 2\times / 4\times$ NVIDIA A100 80GB với mô hình \texttt{Meta-Llama-3-8B}) được thực hiện trọn vẹn trên bộ mô phỏng chuẩn công nghiệp \texttt{microsoft/vidur} \cite{agrawal2024vidur} (sai số độ trễ thực nghiệm $< 9\%$ so với phần cứng thật theo công bố tại MLSys 2024).
+    \item \textbf{Các hạng mục chủ động cô lập khỏi đóng góp chính:} (i) Không can thiệp sửa mã nguồn lõi C++/CUDA của động cơ phục vụ LLM; (ii) Không bắt buộc kiến trúc tách biệt cụm Prefill--Decode (\textit{P/D disaggregation}) \cite{patel2024splitwise,peng2026hexagent}; (iii) Giữ tầng quản lý tái sử dụng tiền tố KV-cache (\textit{prefix caching}) làm lớp trực giao cố định nền nhằm cô lập hiệu ứng thuần túy của quyết định lập lịch hàng đợi; và (iv) Hướng tới khái niệm \textit{trạng thái đủ dùng gần tối thiểu} mang tính thực dụng hệ thống thay vì chứng minh tối thiểu tuyệt đối thuần lý thuyết cho mọi phân phối bất kỳ.
+    \item \textbf{Lộ trình chuyển tiếp sang Đồ án Tốt nghiệp:} Sau khi hoàn tất kiểm chứng toàn diện trên bộ mô phỏng ở Đồ án Chuyên ngành, giải thuật Họ 2 cùng tập trạng thái $S_{\min}^{\text{Partial}}$ sẽ được đóng gói thành bộ định tuyến hàng đợi HTTP tầng ngoài (\textit{External HTTP Queue Router}, Giai đoạn E) đặt phía trước các động cơ thực tế như vLLM \cite{kwon2023vllm} hoặc SGLang \cite{zheng2024sglang} trên phần cứng GPU vật lý.
+\end{itemize}
+
+\section{Bố cục Báo cáo}
+\label{sec:intro_outline}
+
+Phần còn lại của báo cáo được tổ chức thành năm chương và phần phụ lục liên kết chặt chẽ theo mạch logic nghiên cứu:
+\begin{itemize}[leftmargin=1.8em]
+    \item \textbf{Chương \ref{chap:related_work} (Cơ sở Lý thuyết và Khảo sát các Công trình Liên quan):} Trình bày cơ chế vận hành phần cứng của hệ thống phục vụ LLM trên GPU, phả hệ trích dẫn chéo của 9 công trình khảo sát, ma trận đối sánh 8 đặc trưng trạng thái và xác lập bảng khoảng trống nghiên cứu.
+    \item \textbf{Chương \ref{chap:methodology} (Mô hình hóa Trạng thái và Đề xuất Giải thuật Lập lịch Thích nghi):} Phân tích ba cạm bẫy phương pháp luận, chuẩn hóa toán học 8 đặc trưng dưới phép chiếu $\mathcal{I}_t$, xây dựng công thức giải thuật Họ 2 kèm chứng minh khóa dương, và trình bày giao thức RART cùng hai lớp khóa phản biện.
+    \item \textbf{Chương \ref{chap:dataset_simulator} (Thiết kế Bộ Dữ liệu Chuẩn hóa và Hạ tầng Mô phỏng HPC):} Đặc tả kiến trúc dữ liệu \texttt{WorkflowIR} ba tầng, cơ chế chống rò rỉ dữ liệu, thiết kế ba điểm móc trên \texttt{microsoft/vidur}, sự tách bạch hai khâu ước lượng độ trễ và các kỹ thuật tối ưu bảo toàn kết quả khớp từng bit.
+    \item \textbf{Chương \ref{chap:evaluation} (Thiết lập Thực nghiệm, Giao thức Đánh giá và Khung Báo cáo Kết quả):} Quy định chi tiết cấu hình phần cứng mô phỏng, 6 phương pháp đối chứng, bộ chỉ số 4 chiều và hệ thống bảng khung đánh giá chuẩn hóa cho toàn bộ các bước thực nghiệm từ cổng kiểm định tương đương tới mở rộng đa GPU.
+    \item \textbf{Chương \ref{chap:conclusion} (Kết luận, Giới hạn Nghiên cứu và Hướng Phát triển):} Đúc kết các kết quả đạt được, phân tích thẳng thắn 5 giới hạn thiết kế (\texttt{L1--L5}) và trình bày kiến trúc triển khai bộ định tuyến ngoài cho giai đoạn Đồ án Tốt nghiệp.
+\end{itemize}

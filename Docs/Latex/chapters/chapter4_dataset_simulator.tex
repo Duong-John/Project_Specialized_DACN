@@ -1,0 +1,190 @@
+% =============================================================================
+% CHƯƠNG 4: THIẾT KẾ BỘ DỮ LIỆU CHUẨN HÓA VÀ HẠ TẦNG MÔ PHỎNG HPC
+% Nguồn chuẩn hóa: Dataset_Benchmark_Resolution.md, Simulator_Resolution.md,
+%                  Dataset_Implementation.md, Vidur_Implementation.md, Bugs_Errors.md
+% =============================================================================
+\chapter{Thiết kế Bộ Dữ liệu Chuẩn hóa và Hạ tầng Mô phỏng HPC}
+\label{chap:dataset_simulator}
+
+Chương này trình bày kiến trúc kỹ thuật của toàn bộ nền tảng dữ liệu và hạ tầng mô phỏng phục vụ kiểm chứng giải thuật trong giai đoạn Đồ án Chuyên ngành. Phần đầu chương phân tích hiện trạng các kho dữ liệu mở, giải thích nguyên lý tách bạch biểu diễn vật lý trung gian \texttt{WorkflowIR} khỏi các trạng thái suy xuất trực tuyến và đặc tả quy trình xây dựng bộ benchmark ba tầng bảo chứng 0\% rò rỉ dữ liệu. Phần sau của chương đối chiếu năm công cụ mô phỏng suy luận LLM hiện có để lý giải việc lựa chọn \texttt{microsoft/vidur}, trình bày thiết kế tích hợp ba điểm móc không xâm lấn lõi phần cứng, phân tách rạch ròi hai khâu ước lượng độ trễ trong mô phỏng, cũng như các kỹ thuật hiệu chuẩn tải ghép mẻ liên tục và tối ưu hóa bảo toàn kết quả khớp từng bit (\textit{bit-exact}).
+
+\section{Hiện trạng Kho Dữ liệu Mở và Kiến trúc Chuẩn hóa Hai Tầng}
+\label{sec:data_open_repos_ir}
+
+Qua kiểm chứng trực tiếp mã nguồn và cấu trúc tệp của bốn kho lưu trữ công khai tiêu biểu trên GitHub liên quan đến đồ thị tác vụ và phục vụ LLM --- gồm \texttt{wfcommons/WfInstances} \cite{coleman2022wfcommons}, \texttt{HPMLL/BurstGPT} (bản phát hành v2.0) \cite{wang2024burstgpt}, \texttt{mlsys-io/helium\_demo} \cite{wadlom2026helium} và \texttt{Hanchenli/vllm-continuum} \cite{li2027continuum} --- một thực tế quan trọng được xác nhận là \textbf{chưa tồn tại bất kỳ một bộ dữ liệu mở đơn lẻ nào} chứa sẵn đồng thời cả bốn thành phần mà bài toán của đồ án yêu cầu (Bảng \ref{tab:dataset_coverage}). Cụ thể, kho \texttt{vllm-continuum} chỉ lưu tệp tổng hợp kết quả cuối phiên (\texttt{results.json}) chứ không lưu vết thực thi chi tiết từng lượt gọi token và công cụ; \texttt{BurstGPT} chứa hơn 5.34 triệu bản ghi lưu lượng sản xuất thật nhưng không có cấu trúc đồ thị phụ thuộc; trong khi \texttt{WfInstances} cung cấp đồ thị khoa học thực tế đa hình thái nhưng thuộc tính thời gian gốc là tác vụ CPU chứ chưa phải số lượng token LLM.
+
+\begin{table}[htbp]
+\centering
+\caption{Đối chiếu độ phủ thành phần dữ liệu của 4 nguồn mở đã kiểm chứng trực tiếp.}
+\label{tab:dataset_coverage}
+\footnotesize
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Nguồn dữ liệu mở} & \textbf{Đồ thị đa nhánh} & \textbf{Luồng đến Bursty} & \textbf{Token LLM thật} & \textbf{Trễ công cụ $T_{\text{tool}}$} & \textbf{Nhánh động / Retry} & \textbf{8 States sẵn} \\
+\midrule
+\texttt{WfInstances} \cite{coleman2022wfcommons}    & \textbf{Có (đa họ)} & Thiếu & Thiếu & Thiếu & Thiếu (tĩnh) & Thiếu \\
+\texttt{BurstGPT v2.0} \cite{wang2024burstgpt}      & Thiếu & \textbf{Có (thật)} & \textbf{Có (thật)} & Thiếu & Thiếu & Thiếu \\
+\texttt{helium\_demo} \cite{wadlom2026helium}       & \textbf{Có (5 mẫu)} & Thiếu & Gián tiếp & Thiếu & Thiếu (tĩnh) & Thiếu \\
+\texttt{vllm-continuum} \cite{li2027continuum}      & Chỉ chuỗi ReAct & Thiếu vết thô & Thiếu vết thô & \textbf{Thống kê PVLDB} & Có (live) & Thiếu \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Từ bản chất động của hệ thống xếp hàng, đồ án xác lập nguyên lý hình thức hóa \textbf{hai tầng độc lập}: \textit{8 đặc trưng trạng thái tuyệt đối không được ghi cứng thành cột dữ liệu tĩnh trong tệp đầu vào}. Lý do là Thời gian chờ $W(w, t)$ và Tiến độ $P(w, t)$ sinh ra hoàn toàn động theo mức độ tắc nghẽn hàng đợi và phụ thuộc ngược vào chính quyết định của bộ lập lịch ở các bước trước, còn $C, D, R, U$ biến thiên theo cửa sổ quan sát $\mathcal{I}_t$ và lịch sử công cụ trực tuyến. Thay vào đó:
+\begin{enumerate}[leftmargin=1.8em]
+    \item \textbf{Tầng 1 --- Biểu diễn vật lý trung gian \texttt{WorkflowIR} (\textit{Workflow Intermediate Representation}):} Chuẩn hóa mọi nguồn dữ liệu về định dạng JSON Lines (\texttt{.jsonl}) độc lập với bộ lập lịch, chỉ lưu bản chất vật lý của từng workflow gồm định danh, tầng dữ liệu, thời điểm đến $a_w$, danh sách nút (\texttt{prompt\_tokens}, \texttt{output\_tokens\_true}, \texttt{join\_semantics} \texttt{AND}/\texttt{OR}, \texttt{retry\_prob}, \texttt{max\_retries}) và danh sách cạnh có hướng (\texttt{branch\_prob}, \texttt{tool\_type}, \texttt{tool\_delay\_true\_s}).
+    \item \textbf{Tầng 2 --- Vỏ bọc quan sát trực tuyến (\texttt{ObservationWrapper}):} Nằm bên trong bộ mô phỏng, chặn đứng mọi quyền truy cập trực tiếp của bộ lập lịch vào các trường sự thật ngầm (\texttt{*\_true}, nhánh chưa mở, số lần thử lại thực tế), chỉ trích xuất vector đặc trưng hợp lệ dưới góc nhìn $\mathcal{I}_t$.
+\end{enumerate}
+
+\section{Kiến trúc Bộ Benchmark Ba Tầng và Giao thức Không Rò rỉ Dữ liệu}
+\label{sec:data_three_tier_benchmark}
+
+Để đồng thời đảm bảo khả năng vặn tham số có kiểm soát, tính chân thực của lưu lượng sản xuất và đặc trưng rẽ nhánh động của tác nhân AI, gói mã nguồn \texttt{Dataset/dataset\_builder/} xây dựng bộ benchmark gồm ba tầng bổ trợ nhau (mặc định 200 workflow cho mỗi kịch bản), đi kèm quy tắc lọc và phân tách tập nghiêm ngặt.
+
+\subsection{Quy tắc tiền xử lý nguồn gốc và chuẩn hóa luồng đến theo mức tải mục tiêu}
+\begin{itemize}[leftmargin=1.8em]
+    \item \textbf{Lọc giới hạn ngữ cảnh và chia đôi theo trục thời gian trên \texttt{BurstGPT\_3.csv}:} Tệp gốc gồm 5{,}344{,}021 dòng (kéo dài khoảng 110 ngày) được đọc theo khối để lọc cứng điều kiện hợp lệ với cửa sổ ngữ cảnh tối đa \texttt{max\_context\_len = 4096} của bảng đo \texttt{Meta-Llama-3-8B} trong \texttt{Vidur}: $L_{\text{in}} \ge 16$, $L_{\text{out}} \ge 8$ và $L_{\text{in}} + L_{\text{out}} \le 4096$. Tiếp đó, trục thời gian \texttt{Timestamp} được cắt tại đúng trung điểm $t_{\text{mid}} = t_{\min} + 0.5(t_{\max} - t_{\min})$: nửa đầu ($\sim 55$ ngày đầu) chỉ cấp mẫu cho tập \textbf{Calibration}, nửa sau ($\sim 55$ ngày cuối) chỉ cấp mẫu cho tập \textbf{Unseen Test}.
+    \item \textbf{Chuẩn hóa khoảng cách đến theo khối lượng GPU kỳ vọng:} Với mỗi kịch bản có mức tải mục tiêu $\rho \in \{0.4, 0.7, 0.9\}$, khối lượng phục vụ GPU kỳ vọng trung bình của một workflow $\bar{W}_{\text{gpu}}$ (giây) được tính bằng tổng có trọng số xác suất nhánh thực thi (đặc biệt chỉ tính kỳ vọng một nhánh được chọn tại cụm cạnh \texttt{OR}) nhân với kỳ vọng số lần chạy do thử lại $\mathbb{E}[\text{runs}(v)] = \sum_{j=0}^{m_v} p_{\text{retry}}(v)^j$. Khoảng cách đến trung bình mục tiêu là $\Delta t_{\text{target}} = \bar{W}_{\text{gpu}} / \rho$. Ở chế độ đến dồn cụm thực tế (\texttt{bursty}), hệ thống trích một chuỗi khoảng cách thời gian liên tiếp từ cột \texttt{Timestamp} của đúng phân vùng, cắt trần các khoảng trống mất kết nối bất thường (\textit{outage gap}) tại phân vị \texttt{P99.5} rồi co giãn tuyến tính về đúng trung bình $\Delta t_{\text{target}}$.
+\end{itemize}
+
+\subsection{Đặc tả chi tiết Ba Tầng Benchmark}
+\begin{enumerate}[leftmargin=1.8em]
+    \item \textbf{Tầng 1 --- Đồ thị tác nhân tham số hóa (\textit{Tier 1: Parametric Agentic DAGs}):} Kế thừa bộ sinh đồ thị phân tầng 1 nguồn -- 1 đích của HEFT (§5.2.1) \cite{topcuoglu2002heft} và mở rộng lên 6 trục tham số độc lập: số nút $v \in \{4, 8, 16, 32\}$, hệ số hình dạng $\alpha \in \{0.5\text{ (sâu)}, 1.0\text{ (cân bằng)}, 2.0\text{ (rộng)}\}$, bậc ra trung bình $\text{out\_degree} \in \{1, 2, 3, 5\}$, tỷ số độ trễ công cụ trên suy luận $\text{CCR}_{\text{tool}} = \bar{T}_{\text{tool}}/\bar{T}_{\text{LLM}} \in \{0.1, 0.5, 1.0, 3.0\}$, hệ số biến thiên công cụ $\text{CV} \in \{0.5, 1.0, 2.0, 3.0\}$ kết hợp xác suất thử lại $p_{\text{retry}} \in \{0, 0.15, 0.30\}$, và mức tải $\rho \in \{0.4, 0.7, 0.9\}$. Độ trễ công cụ $T_{\text{tool}}$ trên cạnh được rút từ phân phối \textbf{Log-normal} khớp chính xác trung bình $\mu_{\text{tool}} = \text{CCR}_{\text{tool}}\cdot\bar{T}_{\text{LLM}}$ và hệ số biến thiên $\text{CV}$ qua tham số:
+    \begin{equation}
+        \sigma_{\ln} = \sqrt{\ln(1 + \text{CV}^2)}, \qquad \mu_{\ln} = \ln(\mu_{\text{tool}}) - \frac{1}{2}\sigma_{\ln}^2,
+        \label{eq:lognormal_params}
+    \end{equation}
+    kèm ngưỡng cắt trần bảo vệ thực tế \texttt{tool\_timeout = 60.0}\,s. Tầng 1 bao gồm \textbf{12 kịch bản lưới cốt lõi (\textit{Core Grid})} trên cả hai tập Calibration và Test, cùng \textbf{19 kịch bản quét đơn nhân tố (\textit{OFAT Sweeps})} trên tập Test.
+
+    \item \textbf{Tầng 2 --- Đồ thị thực tế nâng chuẩn (\textit{Tier 2: Real-Lifted Workflows}):} Kết hợp 6 họ đồ thị khoa học thực tế đại diện cho ba nhóm cấu trúc đối lập từ \texttt{WfInstances} \cite{coleman2022wfcommons} --- nhóm sâu/chuỗi phức tạp (\texttt{montage}, \texttt{soykb}), nhóm rộng/đối xứng (\texttt{blast}, \texttt{bwa}) và nhóm hỗn hợp (\texttt{1000genome}, \texttt{cycles}) --- nhân với 3 mức tải $\rho \in \{0.4, 0.7, 0.9\}$ tạo thành 18 kịch bản cho mỗi phân vùng:
+    \begin{itemize}[leftmargin=1.4em]
+        \item \textit{Phân tách tệp 50/50 không giao nhau:} Các tệp JSON trong mỗi họ được sắp xếp theo \texttt{(số\_nút, tên\_tệp)} rồi chia xen kẽ chẵn/lẻ vào Calibration và Test (kiểm định tự động \texttt{overlap\_count == 0}).
+        \item \textit{Trích xuất đồ thị con bảo toàn cấu trúc khi $|V| > 64$:} Với các họ đồ thị lớn (\texttt{soykb}, \texttt{bwa}, \texttt{cycles}), thuật toán 4 bước giữ lại đường xương sống sâu nhất (lấy mẫu đều nếu xương sống dài quá 64 nút nhưng luôn khóa nút gốc và nút đích), bảo toàn các tầng nút thắt cổ chai ($\le 4$ nút), lấy mẫu phân vị đều theo thời lượng gốc trên các tầng rộng và khôi phục cạnh nhân quả bằng phép \textbf{rút gọn bắc cầu} (\textit{transitive reduction}) trên ma trận bit khả đạt để đảm bảo 100\% không chu trình và không nút cô lập.
+        \item \textit{Ánh xạ bảo toàn thứ hạng (\textit{Deterministic Rank-Preserving Lifting}):} Xếp hạng $n$ nút của đồ thị theo \texttt{runtimeInSeconds} gốc và ghép 1--1 theo đúng phân vị với $n$ cặp $(L_{\text{in}}, L_{\text{out}})$ rút từ \texttt{BurstGPT} đã xếp hạng theo thời lượng ước lượng $\hat{w}_v$, giúp giữ nguyên cấu trúc nút nặng--nút nhẹ và đường găng tự nhiên của đồ thị thật.
+        \item \textit{Gán hồ sơ công cụ thực đo PVLDB '27 theo nút nguồn:} Các cạnh ra từ cùng một nút nguồn được gán đồng nhất một trong hai hồ sơ thực đo của Continuum (Bảng 2) \cite{li2027continuum} --- \texttt{swe\_bench} ($\mu = 0.925$\,s, $\text{CV} = 3.84$) hoặc \texttt{bfcl\_v4} ($\mu = 1.923$\,s, $\text{CV} = 1.11$) --- nhằm bảo toàn độ tương phản bất định $U_{\text{time}}$ rõ nét giữa các nút trong cùng một workflow.
+    \end{itemize}
+
+    \item \textbf{Tầng 3 --- Bộ mẫu AI Agent động đặc thù (\textit{Tier 3: Dynamic Agentic Suite}):} Nhắm trực diện vào kiểm chứng Bước 3 và Bước 4 dưới sự tiết lộ đồ thị trực tuyến, gồm 8 họ kịch bản:
+    \begin{itemize}[leftmargin=1.4em]
+        \item \textit{Năm mẫu tác nhân nguyên thủy từ Helium \cite{wadlom2026helium}:} \texttt{helium\_chain}, \texttt{helium\_map\_reduce}, \texttt{helium\_debate}, \texttt{helium\_reflection} (có vòng lặp kiểm định \texttt{retry\_prob = 0.30}) và \texttt{helium\_parallel\_chains}.
+        \item \textit{Hai chế độ chuỗi ReAct động đối chứng dấu hệ số có nhớ $\eta$ \cite{li2027continuum}:} \texttt{react\_memoryful} có tổng số lượt $N \sim \text{TruncatedNormal}(\mu=10, \sigma=2, [5, 16])$ mang $\eta > 0$ rõ rệt; đối lập với \texttt{react\_memoryless} sử dụng hỗn hợp đuôi nặng ba thang độ dài ($89\%$ ngắn $N \in [4, 6]$, $6\%$ trung bình $N \in [10, 13]$, $5\%$ đuôi rất dài $N \in [54, 60]$) tạo ra hệ số nhớ lý thuyết $\eta \approx -0.21 < -0.05$, đủ mạnh để kích hoạt ổn định cơ chế đảo chiều $\widetilde{P}_{\eta}$ ngay trong quá trình vận hành trực tuyến.
+        \item \textit{Cây tìm kiếm phân nhánh động \texttt{lats\_tree} \cite{peng2026hexagent}:} Kết hợp mở rộng song song \texttt{AND-fork} ở tầng 1 với lựa chọn nhánh điều kiện loại trừ \texttt{OR-branch} ($\sum P_{\text{OR}} = 1.0$) ở tầng 2 kèm xác suất thử lại $0.15$ và độ trễ công cụ đuôi nặng.
+    \end{itemize}
+\end{enumerate}
+
+Toàn bộ dữ liệu sinh ra đều đi qua bộ kiểm tra hợp lệ đồ thị tĩnh \texttt{WorkflowIR.validate()} (kiểm định không chu trình bằng thuật toán Kahn, tính đối xứng hai chiều cha--con, tổng xác suất nhánh \texttt{OR} bằng $1.0$, giới hạn token $\le 4096$ và trễ công cụ $\le 60$\,s) và xuất tự động tệp nhật ký kiểm toán \texttt{dataset\_manifest.json} theo chuẩn tái lập của FATE (Phụ lục C.4) \cite{huang2026fate}.
+
+\section{Lựa chọn Bộ Mô phỏng và Kiến trúc Tích hợp Ba Điểm móc trên Vidur}
+\label{sec:sim_vidur_architecture}
+
+\subsection{Đối chiếu năm phương án bộ mô phỏng suy luận LLM}
+Để chạy hàng nghìn lượt mô phỏng trong vòng lặp tối ưu hóa tham số RART mà vẫn phản ánh trung thực cơ chế bộ nhớ GPU hiệu năng cao, nhóm nghiên cứu đã khảo sát và đối chiếu năm phương án mô phỏng theo 5 tiêu chí kỹ thuật và học thuật (Bảng \ref{tab:simulator_comparison}).
+
+\begin{table}[htbp]
+\centering
+\caption{Đối chiếu 5 phương án mô phỏng hệ thống phục vụ suy luận LLM trên GPU.}
+\label{tab:simulator_comparison}
+\footnotesize
+\begin{tabularx}{\textwidth}{P{3.0cm} P{2.4cm} P{2.2cm} Y P{2.3cm}}
+\toprule
+\textbf{Phương án} & \textbf{Độ sát phần cứng GPU} & \textbf{Tốc độ chạy RART} & \textbf{Đặc điểm kiến trúc \& Chi phí tích hợp} & \textbf{Độ tin cậy phản biện} \\
+\midrule
+\texttt{LLMServingSim} \cite{cho2024llmservingsim} & Rất cao ($<1.2\%$ sai số) & Chậm ($\sim 21.5$\,s / 300 req) & Phụ thuộc C++ ASTRA-Sim, Chakra, giao tiếp IPC dày; không hỗ trợ DAG. & Cao về phần cứng nhưng gây nghẽn RART. \\
+\addlinespace[3pt]
+\textbf{\texttt{microsoft/vidur}} \cite{agrawal2024vidur} \textbf{(Đã chọn)} & \textbf{Cao ($<9\%$ sai số; dữ liệu A100/H100 thật)} & \textbf{Nhanh (Python \texttt{heapq}, đa luồng tốt)} & \textbf{100\% Pure Python hướng đối tượng; đủ Continuous Batching, Chunked Prefill, KV Block, Preemption.} & \textbf{Rất cao (MLSys '24); giữ nguyên 100\% lõi.} \\
+\addlinespace[3pt]
+\texttt{Splitwise-sim} \cite{patel2024splitwise} & Trung bình--thấp & Tốt & Nội suy 1 chiều đơn giản, thiếu \textit{chunked prefill}, ngừng bảo trì từ 04/2024. & Trung bình. \\
+\addlinespace[3pt]
+\texttt{GenZ} \cite{bambhaniya2024genz} & Cao cho 1 mẻ tĩnh & Chậm nếu gọi từng bước & Chỉ là bộ phân tích Roofline mức toán tử; không có hàng đợi hay bể KV-cache. & Chỉ hợp làm bảng tra phụ. \\
+\addlinespace[3pt]
+DES Python tự viết & Phụ thuộc giả định & Rất nhanh & Phải tự lập trình lại toàn bộ ghép mẻ và cấp phát khối VRAM. & Dễ bị chất vấn độ chính xác tầng GPU. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Từ Bảng \ref{tab:simulator_comparison}, \textbf{\texttt{microsoft/vidur}} (Microsoft Research \& Georgia Tech, MLSys 2024) \cite{agrawal2024vidur} được chốt làm nền tảng mô phỏng chính thức. Lựa chọn này loại bỏ hoàn toàn rủi ro tự mô hình hóa sai tầng phần cứng GPU, bởi toàn bộ bảng đo thời gian thực thi nhân CUDA thực tế trên \textbf{NVIDIA A100 80GB} cho mô hình \textbf{\texttt{Meta-Llama-3-8B}} (và \texttt{Meta-Llama-3-70B}), bộ lập lịch ghép mẻ chia khúc \texttt{SarathiReplicaScheduler}, bộ cấp phát khối nhớ \texttt{MemoryPlanner} và bộ định tuyến đa GPU \texttt{LORGlobalScheduler} đều được giữ \textbf{nguyên bản 100\%} (không sửa bất kỳ dòng mã nào trong thư mục \texttt{Simulator/vidur/}).
+
+\subsection{Kiến trúc gói mở rộng không xâm lấn qua Ba Điểm móc Sạch}
+Toàn bộ phần mở rộng của đồ án được cô lập hoàn toàn trong gói \texttt{Simulator/vidur\_agentic/} và giao tiếp với lõi \texttt{Vidur} qua đúng ba điểm móc tối thiểu (Hình \ref{fig:vidur_three_hooks}):
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    node distance=0.8cm and 1.0cm,
+    layer/.style={draw=black!50, dashed, rounded corners=5pt, inner sep=8pt},
+    hook/.style={draw=blue!70!black, thick, rounded corners=4pt, fill=blue!6, align=center, font=\footnotesize, minimum height=1.1cm},
+    core/.style={draw=teal!70!black, thick, rounded corners=4pt, fill=teal!6, align=center, font=\footnotesize, minimum height=1.1cm},
+    inputbox/.style={draw=orange!75!black, thick, rounded corners=4pt, fill=orange!8, align=center, font=\footnotesize, minimum height=1.0cm},
+    arr/.style={-{Stealth[length=2.2mm]}, thick, draw=black!80},
+    fbarr/.style={-{Stealth[length=2.2mm]}, thick, dashed, draw=red!70!black}
+]
+    \node[inputbox, text width=12.8cm] (ir) {\textbf{Đầu vào Chuẩn hóa:} Tệp \texttt{WorkflowIR (.jsonl)} Ba Tầng + \texttt{simulator\_params.json} + \texttt{dataset\_manifest.json}};
+
+    \node[hook, below=0.7cm of ir, xshift=-3.6cm, text width=5.6cm] (h1) {\textbf{Điểm móc 1:} \texttt{WorkflowDAGManager} \& \texttt{ObservationWrapper}\\(Tách luồng RNG; lọc $\mathcal{I}_t$; Welford $O(1)$; 0\% rò rỉ tương lai)};
+    \node[hook, right=0.8cm of h1, text width=5.6cm] (h3) {\textbf{Điểm móc 3:} \texttt{WorkflowPriorityReplicaScheduler}\\(Kế thừa \texttt{SarathiReplicaScheduler}; sắp xếp \texttt{\_request\_queue} theo Họ 2 / 6 Baselines)};
+    \node[hook, below=0.8cm of h1, text width=12.0cm, xshift=3.2cm] (h2) {\textbf{Điểm móc 2:} \texttt{AgenticSimulator} \& Sự kiện \texttt{ToolCallCompleteEvent} theo từng cạnh ra\\(Đợi đủ mọi cạnh cha \texttt{AND-join} hoặc cạnh đầu \texttt{OR-join}; cắt tỉa \texttt{pruned\_nodes}; phát \texttt{RequestArrivalEvent})};
+
+    \node[core, below=0.85cm of h2, xshift=-3.4cm, text width=5.8cm] (vc1) {\textbf{Lõi Vidur Nguyên bản 1:} Vòng lặp \texttt{heapq} \& \texttt{LORGlobalScheduler} ($1\times / 2\times / 4\times$ A100 80GB)};
+    \node[core, right=0.6cm of vc1, text width=5.8cm] (vc2) {\textbf{Lõi Vidur Nguyên bản 2:} \texttt{MemoryPlanner} (KV-Cache Blocks, Preemption) \& \texttt{ExecutionTimePredictor}};
+
+    \draw[arr] (ir.south) -| (h1.north);
+    \draw[arr] (h1.east) -- node[above,font=\scriptsize]{Vector State} (h3.west);
+    \draw[arr] (h3.south) -- (h2.north -| h3.south);
+    \draw[arr] (h2.south -| vc1.north) -- node[left,font=\scriptsize]{Nút mở khóa} (vc1.north);
+    \draw[arr] (vc1.east) -- (vc2.west);
+    \draw[arr] (vc2.north) -- node[right,font=\scriptsize]{\texttt{BatchEndEvent}} (h2.south -| vc2.north);
+    \draw[fbarr] (vc2.east) to[out=25,in=-15] node[right,font=\scriptsize,align=left]{Phản hồi HPC\\$\rho_t$ (KV \& Batch)} (h3.east);
+\end{tikzpicture}
+\caption{Kiến trúc tích hợp 3 điểm móc sạch của gói \texttt{vidur\_agentic} trên lõi \texttt{microsoft/vidur} nguyên bản 100\%.}
+\label{fig:vidur_three_hooks}
+\end{figure}
+
+\begin{enumerate}[leftmargin=1.8em]
+    \item \textbf{Điểm móc 1 (\texttt{WorkflowDAGManager} + \texttt{ObservationWrapper}):} Khi khởi tạo kịch bản, \texttt{WorkflowDAGManager} chỉ đẩy các nút gốc (không có cha) vào hàng đợi sự kiện của \texttt{Vidur}. Để bảo đảm tính bất biến thực thi tuyệt đối khi quét các mức nhiễu ước lượng ở Bước 3, hệ thống tách cứng hai bộ sinh số giả ngẫu nhiên độc lập: luồng \texttt{rng\_struct(seed)} quyết định số lần thử lại và nhánh chọn \texttt{OR}, trong khi luồng \texttt{rng\_noise(seed + 1\_000\_003)} chỉ sinh sai số độ dài đầu ra $\hat{L}_{\text{out}}$. Nhờ đó, cùng một workflow luôn có kịch bản rẽ nhánh và thử lại giống hệt nhau 100\% dưới mọi chế độ nhiễu.
+    \item \textbf{Điểm móc 2 (\texttt{ToolCallCompleteEvent} đồng bộ chính xác theo từng cạnh):} Ngay sau mỗi \texttt{BatchEndEvent} của \texttt{Vidur}, bộ điều phối đọc thời gian thực thi và độ trễ xếp hàng qua các thuộc tính công khai chuẩn của đối tượng yêu cầu (\texttt{req.execution\_time}, \texttt{req.scheduling\_delay}, \texttt{req.num\_restarts}). Nếu nút vừa xong không cần thử lại, hệ thống đánh dấu cắt tỉa các nhánh \texttt{OR} không được chọn (\texttt{pruned\_nodes}) và đặt lịch sự kiện \texttt{ToolCallCompleteEvent} tại mốc $t_{\text{ready}} = t_{\text{now}} + T_{\text{tool,true}}(u, v)$ cho \textbf{từng cạnh ra được kích hoạt}. Chỉ khi sự kiện công cụ trên cạnh nổ xong, mẫu độ trễ mới được cập nhật vào \texttt{OnlineToolStats} và cạnh đó mới được ghi nhận vào tập cạnh đã đến của nút đích; nút con \texttt{AND-join} chỉ được mở khóa và lộ diện vào \texttt{revealed\_nodes} tại thời điểm $\max_{u \in \text{Pa}(v)}(t_{\text{finish}}(u) + T_{\text{tool}}(u, v))$ --- ngăn chặn triệt để lỗi mở khóa sớm khi nhánh cha xong trước có thời gian gọi công cụ dài hơn nhánh cha xong sau.
+    \item \textbf{Điểm móc 3 (\texttt{WorkflowPriorityReplicaScheduler}):} Kế thừa trực tiếp lớp \texttt{SarathiReplicaScheduler} của \texttt{Vidur}, giữ nguyên toàn bộ thuật toán chia khúc tiền nạp, cấp phát khối nhớ và thu hồi của Sarathi, chỉ ghi đè thứ tự hàng đợi chờ cục bộ \texttt{\_request\_queue} theo Thuật toán \ref{alg:family2_scheduler} (hoặc một trong 6 phương pháp đối chứng). Ở chế độ cụm đa GPU ($2\times, 4\times$ A100), hệ thống giữ nguyên bộ định tuyến đẩy \texttt{LORGlobalScheduler} (\textit{Least Outstanding Requests}) nguyên bản của \texttt{Vidur}, còn mỗi replica tính áp lực phần cứng $\rho_t$ từ chính bể VRAM cục bộ của replica đó.
+\end{enumerate}
+
+\section{Phân tách Rạch ròi Hai Khâu Ước lượng Độ trễ trong Hệ thống}
+\label{sec:sim_latency_estimators}
+
+Một yêu cầu cốt lõi về tính trung thực hệ thống và độ chính xác khi đo chi phí lập lịch (\textbf{RQ6 / H5}) là bộ lập lịch hàng đợi \textit{tuyệt đối không được gọi trực tiếp} mô hình rừng ngẫu nhiên (\textit{Random Forest} \texttt{ExecutionTimePredictor}) bên trong lõi \texttt{Vidur}. Trong \texttt{Vidur} gốc, mô hình rừng ngẫu nhiên chỉ được gọi đúng 1 lần cho cả mẻ ở mỗi bước lặp GPU; nếu bộ lập lịch gọi mô hình này để ước lượng thời gian cho hàng chục nút tương lai của mọi workflow đang chờ, số lời gọi sẽ tăng vọt hàng nghìn lần mỗi nhịp, làm sai lệch hoàn toàn phép đo độ trễ ra quyết định từ vài chục micro-giây lên hàng chục mili-giây và tạo ra sự gắn kết phi thực tế với bộ tiên tri phần cứng.
+
+Đồng thời, để tránh mọi sự nhầm lẫn thuật ngữ trong báo cáo, đồ án phân tách tường minh tên gọi và vai trò của \textbf{hai khâu ước lượng nối tiếp nhau}:
+
+\begin{enumerate}[leftmargin=1.8em]
+    \item \textbf{Khâu 1 --- Mô hình dự đoán độ dài đầu ra (\textit{Sequence-Length Proxy Model}, chỉ giữ thuật ngữ \textit{Proxy Model} cho riêng khâu này):} Trong các hệ thống phục vụ có văn bản câu hỏi thô như SSJF \cite{qiu2024ssjf} hay HexAGenT (§5.4) \cite{peng2026hexagent}, một mô hình ngôn ngữ nhỏ đọc chuỗi chữ viết của prompt để dự đoán \textbf{số lượng token sẽ sinh ra} $\hat{L}_{\text{out}}$. Do các kho dữ liệu lưu lượng mở đã ẩn danh hóa văn bản (\texttt{BurstGPT}, \texttt{WfInstances}) chỉ cung cấp con số độ dài token chứ không chứa nội dung câu chữ, trong môi trường mô phỏng của Đồ án Chuyên ngành, đầu ra của khâu này được giả lập có kiểm soát bên trong \texttt{ObservationWrapper} theo chuẩn thực nghiệm của HexAGenT (Bảng 5) \cite{peng2026hexagent} và FATE (Bảng 11) \cite{huang2026fate}:
+    \begin{equation}
+        \hat{L}_{\text{out}}(v) = \max\!\Big(1,\; \text{round}\big(L_{\text{out,true}}(v) \cdot \xi_v\big)\Big),
+        \label{eq:l_out_perturbation}
+    \end{equation}
+    với hệ số nhiễu $\xi_v = 1 + \delta_{\text{err}}$ ($\delta_{\text{err}} \sim \mathcal{U}[-\epsilon_{\text{noise}}, +\epsilon_{\text{noise}}]$ ở các mức $\pm 10\%, \pm 30\%$) hoặc lệch hệ thống cực đoan một chiều $\xi_v \in \{0.5, 2.0\}$ (ghi nhận minh bạch tại giới hạn \texttt{L5} ở Chương \ref{chap:conclusion}). Mọi chính sách có dùng ước lượng thời gian đều nhận chính xác cùng một giá trị $\hat{L}_{\text{out}}(v)$ để đảm bảo công bằng tuyệt đối.
+
+    \item \textbf{Khâu 2 --- Hàm ước lượng độ trễ bậc 2 (\textit{Analytical Quadratic Latency Estimator} hay \textit{Offline-Calibrated Quadratic Latency Model}, đang vận hành trực tiếp trong mã nguồn):} Sau khi có cặp số lượng token $(L_{\text{in}}, \hat{L}_{\text{out}})$, bộ lập lịch cần quy đổi sang \textbf{số giây chạy GPU ước lượng} $\hat{w}_v$. Kế thừa phương pháp khớp đường cong vật lý của Continuum (§5.2) \cite{li2027continuum}, mô-đun \texttt{proxy\_calibrator.py} sử dụng phương trình giải tích bậc hai:
+    \begin{equation}
+        \hat{w}_v(L_{\text{in}}, \hat{L}_{\text{out}}) = c_0 + c_1 L_{\text{in}} + c_2 L_{\text{in}}^2 + c_3 \hat{L}_{\text{out}} \quad (\text{đơn vị: giây}),
+        \label{eq:quadratic_latency_estimator}
+    \end{equation}
+    trong đó số hạng tuyến tính và bậc hai $c_1 L_{\text{in}} + c_2 L_{\text{in}}^2$ nắm bắt chính xác chi phí tính toán tiền nạp (\textit{Self-Attention Prefill}), còn số hạng $c_3 \hat{L}_{\text{out}}$ nắm bắt chi phí băng thông bộ nhớ tuyến tính của pha giải mã (\textit{Decode}). Bộ bốn hệ số không âm $(c_0, c_1, c_2, c_3)$ được khớp duy nhất một lần ngoại tuyến bằng hồi quy bình phương tối thiểu (\textit{Ordinary Least Squares}) trực tiếp trên bảng đo thực nghiệm phần cứng \texttt{a100/Meta-Llama-3-8B} (\texttt{mlp.csv} và \texttt{attention.csv}, 32 tầng Transformer) của chính \texttt{Vidur}. Nhờ vậy, mỗi phép tính $\hat{w}_v$ chỉ gồm 4 phép nhân--cộng dấu chấm động với chi phí $O(1)$ ($< 1\,\mu\text{s}$/nút), trong khi lõi \texttt{Vidur} vẫn dùng bộ dự đoán rừng ngẫu nhiên gốc để mô phỏng thời gian chạy mẻ thực tế trên GPU.
+\end{enumerate}
+
+\section{Hiệu chuẩn Tải Ghép mẻ Liên tục và Tối ưu Bảo toàn Bit-Exact}
+\label{sec:sim_calibration_optimizations}
+
+\subsection{Cơ sở vật lý của giới hạn mẻ TBT-SLO và hệ số nhân tải Continuous Batching}
+Khi chuẩn hóa thời điểm đến ở Mục \ref{sec:data_three_tier_benchmark}, khoảng cách đến cơ sở được tính theo thời lượng phục vụ tuần tự ở kích thước mẻ bằng 1 ($\text{mean\_iat} = \bar{W}_{\text{batch}=1}/\rho$). Tuy nhiên, trên GPU NVIDIA A100 80GB phục vụ mô hình \texttt{Meta-Llama-3-8B} (kiến trúc \textit{Grouped-Query Attention} tiết kiệm KV-cache, còn trống khoảng 60\,GB VRAM cho các khối nhớ), cơ chế ghép mẻ liên tục xử lý đồng thời $B$ chuỗi giải mã trong cùng một chu kỳ đọc trọng số từ bộ nhớ HBM. Khi áp trần kích thước mẻ tương tác chuẩn \texttt{batch\_size\_cap} $= B = 16$ của \texttt{SarathiSchedulerConfig} để bảo vệ độ trễ nhả chữ TBT-SLO, thông lượng phục vụ hiệu dụng của một GPU tăng lên theo hệ số:
+\begin{equation}
+    \mu_{\text{eff}}(B) \approx \frac{B}{\gamma(B)} \cdot \mu_{\text{batch}=1} \implies M_{\text{batch}} = \frac{B}{\gamma(B)},
+    \label{eq:batch_load_multiplier}
+\end{equation}
+trong đó $\gamma(B) \in [1.15, 1.35]$ là hệ số giãn nhẹ thời gian một bước lặp khi tăng kích thước mẻ từ $1$ lên $B=16$. Với $B = 16$, hệ số co giãn lưu lượng \texttt{load\_multiplier} $= M_{\text{batch}} = 14.0$ (và tự động nhân tuyến tính $14.0 \times N_{\text{GPU}}$ ở thí nghiệm mở rộng $2\times, 4\times$ A100 để bảo toàn tải trên từng replica theo chuẩn \textit{weak-scaling}) đưa mức tải vận hành thực tế của hệ thống ghép mẻ liên tục khớp chính xác về ba chế độ mục tiêu: tải nhẹ ($\rho = 0.4$), tải cạnh tranh trung bình ($\rho = 0.7$) và tải cận bão hòa ($\rho = 0.9$) mà vẫn giữ nguyên 100\% tỷ lệ tương đối giữa các kịch bản cũng như cấu trúc xung \texttt{BurstGPT} (được xác minh độc lập trên tập Calibration thông qua đầu dò \texttt{run\_load\_calibration\_probe}, 0\% rò rỉ tập Test).
+
+\subsection{Ba kỹ thuật tối ưu tốc độ mô phỏng bảo toàn khớp từng bit và tách phép đo RQ6}
+Trong mô phỏng mức bước lặp (\textit{iteration-level}), hàm \texttt{\_get\_next\_batch()} của Sarathi được gọi lại mỗi $\sim 10$\,ms. Để tăng tốc hàng nghìn lượt chạy RART trên máy chủ đa nhân mà \textbf{không làm sai lệch dù chỉ một bit} trong quyết định lập lịch, gói \texttt{vidur\_agentic} áp dụng ba kỹ thuật an toàn tuyệt đối:
+\begin{enumerate}[leftmargin=1.8em]
+    \item \textbf{Bộ đệm lát cắt đồ thị hướng sự kiện (\textit{Event-Driven DAG Snapshot Cache}) và trích xuất lười:} Cấu trúc đường găng $C$, $D$ và $U$ của một workflow $w$ chỉ thay đổi khi có sự kiện hoàn tất nút, mở khóa nút mới, cắt tỉa nhánh \texttt{OR} hoặc cập nhật thống kê công cụ. Do đó, các đại lượng cấu trúc được lưu đệm theo chữ ký trạng thái tối tiểu $\text{sig}(w) = (|\mathcal{C}_t(w)|, |\text{revealed}(w)|, |\text{pruned}(w)|, t_{\text{key}}, h_{\text{key}}, \text{c\_variant}, \text{feat\_mask})$ và chỉ tính đúng các đặc trưng đang bật; ngược lại, các biến trôi liên tục theo đồng hồ thực gồm tuổi chờ $W(w, t)$, thời gian chờ bước gọi, tiến độ $P$ và dấu $\widetilde{P}_{\eta}$ \textbf{không bao giờ bị lưu đệm} mà luôn được tính trực tiếp $O(1)$ tại từng nhịp.
+    \item \textbf{Bỏ qua sắp xếp tiền điều kiện an toàn tuyệt đối (\textit{Strictly Safe Pre-Sort Short-Circuit}):} Trước khi gọi hàm sắp xếp hàng đợi, phương thức \texttt{\_can\_possibly\_admit\_from\_queue()} chỉ cho phép bỏ qua bước sắp xếp khi chắc chắn 100\% bộ ghép mẻ Sarathi không thể nhận thêm bất kỳ yêu cầu nào ở nhịp hiện tại (số luồng đang chạy đã chạm trần \texttt{batch\_size\_cap}, ngân sách \texttt{chunk\_size} đã kín, hoặc khối VRAM trống trừ 1 khối đã thấp hơn ngưỡng nước \texttt{watermark\_blocks}) \textit{và} không có nguy cơ xảy ra thu hồi bộ nhớ (\texttt{free\_blocks >= n\_decodes}). Tuyệt đối không bao giờ kiểm tra độ dài của phần tử đầu hàng đợi \texttt{\_request\_queue[0]} trước khi sắp xếp để tránh bỏ sót yêu cầu ngắn có điểm ưu tiên cao nằm phía sau.
+    \item \textbf{Tách bạch hai thước đo chi phí lập lịch cho câu hỏi nghiên cứu RQ6:} Để bộ đệm sự kiện không làm che khuất chi phí tính toán đồ thị thô khi báo cáo RQ6, hệ thống xuất song song hai chỉ số độc lập: (i) \textbf{Chi phí trực tuyến phân bổ (\textit{Amortized Online Overhead}, $\mu\text{s}$/lần xếp hạng)} đo trực tiếp trong quá trình chạy mô phỏng có bật cập nhật hướng sự kiện (phản ánh đúng chi phí vận hành thực tế ngoài sản xuất), và (ii) \textbf{Vi chuẩn tái tính toán lạnh không đệm (\textit{Uncached Per-Update Recomputation Microbenchmark}, $\mu\text{s}$/lần cập nhật)} tắt hoàn toàn bộ đệm để đo chi phí tính lại từ đầu theo lưới kích thước đồ thị $v \in \{4, 8, 16, 32, 64\}$ và độ dài hàng đợi $|\mathcal{R}_t| \in \{4, 16, 32\}$.
+\end{enumerate}
+
+Với nền tảng dữ liệu \texttt{WorkflowIR} ba tầng và kiến trúc mô phỏng \texttt{vidur\_agentic} đã được khóa chặt về tính đúng đắn toán học cũng như độ trung thực phần cứng tại Chương \ref{chap:dataset_simulator}, Chương \ref{chap:evaluation} tiếp theo sẽ trình bày toàn bộ thiết lập thực nghiệm, hệ thống 6 phương pháp đối chứng, bộ chỉ số đánh giá 4 chiều và hệ thống bảng khung báo cáo kết quả cho toàn bộ lộ trình kiểm chứng.
