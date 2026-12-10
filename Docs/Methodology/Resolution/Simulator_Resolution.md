@@ -124,7 +124,7 @@ flowchart TD
         B1["Bước 1 và 1.5: Chạy 6 Baselines (gồm Req-Priority) + Phase A Characterization (Spearman và eta)"]
         B2["Bước 2: Chạy Song song RART (Optuna/CMA-ES trên Calibration Set, mục tiêu Mean + P95) -> Chốt S_min^Full"]
         B3["Lớp phản biện 1: Swap Test cục bộ cho C và W (4-5 lượt RART) + Đo 3 chiều Overhead (RQ6/H5)"]
-        B4["Bước 3 và 4: Partial Info + DAG Động -> Chốt S_min^Partial và Kích hoạt Risk-Averse U-Gating + rho_t"]
+        B4["Bước 3 và 4: Partial Info + DAG Động -> Chốt S_min^Partial và Kiểm chứng 2x2 tách riêng +U, +rho_t, +U+rho_t"]
     end
 
     subgraph StageC["Chặng 3: Mở rộng Cụm HPC & Phân tích Chuyên sâu"]
