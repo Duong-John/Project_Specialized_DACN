@@ -201,24 +201,24 @@ Sơ đồ dưới đây mô tả trình tự thực nghiệm khép kín từ chu
 ```mermaid
 flowchart TD
     S0["Bước 0: Thiết lập Dataset 3 tầng, Vidur Simulator và Tách tập Calibration vs. Test (Mục 2.2.b-c)"]
-    S1["Bước 1: Chạy 6 Baselines trên Test Set (FIFO, SJF, Req-Priority, Autellix, HEFT Rank, Full-State RART)"]
-    S15["Bước 1.5 (Phase A): Workload và Feature Characterization (Tương quan Spearman/Kendall với WCT và đo hệ số nhớ eta)"]
-    S2["Bước 2 (Phase B): Feature Ablation bằng RART dưới Full DAG -> Chốt tập lõi S_min^Full"]
-    S2b["Lớp phản biện 1: Swap Test cục bộ cho C và W (Xác nhận không thiên lệch định nghĩa)"]
-    S3["Bước 3 (Phase C): Stress-test Partial Info và DAG Động -> Đánh giá lại vai trò mỏ neo P thành S_min^Partial"]
-    S4["Bước 4 (Phase D): Đánh giá Giải thuật Chính - Adaptive Scheduler (S_min^Partial + U-Gating + rho_t trên 1x A100 80GB)"]
-    S45["Bước 4.5 (HPC Scalability): Mở rộng Cụm Đa GPU tách biệt 1x, 2x, 4x A100 (Push LOR + Local Priority Queue)"]
-    S4b["Phân tích Mở rộng (sau Bước 4.5): Lớp phản biện 2 (Tiny MLP Cross-Check), TP=4 Llama-3-70B và Mục tiêu (c) Pareto"]
+    subgraph FullBranch["Nhánh Full DAG (Độc lập — Kết luận trên DAG tĩnh toàn phần)"]
+        S1["Bước 1: Chạy 6 Baselines trên Test Set (FIFO, SJF, Req-Priority, Autellix, HEFT Rank, Full-State RART)"]
+        S15["Bước 1.5 (Phase A): Workload và Feature Characterization (Tương quan Spearman/Kendall với WCT và đo hệ số nhớ eta)"]
+        S2["Bước 2 (Phase B): Feature Ablation bằng RART dưới Full DAG -> Chốt S_min^Full (+ bổ sung k=2,3) & Swap Test Lớp 1"]
+        S1 --> S15 --> S2
+    end
+    subgraph PartialBranch["Nhánh Partial DAG (Độc lập — Không kế thừa cứng S_min^Full)"]
+        S3["Bước 3 (Phase C): Stress-test Full Adaptive (Full-5 + U + rho_t) vs. 7 Baselines qua 6 chế độ che mờ & nhiễu"]
+        S4["Bước 4 (Phase D1): Fresh Adaptive RART Ablation (bật U & rho_t) -> Chốt S_min^Partial (+ bổ sung k=2,3)"]
+        S41["Bước 4.1 (Phase D2): Kiểm chứng 2x2 tách riêng Static / +U / +rho_t / +U+rho_t trên tập --features chọn tường minh"]
+        S45["Bước 4.5 (HPC Scalability): Mở rộng Cụm Đa GPU tách biệt 1x, 2x, 4x A100 (Push LOR + Local Priority Queue)"]
+        S4b["Phân tích Mở rộng (sau Bước 4.5): Lớp phản biện 2 (Tiny MLP Cross-Check), TP=4 Llama-3-70B và Mục tiêu (c) Pareto"]
+        S3 --> S4 --> S41 --> S45 --> S4b
+    end
     S5["Bước 5 (Phase E - Giai đoạn Đồ án Tốt nghiệp): External HTTP Queue Router trên vLLM/SGLang (GPU thật)"]
 
     S0 --> S1
-    S1 --> S15
-    S15 --> S2
-    S2 --> S2b
-    S2b --> S3
-    S3 --> S4
-    S4 --> S45
-    S45 --> S4b
+    S0 --> S3
     S45 -.-> S5
 ```
 
@@ -229,9 +229,9 @@ flowchart TD
 | **Bước 0** | Chuẩn bị Vidur Simulator (3 điểm móc + Equivalence Test), Dataset 3 tầng & tách riêng *Calibration Set* / *Test Set* (`dataset_manifest.json`). | Thiết lập hạ tầng thực nghiệm. | Tiền đề Giai đoạn 1 (`Dataset_Benchmark_Resolution.md` & `Simulator_Resolution.md`). |
 | **Bước 1** | Chạy đầy đủ **6 mốc đối chứng chuẩn** trên *Test Set* (bổ sung Baseline 3 `Req-Priority` = SJF + 1 tham số request-level aging được RART tối ưu công bằng trên *Calibration Set*). | `FIFO`, `SJF`, `Req-Priority (RART-tuned)`, `Autellix (ATLAS/PLAS)`, `HEFT Upward Rank`, `Full-State RART`. | **Claim A (RQ1, H1):** Workflow-level information có vượt trội request-level (kể cả khi đã tối ưu request-level aging) không? |
 | **Bước 1.5** | **Phase A — Workload & Feature Characterization:** Phân tích log chạy Baseline để tính tương quan hạng *Spearman/Kendall* giữa từng feature (`C, D, P, R, W, U`) với WCT và đo trước hệ số có nhớ $\eta$ trên từng tập dữ liệu 3 tầng. | Tương quan định lượng từng State trên 3 tầng benchmark. | Trả lời trực tiếp **RQ1** & tạo dẫn nhập định lượng trước khi chạy Feature Ablation ở Bước 2. |
-| **Bước 2** | Chạy **RART Ablation** dưới *Full DAG* (từng feature đơn lẻ, *Leave-One-Out* từ Full, và *Forward Selection* chốt tập lõi **$S_{\min}^{\text{Full}}$**); sau đó chạy **Lớp phản biện 1** (*Swap Test* cho `C` và `W`) và đo 3 chiều overhead. | Các tập con $S \subseteq \{C,D,P,R,W\}$ vs. `Full-State` (kèm đồ thị hiệu năng vs. overhead). | **Claim B & C (RQ2, RQ3, RQ6, H2, H5):** Xác định $S_{\min}^{\text{Full}}$ đạt $\ge 95\%$ lợi ích Full-State; kiểm chứng tính dư thừa của `P` vs. `R` ở Full DAG. |
+| **Bước 2** | Chạy **RART Ablation hai chiều** dưới *Full DAG* (`5/5` feature đơn lẻ, `5/5` tập 4 biến *Leave-One-Out* từ Full bắt tương tác cặp, và *Forward Selection* chốt tập lõi **$S_{\min}^{\text{Full}}$**); sau đó chạy **Lớp phản biện 1** (*Swap Test* cho `C` và `W`) và đo 3 chiều overhead. | Các tập con $S \subseteq \{C,D,P,R,W\}$ vs. `Full-State` (kèm đường cong `k = 1..5` hiệu năng vs. overhead). | **Claim B & C (RQ2, RQ3, RQ6, H2, H5):** Xác định $S_{\min}^{\text{Full}}$ đạt $\text{GainRetention} \ge 95\%$ (báo cáo kèm đường cong mốc `90%/95%/98%`); kiểm chứng tính dư thừa của `P` vs. `R` ở Full DAG. |
 | **Bước 3** | Giảm dần thông tin (`Full → Partial H-hop → Frontier-only`), chạy trên **DAG động** (*LATS, ReAct, nhánh động/retry*), tiêm sai số ước lượng (`10%–30%`, `×0.5/×2.0`), quét `CV` tool (`0.5–3.0`), và **đánh giá lại vai trò của `P` để chốt $S_{\min}^{\text{Partial}}$** (*Regime-Dependent Minimal State*). | `Full-State` vs. $S_{\min}^{\text{Full}}$ vs. $S_{\min}^{\text{Partial}}$ (Static-Weight) vs. các Baselines. | **Claim D (RQ4, H3, H5):** Phơi bày suy giảm của trọng số tĩnh/Full-State; chứng minh `P` tách vai trò và trở thành mỏ neo thiết yếu khi `R` bị nhiễu. |
-| **Bước 4** | Kích hoạt **Adaptive `U`-Gating (*Risk-Averse Discounting*) + Phản hồi áp lực phần cứng $\rho_t$ (nội suy lồi)** lên trên **$S_{\min}^{\text{Partial}}$** trên cấu hình chuẩn `1× A100 80GB` (`Meta-Llama-3-8B`). | **Proposed Adaptive ($S_{\min}^{\text{Partial}} + U + \rho_t$)** vs. $S_{\min}^{\text{Partial}}$ (Static) vs. `Full-State` vs. 6 Baselines. | **Claim E (RQ5, H3, H4):** Chứng minh giải thuật lập lịch thích nghi theo độ bất định và áp lực VRAM giữ vững hiệu năng trên DAG động & tải cao / `CV` cao. |
+| **Bước 4** | Kích hoạt và **kiểm chứng tách thành phần (`2 × 2` bật/tắt riêng)** hai cơ chế **Adaptive `U`-Gating (*Risk-Averse Discounting*)** và **Phản hồi áp lực phần cứng $\rho_t$ (nội suy lồi)** trên cùng tập **$S_{\min}^{\text{Partial}}$** (`1× A100 80GB`, `Meta-Llama-3-8B`). | **Proposed Adaptive ($S_{\min}^{\text{Partial}} + U + \rho_t$)** vs. **$S_{\min}^{\text{Partial}} + U$ (chỉ bật `U`)** vs. **$S_{\min}^{\text{Partial}} + \rho_t$ (chỉ bật $\rho_t$)** vs. **$S_{\min}^{\text{Partial}}$ (`Static`)** vs. `Full-State` vs. 6 Baselines. | **Claim E (RQ5, H3, H4):** Cô lập định lượng đóng góp độc lập của Meta-state `U` và tín hiệu phần cứng $\rho_t$; chứng minh `U` là thành phần điều biến thiết yếu dưới *Partial / Dynamic DAG* có `CV` cao. |
 | **Bước 4.5** | **Mở rộng Cụm Đa GPU HPC (*Multi-GPU Scalability Sweep*):** Giữ nguyên giải thuật & $S_{\min}^{\text{Partial}}$ (không chạy lại RART), nhân tỷ lệ lưu lượng và chạy tách biệt trên `1×`, `2×`, `4× A100 80GB` theo kiến trúc **Push `LOR` nguyên bản Vidur + Hàng đợi ưu tiên cục bộ tại từng Replica** (tùy chọn `TP=4` với `Llama-3-70B`). | **Proposed Adaptive + Push LOR** vs. `Baselines + Push LOR` trên 3 quy mô cụm `1 / 2 / 4 GPU`. | Đáp ứng trục `GPU count` (`Plan110.md §9`) và củng cố trực diện yêu cầu **hạ tầng tính toán hiệu năng cao (HPC)** của tên đề tài gốc. |
 | **Bước 5** | *(Định hướng kế thừa cho **Đồ án Tốt nghiệp — ĐATN**)* Đóng gói thuật toán Bước 4 thành **External HTTP Queue Router** (Client Tracking kiểu KVFlow) chạy trên phần cứng GPU thật (`vLLM / SGLang`). | `Proposed External Router` vs. `vLLM/SGLang mặc định`. | Nối tiếp tự nhiên từ Đồ án Chuyên ngành (thuần Simulator chuẩn xác) sang triển khai thực tế ở Đồ án Tốt nghiệp. |
 
@@ -243,7 +243,7 @@ flowchart TD
 | Giai đoạn 2 (Baselines) | Bước 1 (6 Baselines) | Chặng 2 (`1× A100`, `Llama-3-8B`) |
 | Phase A / Giai đoạn 3a (Characterization) | Bước 1.5 | Chặng 2 |
 | Phase B / Giai đoạn 3b (Feature Ablation) | Bước 2 + Lớp phản biện 1 | Chặng 2 (RART song song 8–12 workers) |
-| Phase C–D / Giai đoạn 4–5 (Partial, Adaptive, Stress-test) | Bước 3 → Bước 4 → Bước 4.5 (HPC Multi-GPU) | Chặng 2 → Chặng 3 (`1×/2×/4× A100`, mở rộng) |
+| Phase C–D / Giai đoạn 4–5 (Partial, Adaptive, Stress-test) | Bước 3 (Full Adaptive Stress) → Bước 4 (Partial RART Ablation) → Bước 4.1 (`2×2` U/$\rho_t$) → Bước 4.5 (HPC Multi-GPU) | Chặng 2 → Chặng 3 (`1×/2×/4× A100`, mở rộng) |
 | Phase E / Giai đoạn 6 (Real Serving Prototype) | Bước 5 *(Chuyển sang Đồ án Tốt nghiệp)* | Triển khai thực tế `vLLM / SGLang` (ĐATN) |
 
 ---

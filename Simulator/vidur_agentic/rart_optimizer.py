@@ -245,6 +245,10 @@ def tune_family2_rart(
     feat_set = set(active_features)
     core_keys = [k for k in ("C", "D", "P", "R") if k in feat_set]
     gated_keys = [k for k in ("C", "D", "R") if k in feat_set]
+    # Exact algebraic reduction: when a single core feature k in {C, D, R} runs without W
+    # under U-gating, any positive scalar w_{k,0}(rho_t) > 0 cancels out across intra-queue
+    # ranking, leaving lambda_u[k] as the sole effective parameter.
+    single_u_only = (len(core_keys) == 1) and ("W" not in feat_set) and use_u_gating and bool(gated_keys)
 
     best_meta: Dict[str, Any] = {"loss": float("inf"), "norm_mean": 1.0, "norm_p95": 1.0, "cfg": None}
     t_study = time.perf_counter()
@@ -253,12 +257,17 @@ def tune_family2_rart(
         t_trial = time.perf_counter()
         w_low: Dict[str, float] = {}
         w_high: Dict[str, float] = {}
-        for k in core_keys:
-            w_low[k] = trial.suggest_float(f"w_low_{k}", 0.0, 3.0)
-            if use_load_adaptation:
-                w_high[k] = trial.suggest_float(f"w_high_{k}", 0.0, 3.0)
-            else:
-                w_high[k] = w_low[k]
+        if single_u_only:
+            k0 = core_keys[0]
+            w_low[k0] = 1.0
+            w_high[k0] = 1.0
+        else:
+            for k in core_keys:
+                w_low[k] = trial.suggest_float(f"w_low_{k}", 0.0, 3.0)
+                if use_load_adaptation:
+                    w_high[k] = trial.suggest_float(f"w_high_{k}", 0.0, 3.0)
+                else:
+                    w_high[k] = w_low[k]
 
         lambda_u: Dict[str, float] = {}
         if use_u_gating:
