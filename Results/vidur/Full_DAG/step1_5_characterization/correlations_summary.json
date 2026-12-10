@@ -1,0 +1,120 @@
+{
+  "overall": {
+    "C": {
+      "spearman_r": 0.465541,
+      "spearman_p": 0.0,
+      "kendall_tau": 0.328182,
+      "kendall_p": 0.0
+    },
+    "D": {
+      "spearman_r": -0.298767,
+      "spearman_p": 1.0531681283664198e-294,
+      "kendall_tau": -0.201198,
+      "kendall_p": 6.961811378664963e-281
+    },
+    "P": {
+      "spearman_r": -0.173393,
+      "spearman_p": 1.3894487319451261e-97,
+      "kendall_tau": -0.115896,
+      "kendall_p": 1.2679731526737069e-96
+    },
+    "R": {
+      "spearman_r": 0.623996,
+      "spearman_p": 0.0,
+      "kendall_tau": 0.444346,
+      "kendall_p": 0.0
+    },
+    "W": {
+      "spearman_r": 0.80564,
+      "spearman_p": 0.0,
+      "kendall_tau": 0.637722,
+      "kendall_p": 0.0
+    },
+    "U": {
+      "spearman_r": 0.232271,
+      "spearman_p": 1.1542943246474127e-175,
+      "kendall_tau": 0.161978,
+      "kendall_p": 7.749459581451055e-187
+    }
+  },
+  "by_tier": {
+    "tier1_parametric": {
+      "C": {
+        "spearman_r": 0.526689,
+        "kendall_tau": 0.379006
+      },
+      "D": {
+        "spearman_r": -0.074074,
+        "kendall_tau": -0.049305
+      },
+      "P": {
+        "spearman_r": 0.148978,
+        "kendall_tau": 0.100998
+      },
+      "R": {
+        "spearman_r": 0.378368,
+        "kendall_tau": 0.263259
+      },
+      "W": {
+        "spearman_r": 0.900108,
+        "kendall_tau": 0.729839
+      },
+      "U": {
+        "spearman_r": 0.191374,
+        "kendall_tau": 0.131318
+      }
+    },
+    "tier2_real_lifted": {
+      "C": {
+        "spearman_r": 0.302293,
+        "kendall_tau": 0.205527
+      },
+      "D": {
+        "spearman_r": -0.020327,
+        "kendall_tau": -0.014792
+      },
+      "P": {
+        "spearman_r": 0.149948,
+        "kendall_tau": 0.101376
+      },
+      "R": {
+        "spearman_r": 0.056924,
+        "kendall_tau": 0.038339
+      },
+      "W": {
+        "spearman_r": 0.811718,
+        "kendall_tau": 0.619886
+      },
+      "U": {
+        "spearman_r": -0.13616,
+        "kendall_tau": -0.090795
+      }
+    },
+    "tier3_dynamic_agentic": {
+      "C": {
+        "spearman_r": 0.50937,
+        "kendall_tau": 0.369794
+      },
+      "D": {
+        "spearman_r": 0.141175,
+        "kendall_tau": 0.099758
+      },
+      "P": {
+        "spearman_r": 0.035718,
+        "kendall_tau": 0.022454
+      },
+      "R": {
+        "spearman_r": 0.450957,
+        "kendall_tau": 0.31387
+      },
+      "W": {
+        "spearman_r": 0.924756,
+        "kendall_tau": 0.769823
+      },
+      "U": {
+        "spearman_r": 0.056366,
+        "kendall_tau": 0.041504
+      }
+    }
+  }
+}

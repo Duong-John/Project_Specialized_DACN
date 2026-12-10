@@ -1,0 +1,73 @@
+{
+  "load_multiplier": 14.0,
+  "batch_size_cap": 16,
+  "summary": {
+    "fifo": {
+      "loss_L": 2.0,
+      "norm_mean_wct": 1.0,
+      "norm_p95_wct": 1.0,
+      "mean_wct_avg_s": 73.9273,
+      "p95_wct_avg_s": 126.1465,
+      "p99_wct_avg_s": 146.3789,
+      "mean_gpu_util": 0.9737,
+      "mean_jains_fairness": 0.872,
+      "mean_overhead_us": 0.0
+    },
+    "sjf": {
+      "loss_L": 2.131769,
+      "norm_mean_wct": 0.923232,
+      "norm_p95_wct": 1.208536,
+      "mean_wct_avg_s": 73.0781,
+      "p95_wct_avg_s": 195.0947,
+      "p99_wct_avg_s": 253.4634,
+      "mean_gpu_util": 0.9754,
+      "mean_jains_fairness": 0.8511,
+      "mean_overhead_us": 5.6699
+    },
+    "req_priority": {
+      "loss_L": 2.090864,
+      "norm_mean_wct": 0.929287,
+      "norm_p95_wct": 1.161577,
+      "mean_wct_avg_s": 72.8585,
+      "p95_wct_avg_s": 179.6043,
+      "p99_wct_avg_s": 226.3459,
+      "mean_gpu_util": 0.9752,
+      "mean_jains_fairness": 0.8942,
+      "mean_overhead_us": 6.1319
+    },
+    "autellix": {
+      "loss_L": 2.41232,
+      "norm_mean_wct": 1.099194,
+      "norm_p95_wct": 1.313125,
+      "mean_wct_avg_s": 77.6623,
+      "p95_wct_avg_s": 159.9729,
+      "p99_wct_avg_s": 201.2664,
+      "mean_gpu_util": 0.974,
+      "mean_jains_fairness": 0.8558,
+      "mean_overhead_us": 5.5043
+    },
+    "heft": {
+      "loss_L": 3.475707,
+      "norm_mean_wct": 1.61102,
+      "norm_p95_wct": 1.864687,
+      "mean_wct_avg_s": 160.9393,
+      "p95_wct_avg_s": 306.9274,
+      "p99_wct_avg_s": 332.7042,
+      "mean_gpu_util": 0.9651,
+      "mean_jains_fairness": 0.7041,
+      "mean_overhead_us": 12.5502
+    },
+    "full_state_rart": {
+      "loss_L": 1.703981,
+      "norm_mean_wct": 0.839644,
+      "norm_p95_wct": 0.864337,
+      "mean_wct_avg_s": 51.7673,
+      "p95_wct_avg_s": 97.0583,
+      "p99_wct_avg_s": 122.1577,
+      "mean_gpu_util": 0.9717,
+      "mean_jains_fairness": 0.8829,
+      "mean_overhead_us": 22.667
+    }
+  },
+  "num_test_scenarios": 72
+}
