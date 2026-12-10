@@ -1,0 +1,305 @@
+% =============================================================================
+% CHƯƠNG 3: MÔ HÌNH HÓA TRẠNG THÁI VÀ ĐỀ XUẤT GIẢI THUẬT LẬP LỊCH THÍCH NGHI
+% Nguồn chuẩn hóa: Methodology_Resolution.md (§1-§7), Limitation.md (L1)
+% =============================================================================
+\chapter{Mô hình hóa Trạng thái và Đề xuất Giải thuật Lập lịch Thích nghi}
+\label{chap:methodology}
+
+Chương này trình bày toàn bộ nền tảng toán học và kiến trúc giải thuật cốt lõi của đồ án. Mở đầu chương là mô hình hình thức hóa đồ thị workflow dưới ba góc nhìn quan sát thông tin $\mathcal{I}_t$ và nguyên lý thiết kế một kiến trúc bộ lập lịch duy nhất có khả năng suy giảm mượt (\textit{Graceful Degradation}). Tiếp đó, chương phân tích ba cạm bẫy phương pháp luận thường gặp khi thực hiện nghiên cứu lược bỏ đặc trưng, chuẩn hóa tường minh công thức của 8 đặc trưng trạng thái, xây dựng hàm ưu tiên \textbf{Họ 2} kết hợp phản hồi áp lực phần cứng HPC $\rho_t$ với cổng chiết khấu tránh rủi ro $\exp(-\lambda_k U)$, chứng minh tính đúng đắn của khóa dương toán học, và thiết lập giao thức tối ưu lại tham số công bằng \textbf{RART} cùng chiến lược khóa phản biện hai lớp.
+
+\section{Mô hình Đồ thị Workflow và Ba Chế độ Quan sát Thông tin}
+\label{sec:meth_system_model}
+
+Xét một hệ thống phục vụ suy luận LLM trên cụm GPU tiếp nhận trực tuyến một luồng các workflow tác nhân $\{w_1, w_2, \dots\}$ đến theo thời gian. Mỗi workflow $w$ có thời điểm đến hệ thống là $a_w \ge 0$ và được biểu diễn tổng quát bởi một đồ thị có hướng không chu trình $G_w = (V_w, E_w)$ theo quy ước hoạt động trên nút (\textit{Activity-on-Node --- AON}):
+\begin{itemize}[leftmargin=1.8em]
+    \item Mỗi nút $v \in V_w$ tương ứng với một bước gọi suy luận LLM có độ dài ngữ cảnh đầu vào $L_{\text{in}}(v)$ (biết chính xác khi nút sẵn sàng), độ dài chuỗi sinh thực tế $L_{\text{out,true}}(v)$ (ẩn cho đến khi giải mã xong), xác suất phải thử lại $p_{\text{retry}}(v) \in [0, 1)$ với số lần thử lại tối đa $m_v$, và ngữ nghĩa hội tụ đầu vào thuộc một trong hai loại: \texttt{AND-join} (chỉ mở khóa khi \textit{tất cả} các cạnh cha bắt buộc đã hoàn tất) hoặc \texttt{OR-join} (mở khóa ngay khi \textit{nhánh cha đầu tiên} được kích hoạt hoàn tất) \cite{pan2025kvflow}.
+    \item Mỗi cạnh có hướng $(u, v) \in E_w$ biểu diễn sự chuyển tiếp điều khiển hoặc dữ liệu từ bước $u$ sang bước $v$, đi kèm xác suất kích hoạt nhánh $P(u \to v) \in (0, 1]$ và một lời gọi công cụ bên ngoài thuộc nhóm công cụ \texttt{tool\_type} có thời gian thực thi thực tế $T_{\text{tool,true}}(u, v) \ge 0$ \cite{guo2026saga,li2027continuum}.
+\end{itemize}
+
+Tại bất kỳ thời điểm lập lịch $t$ nào, gọi $\mathcal{C}_t$ là tập các nút đã hoàn tất suy luận (và không còn phát sinh thử lại), và gọi $\mathcal{I}_t$ là \textbf{góc nhìn thông tin đồ thị} mà bộ lập lịch được phép quan sát. Để mô hình hóa đầy đủ dải thực tế từ kế hoạch truy vấn khai báo trước đến tác nhân tự chủ lộ dần từng bước, $\mathcal{I}_t$ được định nghĩa trên ba chế độ chuẩn:
+\begin{enumerate}[leftmargin=1.8em]
+    \item \textbf{Chế độ Đồ thị Đầy đủ ($\mathcal{I}_t = \text{Full}$):} Bộ lập lịch quan sát được toàn bộ cấu trúc tô-pô tương lai của $G_w$ (trừ các nhánh \texttt{OR} đã bị cắt tỉa sau khi nút cha rẽ nhánh hoàn tất). Chế độ này đóng vai trò \textbf{Mốc tham chiếu giàu thông tin} (\textit{Upper-Information Reference}): cần nhấn mạnh đây là mốc đối chiếu có độ giàu thông tin cao nhất chứ \textit{không phải} lời giải tối ưu toàn cục tuyệt đối (\textit{optimal oracle}), bởi một hàm ưu tiên tham số cố định dùng thông tin đầy đủ vẫn không phải thuật toán tối ưu toàn cục và thậm chí có thể suy giảm mạnh hơn tập trạng thái thu gọn thích nghi khi các ước lượng tương lai chứa nhiễu (khẳng định giả thuyết \textbf{H5}).
+    \item \textbf{Chế độ Quan sát Một phần Tầm nhìn $H$ bước ($\mathcal{I}_t = \text{Partial-}H$, với $H \in \{1, 2\}$):} Kế thừa kết quả cắt tầm nhìn ngắn của FATE \cite{huang2026fate}, bộ lập lịch chỉ nhìn thấy tập nút đang sẵn sàng chạy cùng các nút/cạnh hậu duệ nằm trong khoảng cách tối đa $H$ bước cạnh tính từ biên chạy hiện tại.
+    \item \textbf{Chế độ Chỉ thấy Biên chạy ($\mathcal{I}_t = \text{Frontier-only}$):} Kế thừa mô hình tiết lộ trực tuyến nghiêm ngặt của HexAGenT \cite{peng2026hexagent} (``không bao giờ lập kế hoạch trước''), bộ lập lịch hoàn toàn không biết các nút con tương lai lẫn tổng số bước $N$ của workflow; tại thời điểm $t$, chỉ có các nút đã hoàn tất $\mathcal{C}_t$ và các nút đang nằm ngay trên biên sẵn sàng $\mathcal{R}_t$ được lộ diện.
+\end{enumerate}
+
+\textbf{Nguyên tắc một kiến trúc duy nhất có suy giảm mượt (\textit{Unified Scheduler with Graceful Degradation}):} Đồ án \textit{không} thiết kế hai bộ lập lịch rời rạc cho đồ thị tĩnh và đồ thị động. Toàn hệ thống vận hành bằng \textbf{một hàm lập lịch duy nhất} nhận đầu vào là phép chiếu trạng thái lên $\mathcal{I}_t$: khi $\mathcal{I}_t = \text{Full}$ và môi trường ít nhiễu, giải thuật khai thác trọn vẹn đường găng dài hạn; khi $\mathcal{I}_t$ thu hẹp về $\text{Partial-}H$ hoặc $\text{Frontier-only}$, chính công thức đó tự động co miền tính toán về phần đồ thị đã lộ, đồng thời tín hiệu độ bất định $U(r, t)$ tăng lên sẽ tự động chiết khấu các biến nhìn xa để dịch chuyển quyền điều phối về các biến quan sát chắc chắn tại chỗ.
+
+\section{Ba Cạm bẫy Phương pháp luận trong Nghiên cứu Lược bỏ Đặc trưng}
+\label{sec:meth_three_pitfalls}
+
+Một cách tiếp cận trực giác thường gặp khi kết hợp nhiều đặc trưng lập lịch là sử dụng tổ hợp cộng tuyến tính với bộ trọng số tĩnh cố định (gọi là \textbf{Họ 1 --- \textit{Static Linear Sum}}): $\text{Score}_{\text{naive}}(r, t) = \alpha C + \beta D + \gamma P + \delta R + \varepsilon W + \zeta U$. Phân tích phản biện từ khảo sát chéo Chương \ref{chap:related_work} chỉ ra rằng nếu dùng biểu thức cộng tuyến tính cố định này làm kiến trúc lập lịch hoặc dùng để tìm tập đặc trưng tối thiểu, hệ thống sẽ mắc phải \textbf{ba cạm bẫy phương pháp luận nghiêm trọng}:
+
+\begin{enumerate}[leftmargin=1.8em]
+    \item \textbf{Cạm bẫy 1 --- Thiên lệch do định nghĩa đại diện yếu (\textit{Operationalization Bias}):} Nếu một đặc trưng trạng thái bị mô hình hóa bằng một công thức sơ khai mang khuyết điểm cố hữu --- ví dụ biểu diễn Độ găng $C$ bằng $\text{TF} = 0$ của CPM \cite{kelley1959cpm} (không phân biệt được đường găng dài 20\,s với 2\,s), hoặc biểu diễn bằng độ sâu không trọng số của Helium \cite{wadlom2026helium} --- thì khi đưa vào thí nghiệm lược bỏ, đặc trưng đó sẽ cho mức đóng góp rất thấp. Kết luận loại bỏ đặc trưng khi ấy thực chất là loại bỏ một \textit{công thức đại diện kém}, chứ không phản ánh đúng giá trị thông tin bản chất của đặc trưng đó.
+    \item \textbf{Cạm bẫy 2 --- Nhiễu trộn lẫn do đóng băng trọng số (\textit{Weight-Coupling Confounding}):} Giả sử ta tìm được bộ trọng số $(\alpha, \beta, \gamma, \delta, \varepsilon)$ cho tập đầy đủ 5 biến, rồi chỉ đơn thuần gán $\delta = 0$ (giữ nguyên $\alpha, \beta, \gamma, \varepsilon$) để đánh giá tập con bỏ biến $R$. Khi đó, sự sụt giảm hiệu năng quan sát được là tổng trộn lẫn của hai nguyên nhân không thể tách rời: (i) giá trị thông tin thực sự bị mất khi thiếu $R$, và (ii) việc các trọng số còn lại không còn nằm ở điểm cân bằng tối ưu cho không gian đặc trưng mới. Trong học máy, công trình \textbf{ROAR} (\textit{RemOve And Retrain}) của Hooker và cộng sự tại NeurIPS 2019 \cite{hooker2019roar} đã chứng minh chặt chẽ rằng đánh giá độ quan trọng đặc trưng mà không huấn luyện/tối ưu lại tham số cho từng tập con sẽ dẫn tới kết luận sai lệch hoàn toàn.
+    \item \textbf{Cạm bẫy 3 --- Lệch cấu trúc toán học khi ép các cơ chế nhân và điều biến vào phép cộng (\textit{Structural Mismatch}):} Ba đặc trưng trong không gian trạng thái có bản chất tương tác phi tuyến không thể biểu diễn đúng bằng phép cộng phẳng:
+    \begin{itemize}[leftmargin=1.4em]
+        \item \textit{Xung đột dấu và sự tách vai của $P$ và $R$:} Để giảm trung bình WCT theo nguyên lý ưu tiên việc còn ít nhất (\textit{Shortest Remaining Processing Time --- SRPT}), điểm số cần nghịch biến với $R$ và đồng biến với $P$ (khi $\eta > 0$), nhưng phải đảo chiều $P$ khi workload không nhớ có đuôi nặng ($\eta < 0$) \cite{li2027continuum}.
+        \item \textit{Bản chất nhân của Thời gian chờ $W$:} TOPAS \cite{ni2026topas} chứng minh cơ chế già hóa chống bỏ đói hoạt động ổn định nhất dưới dạng \textbf{hệ số nhân logarit} tác động lên điểm tiện ích; phép cộng tuyến tính $+\varepsilon W$ dễ rơi vào hai thái cực: $\varepsilon$ nhỏ thì không cứu được các workflow nghẽn ở đuôi P95/P99, còn $\varepsilon$ lớn thì lấn át toàn bộ cấu trúc DAG và suy biến thành FIFO.
+        \item \textit{Bản chất điều biến siêu trạng thái (\textit{Meta-state}) của Độ bất định $U$:} Cộng thêm một số hạng độc lập $+\zeta U$ vào điểm số là vô nghĩa về mặt vật lý, bởi bản thân sự bất định không phải là một phần thưởng cố định cho mọi yêu cầu; vai trò thực sự của $U$ là \textbf{cổng điều chỉnh mức độ tin cậy} tác động trực tiếp lên trọng số của các biến dự phóng tương lai ($C, D, R$).
+    \end{itemize}
+\end{enumerate}
+
+\section{Chuẩn hóa Tám Đặc trưng Trạng thái dưới Phép chiếu Thông tin}
+\label{sec:meth_state_normalization}
+
+Để khóa chặt Cạm bẫy 1 và Cạm bẫy 3, đồ án áp dụng phương pháp \textbf{Định nghĩa Chuẩn tắc kết hợp Phép chiếu Thông tin} (\textit{Canonical Grounded + Information-Projection}), chia 8 đặc trưng thực thi thành bốn nhóm vai trò chức năng rành mạch.
+
+\subsection{Bốn nhóm vai trò và công thức chuẩn tắc của từng đặc trưng}
+
+\paragraph{Nhóm 1 --- Cổng ràng buộc khả thi (\textit{Feasibility Gate}, luôn bật cho mọi chính sách):}
+\begin{itemize}[leftmargin=1.8em]
+    \item \textbf{1. Quan hệ phụ thuộc và Tính sẵn sàng (\textit{Dependency / Readiness}):} Xác định tập biên các nút/yêu cầu sẵn sàng chạy $\mathcal{R}_t$ tại thời điểm $t$ \cite{pan2025kvflow,huang2026fate,peng2026hexagent}. Với nút $v \notin \mathcal{C}_t$ có tập cha $\text{Pa}(v)$: nếu $v$ mang ngữ nghĩa \texttt{AND-join}, $v \in \mathcal{R}_t$ khi mọi cha $u \in \text{Pa}(v)$ đều đã hoàn tất suy luận \textit{và} lời gọi công cụ trên cạnh $(u, v)$ đã kết thúc; nếu $v$ mang ngữ nghĩa \texttt{OR-join}, $v \in \mathcal{R}_t$ ngay khi nhánh cha được chọn đầu tiên hoàn tất cả suy luận lẫn công cụ trên cạnh tương ứng. Mọi bộ lập lịch (kể cả FIFO) chỉ được phép chọn yêu cầu từ $\mathcal{R}_t$.
+\end{itemize}
+
+\paragraph{Nhóm 2 --- Năm biến trạng thái ưu tiên lõi (\textit{Core Priority States} $\{C, D, P, R, W\}$, đối tượng chính của RART Ablation):}
+Với mỗi yêu cầu ứng viên $r \in \mathcal{R}_t$ thuộc nút $v$ của workflow $w$, gọi $\hat{w}_u$ (giây) là thời lượng chạy GPU ước lượng của một nút $u$ bằng Hàm ước lượng độ trễ bậc 2 $O(1)$ (trình bày chi tiết tại Mục \ref{sec:sim_latency_estimators}), và $\hat{d}_{\text{tool}}(u, u')$ (giây) là kỳ vọng thực nghiệm trực tuyến của độ trễ công cụ trên cạnh $(u, u')$:
+
+\begin{enumerate}[leftmargin=1.8em]
+    \item \textbf{2. Độ găng --- Criticality ($C$):} Kế thừa \textit{Upward Rank} có trọng số của HEFT (Eq.~8) \cite{topcuoglu2002heft}, \texttt{b-level} của CPM \cite{kelley1959cpm} và đường dịch vụ còn lại dài nhất của TOPAS (Eq.~5--6) \cite{ni2026topas}, $C(v, t \mid \mathcal{I}_t)$ được định nghĩa bằng tổng thời lượng có trọng số trên đường dài nhất từ nút $v$ tới biên xa nhất nhìn thấy được trong $\mathcal{I}_t$:
+    \begin{equation}
+        C(v, t \mid \mathcal{I}_t) = \hat{w}_v + \max_{u \in \text{Succ}_{\mathcal{I}_t}(v)} \Big(\hat{d}_{\text{tool}}(v, u) + C(u, t \mid \mathcal{I}_t)\Big),
+        \label{eq:feat_C}
+    \end{equation}
+    trong đó $\text{Succ}_{\mathcal{I}_t}(v)$ là tập các nút con trực tiếp của $v$ nằm trong cửa sổ quan sát $\mathcal{I}_t$ (quy ước $\max \emptyset = 0$). Dưới $\text{Full}$, công thức quét tới nút đích cuối DAG; dưới $\text{Partial-}H$, đệ quy dừng tại độ sâu $H$ bước; dưới $\text{Frontier-only}$, $\text{Succ}_{\mathcal{I}_t}(v) = \emptyset$ nên $C$ co tự nhiên về $\hat{w}_v$.
+
+    \item \textbf{3. Tác động mở khóa kế tiếp --- Downstream Impact ($D$):} Kế thừa bộ đếm mở khóa tức thời $n_a(t)$ của TOPAS (Eq.~11) \cite{ni2026topas} và kết quả tầm nhìn 1 bước của FATE \cite{huang2026fate}, $D(v, t \mid \mathcal{I}_t)$ đếm số lượng nút con trực tiếp trong $\mathcal{I}_t$ sẽ lập tức thỏa mãn điều kiện sẵn sàng ngay khi $v$ hoàn tất:
+    \begin{equation}
+        D(v, t \mid \mathcal{I}_t) = \sum_{u \in \text{Succ}_{\mathcal{I}_t}(v)} \mathbb{I}\Big[\text{cond\_unlock}(u \mid v, \mathcal{C}_t)\Big],
+        \label{eq:feat_D}
+    \end{equation}
+    trong đó hàm chỉ thị $\mathbb{I}[\cdot] = 1$ nếu $u$ là nút \texttt{OR-join}, hoặc nếu $u$ là nút \texttt{AND-join} mà toàn bộ các nút cha khác $\text{Pa}(u) \setminus \{v\}$ đều đã nằm trong $\mathcal{C}_t$ (nhờ đó phân biệt chính xác nút cha cuối cùng tháo nút thắt hội tụ với các nút cha chưa đủ điều kiện). Ở chế độ $\text{Frontier-only}$, chưa lộ nút con nên $D \equiv 0$.
+
+    \item \textbf{4. Tiến độ hoàn thành --- Workflow Progress ($P$):} Kế thừa dịch vụ tích lũy của TOPAS (Eq.~4) \cite{ni2026topas}, Autellix \cite{luo2025autellix} và phân tích hệ số có nhớ của Continuum \cite{li2027continuum}. Gọi $S_w(t) \ge 0$ (giây) là tổng thời gian thực thi GPU thực tế đã hoàn tất của workflow $w$ tính đến thời điểm $t$:
+    \begin{equation}
+        P(w, t \mid \mathcal{I}_t) =
+        \begin{cases}
+            \dfrac{S_w(t)}{S_w(t) + R(w, t \mid \text{Full})}, & \text{nếu } \mathcal{I}_t = \text{Full}, \\[10pt]
+            S_w(t), & \text{nếu } \mathcal{I}_t \in \{\text{Partial-}H, \text{Frontier-only}\}.
+        \end{cases}
+        \label{eq:feat_P}
+    \end{equation}
+    Thiết kế này giữ song song cả $P$ và $R$ để kiểm chứng một luận điểm khoa học sâu sắc: dưới $\text{Full}$, $P$ phụ thuộc đại số vào $R$; nhưng dưới $\text{Partial-}H$ và $\text{Frontier-only}$, $S_w(t)$ là \textbf{mỏ neo quá khứ chắc chắn 100\% không dính nhiễu dự đoán}, tách biệt hoàn toàn với ước lượng tương lai $R$.
+
+    \item \textbf{5. Khối lượng công việc còn lại --- Remaining Work ($R$):} Kế thừa $\text{work}_{\text{remain}}$ của SAGA (Eq.~9) \cite{guo2026saga}, phần dư $Z_{i,v}$ của TOPAS (Eq.~4) \cite{ni2026topas} và ước lượng chi phí của HexAGenT \cite{peng2026hexagent}:
+    \begin{equation}
+        R(w, t \mid \mathcal{I}_t) = \sum_{u \in \text{Pending}_{\mathcal{I}_t}(w)} \hat{w}_u,
+        \label{eq:feat_R}
+    \end{equation}
+    với $\text{Pending}_{\mathcal{I}_t}(w)$ là tập các nút chưa hoàn tất của workflow $w$ nằm trong cửa sổ $\mathcal{I}_t$ (loại trừ các nhánh \texttt{OR} đã bị cắt tỉa). \textit{Lưu ý giải tích tại chế độ \texttt{Frontier-only}:} Khi một workflow đang mở nhiều nhánh song song trên biên chạy ($|\mathcal{R}_t \cap V_w| \ge 2$), $R(w, t) = \sum_{u \in \mathcal{R}_t \cap V_w} \hat{w}_u > \hat{w}_v = C(v, t)$, do đó $R$ (cấp toàn workflow) và $C$ (cấp từng nút nhánh) vẫn phân tách rõ hai chiều thông tin toàn cục và cục bộ. Riêng trường hợp workflow chỉ có duy nhất 1 nút đơn trên biên, $C$ và $R$ cùng co tự nhiên về $\hat{w}_v$ tạo thành hệ số hiệu dụng $(w_C - w_R)$ trên biến chuẩn hóa và đồng thời được cổng bất định $U$ chiết khấu mượt để nhường quyền ưu tiên cho mỏ neo $P$ và tuổi chờ $W$, không gây bất kỳ suy biến số học nào.
+
+    \item \textbf{6. Thời gian chờ cấp Workflow --- Waiting Time ($W$):} Kế thừa cơ chế lão hóa cấp tác vụ của TOPAS (Eq.~12) \cite{ni2026topas}, thời gian trôi qua cấp workflow của HexAGenT (Eq.~2) \cite{peng2026hexagent} và khóa FIFO cấp chương trình của Continuum \cite{li2027continuum}:
+    \begin{equation}
+        W(w, t) = \frac{t - a_w}{H_{\text{age}}}, \qquad H_{\text{age}} > 0,
+        \label{eq:feat_W}
+    \end{equation}
+    trong đó $a_w$ là thời điểm workflow $w$ đến hệ thống (chốt cứng mốc gốc cấp workflow $\tau_w = a_w$ thay vì thời điểm mở khóa của từng nút con) và $H_{\text{age}}$ là hằng số chuẩn hóa thang thời gian già hóa (lấy bằng trung vị thời gian đường găng cô lập trên tập hiệu chuẩn \textit{Calibration Set}). Đặc trưng $W(w, t)$ bất biến và chính xác tuyệt đối 100\% dưới mọi chế độ $\mathcal{I}_t$.
+\end{enumerate}
+
+\paragraph{Nhóm 3 --- Biến điều biến thích nghi (\textit{Adaptive Meta-State} $U$):}
+\begin{itemize}[leftmargin=1.8em]
+    \item \textbf{7. Độ bất định --- Uncertainty ($U(r, t) \in [0, 1]$):} Không đóng vai trò một biến điểm độc lập trong tập con $\{C, D, P, R, W\}$, mà là tín hiệu điều biến độ tin cậy tổng hợp từ hai nguồn bất định vật lý của workflow tác nhân (trình bày tường minh tại Mục \ref{subsec:meth_uncertainty_formula}).
+\end{itemize}
+
+\paragraph{Nhóm 4 --- Tầng hệ thống trực giao (\textit{Orthogonal System Layer}):}
+\begin{itemize}[leftmargin=1.8em]
+    \item \textbf{8. Trạng thái bộ nhớ đệm --- Cache / KV State:} Dựa trên chứng minh thực nghiệm về tính trực giao giữa quản lý tiền tố KV-cache và lập lịch hàng đợi trong KVFlow (§4--5) \cite{pan2025kvflow}, Helium (Bảng 7) \cite{wadlom2026helium} và FATE (Bảng 3, chênh lệch chỉ $+1.41\%$) \cite{huang2026fate}, đồ án giữ cố định cùng một cơ chế quản lý khối nhớ VRAM KV-cache nền cho toàn bộ các bộ lập lịch nhằm cô lập hoàn toàn hiệu quả của quyết định xếp hạng hàng đợi, đồng thời vẫn đưa tỷ lệ lấp đầy khối KV-cache thực tế vào tín hiệu áp lực phần cứng $\rho_t$.
+\end{itemize}
+
+\subsection{Công thức tường minh của Độ bất định $U(r, t)$ bảo chứng không rò rỉ tương lai}
+\label{subsec:meth_uncertainty_formula}
+
+Độ bất định $U(r, t)$ của một yêu cầu ứng viên $r$ (thuộc nút $v$ của workflow $w$) tại thời điểm $t$ kết hợp hai thành phần độc lập:
+
+\begin{enumerate}[leftmargin=1.8em]
+    \item \textbf{Độ bất định thời gian thực thi công cụ ($U_{\text{time}}(r, t)$):} Kế thừa phương pháp thống kê không tham số phân tầng trực tuyến của Continuum (§4.2) \cite{li2027continuum} và SAGA (§3.3, ngưỡng khởi động lạnh $K=30$) \cite{guo2026saga}, hệ thống duy trì trung bình và độ lệch chuẩn trực tuyến theo thuật toán Welford $O(1)$ cho từng loại công cụ \texttt{tool\_type} từ các cạnh đã thực sự hoàn tất để tính hệ số biến thiên thực nghiệm $\text{CV}_{\text{emp}} = \hat{\sigma}_{\text{tool}} / \hat{\mu}_{\text{tool}}$. Khi một loại công cụ riêng lẻ chưa tích lũy đủ $K = 30$ mẫu hoàn tất ở giai đoạn khởi động lạnh, bộ ước lượng tự động lùi về dùng $\text{CV}_{\text{emp}}$ gộp toàn cục của mọi lời gọi công cụ đã quan sát (và bằng $0$ khi hệ thống chưa phát sinh lời gọi công cụ nào hoàn tất hoặc với tải làm việc thuần LLM có \texttt{tool\_type = "none"}). Với nút $v$ có nhiều cạnh ra mang công cụ khác nhau trong $\mathcal{I}_t$, $\text{CV}_{\text{emp}}(r, t)$ lấy giá trị $\max$ trên các cạnh ra nhìn thấy được (nguyên tắc nút thắt); với nút đích hoặc chế độ $\text{Frontier-only}$ chưa lộ cạnh ra thì lùi về $\text{CV}_{\text{emp}}$ gộp toàn cục trực tuyến. Phép ánh xạ đơn điệu không tham số nén $\text{CV}_{\text{emp}} \in [0, +\infty)$ về $[0, 1)$ là:
+    \begin{equation}
+        U_{\text{time}}(r, t) = \frac{\text{CV}_{\text{emp}}(r, t)}{1 + \text{CV}_{\text{emp}}(r, t)} \in [0, 1).
+        \label{eq:u_time}
+    \end{equation}
+    Biểu thức (\ref{eq:u_time}) không chứa bất kỳ hằng số tùy chỉnh chủ quan nào: $\text{CV}=0 \Rightarrow U_{\text{time}}=0$; $\text{CV}=1 \Rightarrow U_{\text{time}}=0.5$; với đuôi nặng kiểu SWE-Bench ($\text{CV} = 3.84$), $U_{\text{time}} \approx 0.793$.
+
+    \item \textbf{Độ bất định cấu trúc đồ thị và rẽ nhánh động ($U_{\text{struct}}(r, t)$):} Để bảo chứng tuyệt đối \textbf{0\% rò rỉ thông tin tương lai} (\textit{Zero Oracle Leakage}) và đúng miền xác suất của hàm entropy thông tin Shannon:
+    \begin{itemize}[leftmargin=1.4em]
+        \item \textit{Ở chế độ quan sát cấu trúc ($\text{Full}$ hoặc $\text{Partial-}H$ khi biết phân phối nhánh/thử lại của nút $v$):} Tách riêng entropy chuẩn hóa của nhóm cạnh chọn loại trừ \texttt{OR} (nơi $\sum_{u} P_{\text{OR}}(v \to u) = 1$ trên $m_{\text{OR}}(v)$ nhánh con) và entropy nhị phân Bernoulli của vòng lặp thử lại $H_2(p) = -p\log_2 p - (1-p)\log_2(1-p) \in [0, 1]$:
+        \begin{equation}
+            U_{\text{struct}}^{\text{Partial}}(r, t) = \max\!\left(\frac{-\sum_{u} P_{\text{OR}}(v \to u)\log_2 P_{\text{OR}}(v \to u)}{\log_2\!\big(\max\{2,\, m_{\text{OR}}(v)\}\big)},\; H_2\!\big(p_{\text{retry}}(v)\big)\right) \in [0, 1].
+            \label{eq:u_struct_partial}
+        \end{equation}
+        Với nút phân nhánh song song tất định (\texttt{AND-fork}) không có thử lại ($p_{\text{retry}}=0$), cả hai thành phần đều bằng $0 \Rightarrow U_{\text{struct}} = 0$.
+        \item \textit{Ở chế độ chỉ thấy biên chạy ($\text{Frontier-only}$, không biết tổng số nút $N$ của workflow):} Tuyệt đối không dùng tỷ số $k/N_{\text{true}}$ (vì $N_{\text{true}}$ chưa biết). Thay vào đó, gọi $k$ là số nút đã lộ/hoàn thành của workflow $w$; hệ thống ước lượng trực tuyến \textbf{xác suất sống sót có điều kiện} (\textit{empirical survival probability}) từ tập lịch sử các workflow đã kết thúc hoàn toàn, kèm khóa biên mẫu nhỏ chống chia $0/0$:
+        \begin{equation}
+            U_{\text{struct}}^{\text{Frontier}}(w, t) =
+            \begin{cases}
+                \widehat{\mathbb{P}}(N > k \mid N \ge k) = \dfrac{\text{count}(N > k)}{\text{count}(N \ge k)}, & \text{nếu } \text{count}(N \ge k) \ge 5, \\[10pt]
+                1.0, & \text{nếu } \text{count}(N \ge k) < 5 \text{ (khởi động lạnh / vùng đuôi mới)}.
+            \end{cases}
+            \label{eq:u_struct_frontier}
+        \end{equation}
+    \end{itemize}
+\end{enumerate}
+
+Hai thành phần trên được tổng hợp theo \textbf{toán tử nút thắt cực đại} (\textit{bottleneck interaction}):
+\begin{equation}
+    U(r, t) = \max\Big(U_{\text{time}}(r, t),\; U_{\text{struct}}(r, t)\Big) \in [0, 1].
+    \label{eq:u_total}
+\end{equation}
+Toán tử $\max$ phản ánh đúng bản chất vật lý: một dự phóng đường găng tương lai chỉ thực sự đáng tin cậy khi \textit{cả} cấu trúc nhánh phía sau \textit{lẫn} thời gian chờ công cụ trên cạnh đều ổn định; chỉ cần một trong hai nguồn bất định tăng cao, cổng thích nghi phải lập tức được kích hoạt mà không bị pha loãng như phép lấy trung bình cộng.
+
+\subsection{Chuẩn hóa không thứ nguyên trong hàng đợi và đảo chiều $P$ theo hệ số có nhớ $\eta$}
+\label{subsec:meth_intra_queue_norm}
+
+Tại mỗi thời điểm lập lịch $t$ có $|\mathcal{R}_t| \ge 2$ yêu cầu đang chờ, mỗi biến thô $X \in \{C, D, P, R\}$ được quy đổi về thang không thứ nguyên $[0, 1]$ ngay trên tập ứng viên hiện tại $\mathcal{R}_t$ (theo tinh thần chuẩn hóa có chặn của SAGA Eq.~2--3 \cite{guo2026saga}):
+\begin{equation}
+    \widetilde{X}(r, t) = \frac{X(r, t) - \min_{r' \in \mathcal{R}_t} X(r', t)}{\max_{r' \in \mathcal{R}_t} X(r', t) - \min_{r' \in \mathcal{R}_t} X(r', t) + \epsilon}, \qquad \epsilon = 10^{-9},
+    \label{eq:minmax_norm}
+\end{equation}
+với quy ước nếu mọi yêu cầu trong $\mathcal{R}_t$ có cùng giá trị $X$ thì gán $\widetilde{X}(r, t) = 0.5$. Tiếp theo, hai biến toàn cục $R$ và $P$ được định hướng đồng nhất theo chiều ``giá trị càng gần $1$ càng ưu tiên chạy trước'':
+\begin{itemize}[leftmargin=1.8em]
+    \item \textbf{Định hướng việc ngắn cho $R$:} $\widetilde{R}_{\text{short}}(r, t) = 1 - \widetilde{R}(r, t) \in [0, 1]$ (giá trị gần $1$ ứng với workflow còn ít khối lượng GPU nhất theo nguyên lý SRPT).
+    \item \textbf{Định hướng thích nghi cho $P$ theo hệ số có nhớ $\eta$ có vùng chết (\textit{dead-zone}):} Hệ thống theo dõi trực tuyến hệ số tương quan thực nghiệm $\hat{\eta}_{\text{emp}} = -\text{Corr}(k, N - k)$ trên các workflow đã hoàn tất của từng họ nguồn dữ liệu (\texttt{source\_family}) \cite{li2027continuum}:
+    \begin{equation}
+        \widetilde{P}_{\eta}(r, t) =
+        \begin{cases}
+            1 - \widetilde{P}(r, t), & \text{nếu họ workflow đã có } \ge 30 \text{ mẫu hoàn tất và } \hat{\eta}_{\text{emp}} < -0.05, \\[4pt]
+            \widetilde{P}(r, t), & \text{trong các trường hợp còn lại}.
+        \end{cases}
+        \label{eq:p_eta_deadzone}
+    \end{equation}
+    Ngưỡng vùng chết $-0.05$ cùng điều kiện $\ge 30$ mẫu ngăn chặn hoàn toàn hiện tượng lật chiều ưu tiên giả tạo do nhiễu mẫu nhỏ quanh $\eta \approx 0$, đồng thời tự động chuyển sang hành vi kiểu LAS (\textit{ưu tiên luồng mới tiêu tốn ít dịch vụ}) khi phát hiện tải làm việc có đuôi bước rất nặng ($\eta < -0.05$).
+\end{itemize}
+
+\section{Kiến trúc Giải thuật Lập lịch Thích nghi Họ 2}
+\label{sec:meth_family2_scheduler}
+
+Sau khi đối chiếu bốn họ kiến trúc ứng viên --- gồm Họ 1 (tổng tuyến tính cố định), Họ 2 (chính sách tham số có cấu trúc nhân--cộng kết hợp RART, mượn khung xếp hạng chỉ số vô hướng $O(1)$ của SOAP/Gittins \cite{scully2020soap,scully2021gittins} và già hóa logarit của TOPAS \cite{ni2026topas}), Họ 3 (mạng nơ-ron hộp đen kiểu Decima \cite{mao2019decima}) và Họ 4 (hàng đợi đa mức không nhìn trước kiểu Autellix \cite{luo2025autellix}) --- đồ án chốt \textbf{Họ 2} làm giải thuật đề xuất chính vì đảm bảo đồng thời ba phẩm chất: diễn giải toán học minh bạch 100\%, độ phức tạp tính điểm $O(1)$ cho mỗi ứng viên trong hàng đợi, và gắn kết trực tiếp với trạng thái phần cứng GPU.
+
+\subsection{Công thức điểm ưu tiên tổng quát và phản hồi áp lực phần cứng HPC $\rho_t$}
+
+Tại thời điểm lập lịch $t$ trên một replica GPU, trước tiên bộ lập lịch đọc trực tiếp hai chỉ số trạng thái vật lý từ bộ quản lý khối nhớ (\texttt{MemoryPlanner}) và bộ ghép mẻ (\texttt{ReplicaScheduler}) của GPU để tính \textbf{tín hiệu áp lực phần cứng HPC tức thời} $\rho_t \in [0, 1]$:
+\begin{equation}
+    \rho_t = \max\!\left(\frac{N_{\text{alloc\_blocks}}(t)}{N_{\text{total\_blocks}}},\; \min\!\left(1.0,\; \frac{N_{\text{pending\_tokens}}(t)}{B_{\text{chunk}} \cdot \kappa_{\text{ref}}}\right)\right) \in [0, 1],
+    \label{eq:hpc_rho_t}
+\end{equation}
+trong đó $N_{\text{alloc\_blocks}}(t)/N_{\text{total\_blocks}}$ là tỷ lệ khối bộ nhớ VRAM KV-cache đang bị chiếm giữ (quyết định trực tiếp nguy cơ tràn VRAM gây \textit{preemption}), $N_{\text{pending\_tokens}}(t)$ là tổng số token đang chờ nạp vào mẻ, $B_{\text{chunk}}$ là kích thước khúc tiền nạp (\texttt{chunk\_size}) và $\kappa_{\text{ref}} = 4$ là hằng số tham chiếu tương ứng bốn chu kỳ tiền nạp đầy liên tiếp.
+
+Điểm ưu tiên $\text{Score}(r, t)$ của mỗi yêu cầu sẵn sàng $r \in \mathcal{R}_t$ (thuộc nút $v$ của workflow $w$) được xác định bởi:
+\begin{equation}
+    \text{Score}(r, t) = g_W\!\big(W(w, t)\big) \times \Phi_+\!\big(r, t;\; U(r, t), \rho_t\big),
+    \label{eq:family2_master}
+\end{equation}
+với các thành phần cấu thành như sau:
+\begin{enumerate}[leftmargin=1.8em]
+    \item \textbf{Hệ số già hóa logarit dạng nhân cấp workflow ($g_W$, kế thừa TOPAS Eq.~12 \cite{ni2026topas}):}
+    \begin{equation}
+        g_W\!\big(W(w, t)\big) = 1 + \theta_W \cdot \ln\!\big(1 + W(w, t)\big), \qquad \theta_W \ge 0.
+        \label{eq:log_aging}
+    \end{equation}
+    Vì $W(w, t) \ge 0$ và $\theta_W \ge 0$, ta luôn có $g_W \ge 1$. Khi đặc trưng $W$ bị tắt trong thí nghiệm lược bỏ, đặt $\theta_W = 0$ sẽ đưa $g_W \equiv 1$ về đúng phần tử đơn vị trung tính của phép nhân.
+
+    \item \textbf{Hàm điểm lõi có điều biến tải $\rho_t$ và cổng chiết khấu bất định $U$ ($\Phi$):}
+    \begin{equation}
+        \Phi(r, t;\; U, \rho_t) = w_C(U, \rho_t)\,\widetilde{C}(r, t) + w_D(U, \rho_t)\,\widetilde{D}(r, t) + w_P(\rho_t)\,\widetilde{P}_{\eta}(r, t) + w_R(U, \rho_t)\,\widetilde{R}_{\text{short}}(r, t).
+        \label{eq:core_phi}
+    \end{equation}
+    Trọng số cơ sở theo tải hệ thống được điều biến bằng \textbf{phép nội suy lồi} (\textit{convex interpolation}) giữa hai chế độ tải thấp ($w_j^{\text{low}} \ge 0$) và tải cao ($w_j^{\text{high}} \ge 0$) cho mọi biến đang bật $j \in S \cap \{C, D, P, R\}$:
+    \begin{equation}
+        w_{j, 0}(\rho_t) = (1 - \rho_t)\, w_j^{\text{low}} + \rho_t\, w_j^{\text{high}} \ge 0, \qquad \forall \rho_t \in [0, 1].
+        \label{eq:convex_rho}
+    \end{equation}
+    Phép nội suy lồi (\ref{eq:convex_rho}) có ưu điểm đại số vượt trội so với phép cộng độ dốc tuyến tính $w_0 + \gamma \rho_t$ (vốn có thể nhận giá trị âm khi $\gamma < 0$): vì $\rho_t \in [0, 1]$ và hai đầu mút $w_j^{\text{low}}, w_j^{\text{high}} \ge 0$, trọng số $w_{j, 0}(\rho_t)$ \textbf{bảo chứng không âm tuyệt đối} trên toàn miền vận hành mà vẫn cho phép một đặc trưng tăng trọng số ($\text{high} > \text{low}$) hoặc giảm trọng số ($\text{high} < \text{low}$) khi VRAM tiến sát ngưỡng bão hòa.
+
+    \item \textbf{Cổng chiết khấu tránh rủi ro theo độ bất định (\textit{Risk-Averse Uncertainty Gate}):} Áp dụng riêng lên ba biến dự phóng tương lai $k \in \{C, D, R\}$, trong khi giữ nguyên trọng số $w_P(\rho_t) = w_{P,0}(\rho_t)$ cho biến quá khứ chắc chắn $P$:
+    \begin{equation}
+        w_k(U, \rho_t) = w_{k, 0}(\rho_t) \cdot \exp\!\big(-\lambda_k \, U(r, t)\big), \qquad \lambda_k \ge 0, \; k \in \{C, D, R\}.
+        \label{eq:u_discount}
+    \end{equation}
+\end{enumerate}
+
+\subsection{Cơ sở vật lý và đại số của cơ chế Chiết khấu Tránh Rủi ro}
+\label{subsec:meth_risk_averse_rationale}
+
+Trong biểu thức (\ref{eq:u_discount}), các trọng số $w_k(U, \rho_t)$ được nhân trực tiếp với $\exp(-\lambda_k U(r, t))$ mà \textit{không} chia tái chuẩn hóa tổng trọng số về $1$. Quyết định thiết kế này tạo ra hiệu ứng \textbf{Chiết khấu Tránh Rủi ro} (\textit{Risk-Averse Discounting}): giữa hai ứng viên có vector đặc trưng chuẩn hóa tương đương nhưng một ứng viên có độ bất định cao hơn, ứng viên bất định hơn sẽ nhận điểm lõi $\Phi$ thấp hơn. Khác với bài toán chỉ số Gittins trên hàng đợi đơn máy $M/G/1$ cổ điển \cite{scully2021gittins} --- nơi việc bất định đôi khi được ưu tiên ``chạy thử mồi ngắn'' nhờ giả định \textit{ngắt quãng miễn phí không tốn bộ nhớ} (\textit{zero-cost preemption}) và chỉ tối ưu kỳ vọng trung bình --- môi trường phục vụ workflow LLM trên GPU chịu ba quy luật vật lý và đại số hoàn toàn khác biệt khiến chiết khấu tránh rủi ro giúp giảm đồng thời cả $\text{Mean WCT}$ lẫn $\text{P95 WCT}$:
+
+\begin{enumerate}[leftmargin=1.8em]
+    \item \textbf{Ngăn chặn hiện tượng ``luồng dài chưa lộ giả dạng luồng ngắn'' (\textit{False-Short Masquerading}):} Dưới chế độ tiết lộ dần ($\text{Frontier-only}$ hoặc $\text{Partial-}H$), một workflow dài 50 bước khi vừa mới đến hệ thống chỉ lộ diện 1--2 nút đầu tiên, khiến khối lượng việc còn lại quan sát được của nó cực nhỏ ($\widetilde{R}_{\text{short}} \approx 1.0$). Nếu không bị chiết khấu bởi $\exp(-\lambda_R U)$ (khi ấy $U_{\text{struct}} \to 1.0$), bộ lập lịch tham lam theo SRPT sẽ lầm tưởng đây là tác vụ siêu ngắn và liên tục cho các luồng mới vào chen ngang, làm nghẽn các workflow thực sự đã đi được chặng dài và sắp giải phóng xong tài nguyên.
+    \item \textbf{Bảo vệ bể bộ nhớ VRAM KV-Cache trước độ trễ công cụ đuôi nặng:} Trên GPU thực thi ghép mẻ liên tục, việc đẩy sớm các workflow đang bước vào vùng gọi công cụ có độ biến thiên cực đoan ($U_{\text{time}}$ cao, như SWE-Bench với $\text{CV} = 3.84$ \cite{li2027continuum}) hoặc dễ sinh thêm nhánh song song sẽ làm gia tăng số phiên giở dang đồng thời giữ khối nhớ hoặc gây thu hồi (\textit{preemption}) dây chuyền, đẩy vọt độ trễ đuôi P95/P99.
+    \item \textbf{An toàn đại số và khả năng lùi mượt về tuổi chờ cấp workflow:} Nếu chia chuẩn hóa cho tổng trọng số $\sum_{j \in S} w_j$, thì trên bất kỳ tập con nào không chứa $P$ (hoặc khi dùng chung hệ số suy giảm), thừa số $\exp(-\lambda U)$ ở tử số và mẫu số sẽ tự triệt tiêu hoàn toàn (hoặc gây lỗi chia $0/0$ khi trọng số tiến về $0$). Không tái chuẩn hóa giúp phép chiết khấu hoạt động nhất quán trên mọi tập con $S$, đồng thời khi toàn hệ thống ở trạng thái mù thông tin khởi động lạnh ($U = 1$), $\Phi$ co nhẹ về hằng số nền $\epsilon_0$ để nhường quyền điều phối một cách mượt mà cho hệ số tuổi chờ $g_W(W(w, t))$ (tương đương chính sách công bằng \textit{Workflow-level FCFS}).
+\end{enumerate}
+
+Đặc biệt, cấu trúc tham số của Phương trình (\ref{eq:convex_rho})--(\ref{eq:u_discount}) cung cấp sẵn \textbf{hai công tắc độc lập} để thực hiện thí nghiệm tách thành phần $2 \times 2$ (tại Bước 4 của Chương \ref{chap:evaluation}): (i) khóa $\lambda_k = 0 \Rightarrow \exp(0) = 1$ để tắt riêng cổng bất định $U$; và (ii) khóa $w_j^{\text{low}} = w_j^{\text{high}}$ để tắt riêng phản hồi tải phần cứng $\rho_t$. Khi khóa đồng thời cả hai công tắc, giải thuật thu về đúng phiên bản trọng số tĩnh (\textit{Static-Weight}).
+
+\subsection{Khóa dương toán học (Positivity Guard) chống đảo chiều già hóa}
+\label{subsec:meth_positivity_guard}
+
+Một kiểm định đạo hàm bắt buộc khi ghép hệ số già hóa dạng nhân $g_W$ với hàm điểm lõi $\Phi$ là dấu của $\Phi$. Giả sử $\Phi(r, t) < 0$; khi đó vì $\frac{\partial g_W}{\partial W} = \frac{\theta_W}{1 + W} > 0$ (với $\theta_W > 0$), đạo hàm riêng của điểm tổng theo tuổi chờ sẽ bị âm:
+\[
+\Phi(r, t) < 0 \implies \frac{\partial}{\partial W}\Big(g_W(W) \cdot \Phi(r, t)\Big) = \frac{\theta_W}{1 + W}\,\Phi(r, t) < 0,
+\]
+nghĩa là một workflow chờ càng lâu trong hàng đợi sẽ có điểm càng âm hơn và càng bị đẩy xuống đáy hàng đợi --- \textbf{đảo ngược hoàn toàn mục đích chống bỏ đói}! Để triệt tiêu vĩnh viễn hiệu ứng phụ này, hàm lõi luôn đi qua bộ \textbf{Khóa dương} (\textit{Positivity Guard}) $\Phi_+$ với hằng số nền dương nhỏ $\epsilon_0 = 0.05 > 0$:
+\begin{equation}
+    \Phi_+(r, t;\; U, \rho_t) =
+    \begin{cases}
+        \epsilon_0 + \Phi(r, t;\; U, \rho_t), & \text{chế độ chuẩn } (w_j^{\text{low}}, w_j^{\text{high}} \ge 0 \implies \Phi \ge 0), \\[6pt]
+        \Phi(r, t;\; U, \rho_t) - \min\limits_{r' \in \mathcal{R}_t}\Phi(r', t;\; U, \rho_t) + \epsilon_0, & \text{chế độ mở rộng nếu dò } w \in \mathbb{R}.
+    \end{cases}
+    \label{eq:positivity_guard}
+\end{equation}
+Trong cả hai trường hợp, $\Phi_+(r, t) \ge \epsilon_0 > 0$ đúng với mọi $r \in \mathcal{R}_t$, bảo chứng toán học tuyệt đối $\frac{\partial\,\text{Score}(r, t)}{\partial W(w, t)} > 0$ mà vẫn giữ nguyên 100\% thứ tự xếp hạng tương đối của $\Phi$ khi cùng tuổi chờ. Thuật toán \ref{alg:family2_scheduler} trình bày trọn vẹn quy trình sắp xếp hàng đợi tại mỗi replica GPU.
+
+\begin{algorithm}[htbp]
+\caption{Giải thuật Lập lịch Hàng đợi Thích nghi Họ 2 tại từng Replica GPU}
+\label{alg:family2_scheduler}
+\begin{algorithmic}[1]
+\Require Hàng đợi yêu cầu sẵn sàng $\mathcal{R}_t$ tại thời điểm $t$; góc nhìn thông tin $\mathcal{I}_t$; tập đặc trưng đang bật $S \subseteq \{C, D, P, R, W\}$; bộ tham số $\boldsymbol{\theta} = \{w_j^{\text{low}}, w_j^{\text{high}}, \lambda_k, \theta_W\}$; hằng số $H_{\text{age}}, \epsilon_0 = 0.05, \kappa_{\text{ref}} = 4$.
+\Ensure Hàng đợi $\mathcal{R}_t$ đã sắp xếp theo thứ tự giảm dần của $\text{Score}(r, t)$.
+\If{$|\mathcal{R}_t| \le 1$}
+    \State \Return $\mathcal{R}_t$ \Comment{Không tốn chi phí xếp hạng khi hàng đợi có $\le 1$ yêu cầu}
+\EndIf
+\State Đọc trạng thái phần cứng cục bộ của replica và tính $\rho_t \in [0, 1]$ theo Phương trình (\ref{eq:hpc_rho_t}).
+\ForAll{$r \in \mathcal{R}_t$ (thuộc nút $v$ của workflow $w$)}
+    \State Trích xuất các đặc trưng đang bật trong $S$ dưới góc nhìn $\mathcal{I}_t$ theo các Phương trình (\ref{eq:feat_C})--(\ref{eq:feat_W}).
+    \State Tính độ bất định $U(r, t) = \max(U_{\text{time}}(r, t), U_{\text{struct}}(r, t)) \in [0, 1]$ theo Phương trình (\ref{eq:u_total}).
+\EndFor
+\State Chuẩn hóa $\widetilde{C}, \widetilde{D}, \widetilde{P}_{\eta}, \widetilde{R}_{\text{short}} \in [0, 1]$ trên $\mathcal{R}_t$ theo Phương trình (\ref{eq:minmax_norm}) và (\ref{eq:p_eta_deadzone}).
+\ForAll{$r \in \mathcal{R}_t$}
+    \State Tính trọng số nội suy lồi $w_{j,0}(\rho_t)$ theo (\ref{eq:convex_rho}) và chiết khấu $w_k(U, \rho_t)$ theo (\ref{eq:u_discount}).
+    \State Tính điểm lõi có khóa dương $\Phi_+(r, t) = \epsilon_0 + \Phi(r, t; U, \rho_t) > 0$ theo (\ref{eq:core_phi}) và (\ref{eq:positivity_guard}).
+    \State Tính hệ số già hóa $g_W(W(w, t)) = 1 + \theta_W \ln(1 + W(w, t))$ theo (\ref{eq:log_aging}) ($\theta_W = 0$ nếu $W \notin S$).
+    \State $\text{Score}(r, t) \gets g_W(W(w, t)) \times \Phi_+(r, t)$.
+\EndFor
+\State Sắp xếp ổn định (\textit{stable sort}, phá hòa theo thứ tự đến FIFO) tập $\mathcal{R}_t$ giảm dần theo $\text{Score}(r, t)$.
+\State \Return $\mathcal{R}_t$
+\end{algorithmic}
+\end{algorithm}
+
+\section{Giao thức RART và Chiến lược Khóa Phản biện Hai Lớp}
+\label{sec:meth_rart_defense}
+
+\subsection{Giao thức lược bỏ và tối ưu lại tham số RART (Remove And Re-tune)}
+Để loại bỏ hoàn toàn Cạm bẫy 2 (\textit{Weight-Coupling Confounding}) theo chuẩn mực ROAR \cite{hooker2019roar}, đồ án thiết lập giao thức \textbf{RART}:
+\begin{enumerate}[leftmargin=1.8em]
+    \item \textbf{Phân tách cứng tập Hiệu chuẩn (\textit{Calibration Set}) và tập Kiểm thử Độc lập (\textit{Unseen Test Set}):} Với mỗi cấu hình tập con đặc trưng $S \subseteq \{C, D, P, R, W\}$ (hoặc mỗi cấu hình bật/tắt cơ chế thích nghi ở Bước 4), bộ tối ưu hóa hộp đen (\textit{Bayesian Optimization / Optuna TPE}) chỉ được phép chạy trên tập \textit{Calibration} với cùng một ngân sách lượt thử công bằng để tìm vector tham số tối ưu riêng $\boldsymbol{\theta}^*(S) = \arg\min_{\boldsymbol{\theta}} \mathcal{L}_{\text{calib}}(S; \boldsymbol{\theta})$. Sau đó, $\boldsymbol{\theta}^*(S)$ bị khóa cứng hoàn toàn để đưa sang đánh giá một lần duy nhất trên tập \textit{Unseen Test} (khác mầm ngẫu nhiên, khác tệp đồ thị và khác khung ngày lưu lượng).
+    \item \textbf{Hàm mục tiêu chuẩn hóa trung bình hình học đa kịch bản:} Kế thừa chuẩn tổng hợp không thiên vị quy mô của FATE (Phụ lục C.2) \cite{huang2026fate}, trên $M$ kịch bản hiệu chuẩn, hàm tổn thất cần cực tiểu hóa cân bằng giữa tốc độ hoàn thành trung bình và độ trễ đuôi phân vị thứ 95 (P95, được chọn thay vì P99 trong vòng lặp tối ưu vì phương sai mẫu nhỏ hơn giúp thuật toán hội tụ ổn định, trong khi kết quả kiểm thử vẫn báo cáo đầy đủ cả Mean, P95 và P99):
+    \begin{equation}
+        \mathcal{L}(S) = \underbrace{\left(\prod_{m=1}^{M} \frac{\text{MeanWCT}_m(S)}{\text{MeanWCT}_m(\text{FIFO})}\right)^{1/M}}_{\text{NormMeanWCT}(S)} + \;\lambda \cdot \underbrace{\left(\prod_{m=1}^{M} \frac{\text{P95WCT}_m(S)}{\text{P95WCT}_m(\text{FIFO})}\right)^{1/M}}_{\text{NormP95WCT}(S)},
+        \label{eq:rart_objective}
+    \end{equation}
+    với hệ số cân bằng mặc định $\lambda = 1.0$ (khi đó mốc cơ sở FIFO luôn có $\mathcal{L}(\text{FIFO}) = 1 + \lambda = 2.0$).
+    \item \textbf{Tiêu chuẩn thu hồi lợi ích gần tối thiểu (\textit{Near-Minimal Gain Retention}) và tìm kiếm hai chiều:} Tỷ lệ lợi ích thu hồi của một tập con $S$ so với tập tham chiếu đầy đủ 5 biến $\text{Full} = \{C, D, P, R, W\}$ trên tập hiệu chuẩn được định nghĩa tường minh là:
+    \begin{equation}
+        \text{GainRetention}(S) = \frac{\mathcal{L}(\text{FIFO}) - \mathcal{L}(S)}{\mathcal{L}(\text{FIFO}) - \mathcal{L}(\text{Full})}.
+        \label{eq:gain_retention}
+    \end{equation}
+    Thay vì chỉ thêm dần một chiều (\textit{Forward Selection}) vốn có rủi ro bỏ sót cặp đặc trưng cộng hưởng (hai biến đứng lẻ đều yếu nhưng đi chung lại mạnh), giao thức Bước 2 kết hợp \textbf{kiểm chứng hai chiều}: (i) đánh giá đủ $5/5$ tập đơn biến $\{X\}$ (chỉ cần đúng 1 lượt mô phỏng tất định cho mỗi biến đơn vì hàm điểm đơn điệu tăng nghiêm ngặt với mọi trọng số dương), (ii) đánh giá đủ $5/5$ tập 4 biến bỏ một (\textit{Leave-One-Out}: $\text{Full} \setminus \{X\}$) để bắt mọi tương tác cặp bị đứt gãy khi rút bớt một phần tử, và (iii) thực hiện chọn tiến tham lam theo kích thước $k = 1 \dots 5$ để chốt tập nhỏ nhất đạt ngưỡng điểm gãy thực dụng $\text{GainRetention}(S) \ge 0.95$ (dung sai $< 5\%$), đồng thời báo cáo trọn vẹn đường cong thu hồi qua các mốc độ nhạy $90\%$, $95\%$ và $98\%$.
+\end{enumerate}
+
+\subsection{Chiến lược khóa phản biện hai lớp (Defense-in-Depth Validation)}
+Nhằm bảo chứng kết luận về tập trạng thái tối thiểu $S_{\min}$ không bị phụ thuộc chủ quan vào cách chọn công thức đại diện hay dạng hàm tham số Họ 2, phương pháp luận tích hợp hai lớp kiểm chứng độc lập:
+\begin{itemize}[leftmargin=1.8em]
+    \item \textbf{Lớp khóa phản biện 1 --- Kiểm thử độ nhạy định nghĩa (\textit{Operationalization Swap Test}):} Thực hiện các lượt chạy RART hoán đổi cục bộ trên hai đặc trưng có nhiều công thức cạnh tranh nhất trong tài liệu khảo sát: (1) hoán đổi $C$ chuẩn tắc (\textit{Weighted Upward Rank}) với độ sâu không trọng số (\texttt{C\_depth} của Helium \cite{wadlom2026helium}) và độ dự trữ toàn phần (\texttt{C\_float} của CPM \cite{kelley1959cpm}); (2) hoán đổi $W$ chuẩn tắc (già hóa logarit nhân cấp workflow) với thời gian chờ cục bộ từng bước gọi (\texttt{W\_call\_wait}) và phép cộng tuyến tính cổ điển (\texttt{W\_linear\_add}).
+    \item \textbf{Lớp khóa phản biện 2 --- Kiểm chứng chéo lớp mô hình phi tuyến (\textit{Model-Class Robustness Cross-Check}) và độ nhạy Pareto:} Thay thế công thức Họ 2 bằng một mạng nơ-ron truyền thẳng hai lớp siêu gọn (\textit{Tiny MLP} với chiều ẩn $H=4$, tối ưu trực tiếp bằng thuật toán tiến hóa ma trận hiệp phương sai \textbf{CMA-ES}) trên cùng đầu vào chuẩn hóa và cùng hàm mục tiêu $\mathcal{L}(S)$, kết hợp quét thêm hai cực mục tiêu Pareto là thiên về trung bình ($\lambda = 0.0$) và thiên về bảo vệ đuôi ($\lambda = 3.0$).
+\end{itemize}
+
+Khung mô hình hóa trạng thái, giải thuật Họ 2 và giao thức RART được xác lập tại Chương \ref{chap:methodology} đặt ra yêu cầu trực tiếp cho tầng hiện thực kỹ thuật: hệ thống cần một bộ dữ liệu workflow chuẩn hóa không rò rỉ thông tin và một bộ mô phỏng phần cứng GPU đủ chi tiết để đo lường chính xác $\rho_t$, độ trễ ghép mẻ liên tục cũng như chi phí ra quyết định. Toàn bộ thiết kế dữ liệu và hạ tầng mô phỏng này được trình bày tại Chương \ref{chap:dataset_simulator}.

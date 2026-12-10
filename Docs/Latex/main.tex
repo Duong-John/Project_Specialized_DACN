@@ -1,0 +1,105 @@
+% =============================================================================
+% BÁO CÁO ĐỒ ÁN CHUYÊN NGÀNH (SPECIALIZED PROJECT REPORT)
+% Trường Đại học Bách Khoa - ĐHQG-HCM (HCMUT)
+% Khoa Khoa học và Kỹ thuật Máy tính
+% =============================================================================
+\documentclass[12pt,a4paper,oneside]{report}
+
+% --- Hỗ trợ tiếng Việt chuẩn (tương thích cả pdflatex và Overleaf) ---
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\usepackage[vietnamese]{babel}
+
+% --- Căn lề chuẩn luận văn/đồ án HCMUT ---
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=3.0cm,right=2.0cm,headheight=15pt]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+% --- Toán học và Định lý ---
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+
+% --- Bảng biểu, Danh sách và Đa cột ---
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{enumitem}
+
+% --- Đồ họa, Sơ đồ TikZ và Màu sắc ---
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds}
+
+% --- Mã giả thuật toán và Khối mã nguồn ---
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{listings}
+
+% --- Tiêu đề đầu trang / chân trang ---
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textit{Đồ án Chuyên ngành --- Khoa KH\&KT Máy tính, ĐHBK ĐHQG-HCM}}
+\fancyhead[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% --- Liên kết siêu văn bản ---
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=teal!70!black,urlcolor=blue!70!black]{hyperref}
+
+% --- Việt hóa nhãn thuật toán và mã nguồn ---
+\makeatletter
+\renewcommand{\ALG@name}{Thuật toán}
+\makeatother
+\algrenewcommand\algorithmicrequire{\textbf{Đầu vào:}}
+\algrenewcommand\algorithmicensure{\textbf{Đầu ra:}}
+
+% --- Cấu hình hiển thị mã JSON / Bash ---
+\definecolor{codebg}{RGB}{247,248,250}
+\definecolor{codeframe}{RGB}{210,215,222}
+\lstset{
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    frame=single,
+    rulecolor=\color{codeframe},
+    showstringspaces=false,
+    tabsize=2,
+    keepspaces=true
+}
+
+% --- Cột bảng căn trái tự xuống dòng ---
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+% =============================================================================
+\begin{document}
+
+% --- Phần đầu báo cáo (Trang bìa, Tóm tắt, Ký hiệu, Mục lục) ---
+\pagenumbering{roman}
+\input{chapters/frontmatter}
+
+% --- Nội dung chính (6 Chương) ---
+\clearpage
+\pagenumbering{arabic}
+\input{chapters/chapter1_introduction}
+\input{chapters/chapter2_related_work}
+\input{chapters/chapter3_methodology}
+\input{chapters/chapter4_dataset_simulator}
+\input{chapters/chapter5_evaluation}
+\input{chapters/chapter6_conclusion}
+
+% --- Tài liệu tham khảo ---
+\clearpage
+\bibliographystyle{plain}
+\bibliography{references}
+
+% --- Phụ lục ---
+\clearpage
+\appendix
+\input{chapters/appendix}
+
+\end{document}
