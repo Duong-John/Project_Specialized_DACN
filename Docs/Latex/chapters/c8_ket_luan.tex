@@ -1,0 +1,86 @@
+% =============================================================================
+% CHƯƠNG 8: KẾT LUẬN
+% =============================================================================
+\chapter{Kết luận}
+\label{chap:conclusion}
+
+Chương này khép lại báo cáo bằng cách trả lời lần lượt các câu hỏi nghiên cứu ở Mục \ref{sec:intro_rq_hypotheses}, dựa trên kết quả của Chương \ref{chap:evaluation}. Sau đó chương nêu các giới hạn của nghiên cứu và tóm tắt hướng phát triển; phần chi tiết của hướng phát triển nằm ở Chương \ref{chap:plan}.
+
+\section{Kết quả đạt được theo từng câu hỏi nghiên cứu}
+\label{sec:conc_summary}
+
+Bảng \ref{tab:conc_rq_answers} tóm tắt câu trả lời cho từng câu hỏi và giả thuyết. Các đoạn dưới đây giải thích từng câu trả lời.
+
+\begin{table}[H]
+\centering
+\caption{Tóm tắt câu trả lời cho các câu hỏi nghiên cứu và trạng thái các giả thuyết.}
+\label{tab:conc_rq_answers}
+\footnotesize
+\begin{tabularx}{\textwidth}{P{1.2cm} Y P{2.0cm} P{2.4cm}}
+\toprule
+\textbf{Câu hỏi} & \textbf{Trả lời ngắn} & \textbf{Bằng chứng} & \textbf{Giả thuyết} \\
+\midrule
+RQ1 & $W$, $R$, $C$ tương quan dương mạnh nhất với WCT; $P$ thể hiện nghịch lý Simpson; tương quan của $W$ một phần do định nghĩa. & Bước 1.5 & Không gắn \\
+RQ2 & Không. Dưới đồ thị đầy đủ, một đặc trưng không cần nhìn tương lai ($P$ hoặc $W$) đạt kết quả gần bằng tập 5 đặc trưng. & Bước 1, 2 & H1 được ủng hộ \\
+RQ3 & $\{P\}$ thu hồi $101.0\%$, $\{W\}$ thu hồi $99.3\%$ lợi ích (tập hiệu chuẩn); tập tối thiểu ở ngưỡng $95\%$ không duy nhất. & Bước 2, 4 & H2 được ủng hộ \\
+RQ4 & Các chính sách Họ 2 giữ $\mathcal{L}$ trong khoảng $1.70$--$1.73$ qua 6 chế độ; HEFT biến động mạnh nhất. & Bước 3 & Không gắn \\
+RQ5 & [Chờ bổ sung] (cần kết quả Bước 4.1). Bước 3 không cho thấy lợi ích của điều biến so với trọng số tĩnh; thí nghiệm tách riêng $U$ và $\rho_t$ chưa có kết quả. & Bước 3; Bước 4.1 [Chờ bổ sung] & H3 không được ủng hộ ở Bước 3; H4: [Chờ bổ sung] \\
+RQ6 & Dưới \texttt{Partial-H1}, chi phí không đệm $9.2$--$12.1\,\mu$s/yêu cầu, gần như không đổi theo kích thước đồ thị; dưới \texttt{Full}, tăng tới $71.9\,\mu$s khi $v = 64$. & Cổng kiểm định & H5 được ủng hộ sơ bộ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Câu hỏi chính 1: Bộ lập lịch đề xuất có tốt hơn các phương pháp hiện có không?} Có, khi so với các phương pháp đối chứng đã thử. Họ 2 với năm đặc trưng, tối ưu bằng RART, đạt $\mathcal{L} = 1.7040$ so với $2.0000$ của FIFO, tức thời gian hoàn thành trung bình giảm $16.0\%$ và P95 giảm $13.6\%$ theo trung bình hình học (Wilcoxon $p = 3.5 \times 10^{-13}$). Nó cũng tốt hơn SJF, Req-Priority, Autellix và HEFT với $p \le 4.2 \times 10^{-12}$. Lợi ích tăng khi mẻ đầy hơn: $\mathcal{L}$ là $1.9319$, $1.7594$ và $1.4104$ ở ba mức tải danh nghĩa $0.4$, $0.7$ và $0.9$. Kết quả này ủng hộ H1.
+
+Tuy nhiên, phần điều chỉnh trọng số theo $U$ và $\rho_t$ chưa cho thấy lợi ích. Ở Bước 3, bản có điều chỉnh không khác biệt có ý nghĩa so với bản trọng số cố định tối ưu trên đồ thị đầy đủ ở 5 trong 6 chế độ, và kém bản trọng số cố định tối ưu dưới quan sát một phần ở chế độ \texttt{Frontier} ($p = 0.0004$). Vì vậy dữ liệu hiện có không ủng hộ H3.
+
+\paragraph{Câu hỏi chính 2: Đặc trưng nào dư thừa, và bỏ đi thì kết quả ra sao?} Ở ngưỡng $95\%$, chỉ một đặc trưng là đủ: $\{P\}$ đạt $\mathcal{L}_{\text{test}} = 1.7045$ khi biết đầy đủ đồ thị và $1.7072$ khi nhìn trước một bước, với chi phí ra quyết định chỉ khoảng một nửa so với tập năm đặc trưng. $\{W\}$ cũng đạt ngưỡng này. Cần lưu ý ngưỡng $95\%$ là quy ước do nhóm chọn, không có căn cứ lý thuyết. Kết quả này ủng hộ H2.
+
+Các đặc trưng còn lại có vai trò khác nhau. $D$ làm kết quả xấu đi: dùng riêng $D$ cho $\mathcal{L}_{\text{test}} = 2.1723$, kém cả FIFO, còn bỏ $D$ cho tập bốn đặc trưng có $\mathcal{L}$ thấp nhất ở cả hai chế độ \texttt{Full} ($1.7024$) và \texttt{Partial-H1} ($1.7025$). Ngược lại, $W$ cần thiết khi đi cùng các đặc trưng ưu tiên việc ngắn: bỏ $W$ làm $\mathcal{L}_{\text{test}}$ tăng thêm $0.0903$ khi biết đầy đủ đồ thị và làm đuôi kém hơn FIFO. Khi chỉ thấy một phần đồ thị, $P$ trở nên quan trọng hơn, vì bỏ $P$ cho tập bốn đặc trưng kém thứ hai trên tập hiệu chuẩn.
+
+Dưới quan sát một phần, các tập bốn đặc trưng có $\mathcal{L}$ thấp hơn các cấu hình năm đặc trưng khoảng $0.3$--$0.6\%$, phù hợp với H5. Do chênh lệch này nhỏ và chưa được kiểm định, đây chỉ là kết quả sơ bộ.
+
+\paragraph{Câu hỏi phụ: Độ bất định $U$ và áp lực tải $\rho_t$ đóng góp gì?} [Chờ bổ sung], cần kết quả Bước 4.1, vì thí nghiệm $2 \times 2$ ở bước này là thí nghiệm duy nhất tách được hai đóng góp và chưa có kết quả. Hiện có hai quan sát liên quan. Thứ nhất, bộ nhớ đệm chỉ bị chiếm tối đa khoảng $9.5\%$ và không có lần thu hồi nào, nên thành phần bộ nhớ của $\rho_t$ gần như không hoạt động. Thứ hai, bộ tham số học được ở Bước 3 có trọng số thay đổi rõ theo $\rho_t$ (ví dụ trọng số của $R$ từ $0.001$ lên $1.90$), nhưng sự thay đổi này không đi kèm cải thiện đáng kể về $\mathcal{L}$.
+
+\subsection{Khi nào lập lịch ở mức yêu cầu bộc lộ hạn chế}
+\label{sec:conc_request_level}
+
+Mục tiêu thứ hai ở Mục \ref{sec:intro_objectives} là chỉ ra khi nào lập lịch theo từng yêu cầu bộc lộ hạn chế. Câu trả lời đến từ kết quả Bước 1 tách theo lát cắt (Bảng \ref{tab:step1_strata}). Trong cấu hình đã thử, hạn chế của SJF và Req-Priority xuất hiện dưới ba điều kiện.
+
+\begin{enumerate}[leftmargin=1.8em]
+    \item \textbf{Điều kiện 1: Hàng đợi bắt đầu hình thành.} Ở mức tải thấp nhất ($\rho = 0.4$), các chính sách mức yêu cầu gần như trùng FIFO (NormMean và NormP95 lệch dưới $1\%$), và lợi ích của thông tin workflow cũng nhỏ ($\mathcal{L} = 1.9319$). Từ $\rho = 0.7$, khi mẻ trung bình đạt khoảng 12--14 yêu cầu, khoảng cách giữa hai nhóm chính sách tăng rõ. Ở $\rho = 0.9$, $\mathcal{L}$ của SJF là $2.4271$ so với $1.4104$ của Full-State RART.
+    \item \textbf{Điều kiện 2: Quan tâm tới độ trễ đuôi.} Khi tải tăng, chính sách mức yêu cầu vẫn giảm được thời gian trung bình (NormMean của SJF là $0.816$ ở $\rho = 0.9$) nhưng làm đuôi xấu đi nhanh (NormP95 là $1.611$). Vì vậy, nếu chỉ nhìn thời gian trung bình, hạn chế này có thể bị che khuất.
+    \item \textbf{Điều kiện 3: Đồ thị có nhiều nút và đường găng dài.} Trên Tầng 2 (đồ thị khoa học thật, tới 64 nút), chính sách mức yêu cầu kém FIFO cả về trung bình lẫn đuôi, và ở $\rho = 0.9$ NormP95 của SJF lên tới $2.097$. Ngược lại, trên Tầng 3 (workflow tác nhân, phần lớn ngắn), chính sách mức yêu cầu có thời gian trung bình tốt hơn Full-State RART, và hạn chế chỉ thể hiện ở đuôi.
+\end{enumerate}
+
+Các điều kiện trên được rút ra từ một GPU mô phỏng, với ba mức tải danh nghĩa và ba tầng dữ liệu. Chúng mô tả xu hướng trong phạm vi đã thử, chưa phải ngưỡng định lượng áp dụng chung.
+
+Bên cạnh các câu trả lời trên, đồ án để lại một số sản phẩm do nhóm tự thực hiện: bộ dữ liệu workflow ba tầng (116 kịch bản, 23{,}200 workflow) có tách tập hiệu chuẩn và tập kiểm thử; phần mở rộng cho Vidur, tích hợp qua ba điểm can thiệp mà không sửa lõi; định nghĩa thống nhất của 8 đặc trưng cho ba mức thông tin; và giao thức RART kèm phép thử thay định nghĩa.
+
+\section{Giới hạn của nghiên cứu}
+\label{sec:conc_limitations}
+
+Các kết luận trên cần được đọc cùng mười một giới hạn dưới đây.
+
+\begin{enumerate}[leftmargin=*,label={}]
+    \item \textbf{L1. Chiết khấu không chuẩn hóa lại.} Trọng số của $C$, $D$, $R$ được nhân với $\exp(-\lambda_k U)$ mà tổng trọng số không được chuẩn hóa lại (Mục \ref{subsec:meth_risk_averse_rationale}). Hệ quả là trong hai yêu cầu có đặc trưng như nhau, yêu cầu bất định hơn có điểm thấp hơn. Hệ số già hóa $g_W \ge 1$ và khóa dương $\Phi_+ \ge \epsilon_0$ bảo đảm điểm của yêu cầu này vẫn tăng theo thời gian chờ.
+    \item \textbf{L2. Không mô phỏng tái sử dụng bộ nhớ đệm.} Vidur mô phỏng cấp phát khối, ghép mẻ, chia khúc tiền nạp và thu hồi bộ nhớ, nhưng không mô phỏng việc dùng lại bộ nhớ đệm giữa các lần gọi như KVFlow \cite{pan2025kvflow}, TOPAS \cite{ni2026topas} hay Continuum \cite{li2027continuum}. Kết quả của đồ án chỉ phản ánh tác động của thứ tự hàng đợi.
+    \item \textbf{L3. Thời gian công cụ tổng hợp.} Do không có dữ liệu thô, thời gian công cụ $T_{\text{tool}}$ được sinh từ phân phối log-chuẩn khớp với thống kê của Continuum \cite{li2027continuum} và cắt tại $60$\,s. Các dòng của BurstGPT vượt $4096$ token bị loại, và tỷ lệ loại được ghi lại cùng bộ dữ liệu.
+    \item \textbf{L4. Chỉ đánh giá trên mô phỏng một GPU.} Mọi kết quả đã có dùng một A100 mô phỏng. Thí nghiệm hai và bốn GPU chưa có kết quả, và kiến trúc tách pha tiền nạp và giải mã chưa được xét. Theo công bố, sai số của Vidur so với phần cứng thật dưới $9\%$ \cite{agrawal2024vidur}.
+    \item \textbf{L5. Ước lượng độ dài đầu ra được giả lập.} Do dữ liệu không có nội dung câu hỏi, $\hat{L}_{\text{out}}$ được giả lập bằng nhiễu nhân $\pm 10\%$, $\pm 30\%$ và độ lệch một chiều $\times 0.5$, $\times 2.0$. Cách này không mô tả được các sai số lớn bất thường mà một mô hình dự đoán thật có thể mắc.
+    \item \textbf{L6. Mỗi cấu hình chỉ tối ưu một lần.} RART dùng một hạt giống cho bộ tối ưu, nên dao động do tối ưu chưa được ước lượng. Các chênh lệch dưới khoảng $1\%$ giữa các cấu hình Họ 2 (Bước 2 đến 4) có thể nằm trong dao động này.
+    \item \textbf{L7. Vòng tối ưu dùng 18 trong 44 kịch bản hiệu chuẩn.} Tham số được tối ưu trên một tập con đại diện để giảm thời gian chạy. Nhóm chưa kiểm tra kết quả có thay đổi khi dùng đủ 44 kịch bản hay không.
+    \item \textbf{L8. Nhãn tải danh nghĩa và bộ nhớ không chịu áp lực.} Ba mức $\rho$ khác nhau chủ yếu ở độ đầy của mẻ (GPU bận $0.93$--$0.99$ ở cả ba mức), và bộ nhớ đệm không bao giờ gần đầy. Vì vậy các kết luận chưa bao gồm trường hợp thiếu bộ nhớ, là trường hợp mà lập luận thứ hai về chiết khấu theo $U$ (Mục \ref{subsec:meth_risk_averse_rationale}) có thể phát huy tác dụng.
+    \item \textbf{L9. Phạm vi kiểm tra tương đương và rò rỉ.} Kiểm tra tương đương chỉ dùng các yêu cầu độc lập với FIFO, còn kiểm tra rò rỉ chỉ rà soát danh sách thông tin mà bộ lập lịch đọc. Các phần dành cho workflow nhiều nút được kiểm tra bằng rà soát thủ công, chưa có phép so sánh tự động.
+    \item \textbf{L10. Gợi ý cấu trúc được giả lập.} Chế độ quan sát một phần giả lập gợi ý từ khung tác nhân bằng cửa sổ nhìn trước $H$ bước trong bộ mô phỏng. Đồ án chưa kiểm chứng với gợi ý thật, vốn có thể thiếu, sai hoặc đến muộn; SAGA ghi nhận rằng khi phải tự suy luận đồ thị vì không có gợi ý, hiệu năng của chính hệ thống đó giảm \cite{guo2026saga}.
+    \item \textbf{L11. Có thể bỏ sót đặc trưng.} Tám đặc trưng được rút ra từ chín công trình đã khảo sát. Các đặc điểm khác của workflow, ví dụ vai trò của tác nhân hay mức dùng chung ngữ cảnh giữa các bước, chưa được xét, nên tập tối thiểu chỉ là tối thiểu trong không gian đặc trưng đã xét.
+\end{enumerate}
+
+\section{Hướng phát triển}
+\label{sec:conc_future_work}
+
+Kế hoạch, cột mốc và rủi ro của giai đoạn Đồ án Tốt nghiệp đã được trình bày ở Chương \ref{chap:plan}. Mục này tóm tắt nội dung của hướng phát triển theo năm nhóm việc, mỗi nhóm nhằm khắc phục một số giới hạn ở trên.
+
+Nhóm thứ nhất là hoàn tất các thí nghiệm còn thiếu, tối ưu lặp lại với nhiều hạt giống và thêm cấu hình có áp lực bộ nhớ, nhằm trả lời RQ5 và khắc phục L6, L8. Nhóm thứ hai là đóng gói thuật toán đề xuất (Thuật toán \ref{alg:family2_scheduler}) thành một tầng định tuyến đứng trước vLLM \cite{kwon2023vllm} hoặc SGLang \cite{zheng2024sglang}; cách tích hợp sâu hơn vào bộ lập lịch bên trong động cơ, như Continuum \cite{li2027continuum} đã làm với vLLM, đòi hỏi sửa mã của động cơ phục vụ. Nhóm thứ ba là thay nhiễu giả lập bằng thống kê trong lúc chạy theo vai trò tác nhân hoặc bằng một mô hình dự đoán độ dài đầu ra \cite{qiu2024ssjf}, và thu thập dữ liệu công cụ thật, nhằm khắc phục L2, L3 và L5. Nhóm thứ tư là mở rộng dạng mô hình, gồm so sánh chiết khấu không chuẩn hóa với biến thể có chuẩn hóa (L1) và thử tối ưu hàm ưu tiên bằng học tăng cường theo hướng của Decima \cite{mao2019decima}.
+
+Nhóm thứ năm là các hướng mở rộng hệ thống. Hướng thứ nhất là tách pha tiền nạp và pha giải mã ra các GPU khác nhau \cite{patel2024splitwise}, để hai pha không làm chậm nhau khi chạy chung một GPU. Hướng thứ hai là mở rộng thành bộ lập lịch đồng thời xét bộ nhớ đệm, cấu trúc workflow và độ dài yêu cầu, kết hợp với cơ chế quản lý bộ nhớ đệm theo workflow \cite{pan2025kvflow}. Hướng thứ ba là kết hợp mô hình dự đoán độ dài đầu ra với mô hình roofline \cite{bambhaniya2024genz} để ước lượng thời gian thực thi trước khi chạy, rồi đánh giá ảnh hưởng của sai số dự đoán. Việc cài đặt sâu vào động cơ phục vụ ở mức nhân tính toán đòi hỏi lập trình CUDA và phụ thuộc vào kiến trúc GPU cùng trình điều khiển, nên được xem là phần việc có rủi ro cao hơn so với tầng định tuyến.

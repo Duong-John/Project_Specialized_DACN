@@ -1,0 +1,163 @@
+% =============================================================================
+% CHƯƠNG 1: GIỚI THIỆU
+% Vai trò: cho người đọc biết vì sao cần làm đề tài này.
+% =============================================================================
+\chapter{Giới thiệu}
+\label{chap:introduction}
+
+Chương này giải thích vì sao đề tài cần được thực hiện. Chương bắt đầu từ bối cảnh phục vụ mô hình ngôn ngữ lớn cho các tác nhân AI, chỉ ra vấn đề mà các bộ lập lịch hiện nay gặp phải, rồi từ vấn đề đó đặt ra mục tiêu, câu hỏi nghiên cứu, phạm vi và cách tiếp cận của đề tài.
+
+\section{Bối cảnh và vấn đề}
+\label{sec:intro_background}
+
+\subsection{Bối cảnh}
+
+Các ứng dụng dựa trên mô hình ngôn ngữ lớn (\textit{Large Language Model}, LLM) không còn dừng ở việc trả lời một câu hỏi rồi kết thúc. Ngày càng nhiều ứng dụng được xây dựng dưới dạng tác nhân AI (\textit{AI agent}), tức một chương trình tự lập kế hoạch và tự thực hiện nhiều bước để hoàn thành một yêu cầu. Chẳng hạn, khi được yêu cầu sửa một lỗi trong kho mã nguồn, tác nhân sẽ lập kế hoạch, gọi LLM để đọc mã, chạy thử chương trình, đọc kết quả, sửa lại, rồi kiểm tra lần nữa \cite{yao2023react,zhou2024lats}. Mỗi lần "suy nghĩ" như vậy là một lần gọi LLM, còn mỗi lần chạy chương trình hay tìm kiếm là một lời gọi công cụ bên ngoài.
+
+Các bước của tác nhân không độc lập với nhau: bước sau thường phải chờ kết quả của bước trước. Vì vậy tập các bước và quan hệ chờ giữa chúng được biểu diễn bằng một đồ thị có hướng không chu trình (\textit{Directed Acyclic Graph}, DAG), gọi là một workflow. Đối với người dùng, điều quan trọng là cả workflow hoàn thành nhanh đến đâu, tức thời gian hoàn thành workflow (\textit{Workflow Completion Time}, WCT), tính từ lúc yêu cầu đến hệ thống tới lúc bước cuối cùng xong.
+
+Các lời gọi LLM này được phục vụ trên hạ tầng tính toán hiệu năng cao với GPU. Khi có nhiều người dùng, rất nhiều workflow cùng gửi yêu cầu tới một GPU. Để tận dụng GPU, các động cơ phục vụ như vLLM \cite{kwon2023vllm}, Sarathi-Serve \cite{agrawal2024sarathi} và SGLang \cite{zheng2024sglang} ghép nhiều yêu cầu vào cùng một mẻ tính toán. Khi tải lớn, mẻ đầy và các yêu cầu còn lại phải xếp hàng. Lúc đó, câu hỏi yêu cầu nào được đưa vào mẻ trước trở nên quan trọng, vì nó quyết định workflow nào phải chờ lâu hơn.
+
+\subsection{Phát biểu vấn đề và định vị nghiên cứu}
+\label{sec:intro_positioning}
+
+Đề tài chính thức của Đồ án Chuyên ngành là: \textit{``Nghiên cứu và phát triển giải thuật lập lịch dựa trên đặc điểm thực thi của workflow AI agent trên hạ tầng tính toán hiệu năng cao''}.
+
+Vấn đề xuất phát từ chỗ các động cơ phục vụ phổ biến xếp hàng theo từng yêu cầu, ví dụ phục vụ theo thứ tự đến (\textit{First-In-First-Out}, FIFO), trong khi người dùng lại cảm nhận theo cả workflow. Hai cách nhìn này cho kết quả khác nhau. Trong cùng một hàng đợi, có yêu cầu nằm trên đường găng (\textit{critical path}), tức chuỗi bước dài nhất quyết định thời điểm workflow kết thúc \cite{kelley1959cpm}, hoặc là bước cuối của một workflow sắp xong; lại có yêu cầu thuộc một nhánh còn dư thời gian. Một bộ lập lịch không phân biệt hai loại này có thể giữ cho từng yêu cầu chờ ít, nhưng vẫn làm cả workflow kết thúc muộn \cite{ni2026topas,li2027continuum}.
+
+Ý tưởng dùng thông tin của workflow để lập lịch không mới. Các công trình KVFlow \cite{pan2025kvflow}, Helium \cite{wadlom2026helium}, FATE \cite{huang2026fate}, HexAGenT \cite{peng2026hexagent}, SAGA \cite{guo2026saga}, TOPAS \cite{ni2026topas} và Continuum \cite{li2027continuum} đều đã làm điều này theo những cách khác nhau. Tuy nhiên, khi đối chiếu các công trình này (Chương \ref{chap:related_work}), nhóm nhận thấy còn hai điểm chưa được giải quyết.
+
+Điểm thứ nhất liên quan tới việc bộ lập lịch biết gì về workflow. Phần lớn các công trình giả định biết trước toàn bộ đồ thị \cite{wadlom2026helium,huang2026fate,ni2026topas} hoặc chỉ xét workflow dạng chuỗi \cite{guo2026saga,li2027continuum}. HexAGenT \cite{peng2026hexagent} có xét trường hợp đồ thị lộ dần, nhưng không tính tới thời gian chờ công cụ. SAGA và Continuum có đo mức bất định của thời gian công cụ, nhưng chỉ dùng thông tin đó để quyết định giữ hay giải phóng bộ nhớ đệm, chứ không dùng để quyết định thứ tự hàng đợi.
+
+Điểm thứ hai liên quan tới việc bộ lập lịch thật sự cần biết gì. Mỗi công trình dùng một tập thông tin riêng, định nghĩa theo cách riêng, và chưa công trình nào trong nhóm khảo sát kiểm tra có kiểm soát xem thông tin nào bỏ đi được mà không làm kết quả xấu đi. Câu hỏi này có ý nghĩa thực tế, vì thu thập và tính toán nhiều thông tin hơn thì tốn thời gian ra quyết định hơn, và những thông tin phải đoán về tương lai thì càng dễ sai.
+
+Từ hai điểm này, đồ án có hai thành phần nghiên cứu. Thành phần thứ nhất là một hàm ưu tiên duy nhất (gọi là Họ 2, Chương \ref{chap:methodology}) dùng được ở mọi mức thông tin, có thêm hai cơ chế điều chỉnh trọng số: theo độ bất định $U$ và theo áp lực tải của GPU $\rho_t$. Hai cơ chế này là giả thuyết cần kiểm chứng, chưa phải kết quả đã được xác nhận. Thành phần thứ hai là xác định tập thông tin tối thiểu đủ dùng bằng cách bỏ bớt từng loại thông tin và tối ưu lại các tham số còn lại (giao thức RART, Mục \ref{sec:meth_rart_defense}). Việc này được làm riêng cho trường hợp biết đầy đủ đồ thị ($S_{\min}^{\text{Full}}$) và trường hợp chỉ biết một phần ($S_{\min}^{\text{Partial}}$). Bài toán được phát biểu chính xác ở Chương \ref{chap:problem}.
+
+\section{Mục đích, mục tiêu và nhiệm vụ}
+\label{sec:intro_objectives}
+
+Mô tả đề tài đã đăng ký cũng nêu đúng vấn đề trên: các yêu cầu trong cùng một workflow khác nhau về quan hệ phụ thuộc, trạng thái thực thi, mức chia sẻ ngữ cảnh và mức ảnh hưởng tới tiến độ chung. Các cơ chế chỉ nhìn từng yêu cầu hoặc trạng thái tức thời của hệ thống, như độ dài hàng đợi hay kích thước yêu cầu, có thể tốt cho từng yêu cầu nhưng không chắc tốt cho cả workflow, nhất là khi một số yêu cầu đang chặn các bước phía sau. Từ đó, đề tài đặt ra mục đích, mục tiêu và nhiệm vụ như sau.
+
+\paragraph{Mục đích.} Mục đích của đề tài là làm rõ bộ lập lịch cần tối thiểu những thông tin nào về workflow để đạt phần lớn lợi ích của việc lập lịch theo workflow, và từ đó đề xuất hướng giải thuật lập lịch dựa trên đặc điểm thực thi của workflow cho hạ tầng GPU.
+
+\paragraph{Mục tiêu.} Khi kết thúc giai đoạn Đồ án Chuyên ngành, đề tài cần đạt ba kết quả:
+\begin{itemize}[leftmargin=1.8em]
+    \item \textbf{Mục tiêu 1:} Một tập đặc điểm thực thi của workflow có giá trị cho quyết định lập lịch, được xác định bằng thực nghiệm có kiểm soát.
+    \item \textbf{Mục tiêu 2:} Một mô tả về các điều kiện mà việc lập lịch theo từng yêu cầu bắt đầu bộc lộ hạn chế, rút ra từ so sánh với các phương pháp đối chứng.
+    \item \textbf{Mục tiêu 3:} Một hướng giải thuật lập lịch có dùng thông tin mức workflow, kèm bằng chứng ban đầu về tính khả thi và phạm vi lợi ích.
+\end{itemize}
+
+Mục tiêu 1 được cụ thể hóa bằng câu hỏi về tập thông tin tối thiểu: một đặc điểm được xem là có giá trị nếu bỏ nó đi thì kết quả xấu đi, ngay cả khi các tham số còn lại đã được tối ưu lại. Vì Đồ án Chuyên ngành là giai đoạn chuẩn bị, trọng tâm là làm rõ bài toán, xây dựng dữ liệu và cách đánh giá, đề xuất hướng giải thuật và thu thập bằng chứng ban đầu. Việc đánh giá đầy đủ hơn thuộc Đồ án Tốt nghiệp.
+
+\paragraph{Nhiệm vụ.} Để đạt ba mục tiêu trên, nhóm thực hiện các nhiệm vụ trong Bảng \ref{tab:intro_tasks}. Bảng cũng chỉ rõ mỗi nhiệm vụ phục vụ mục tiêu nào và được trình bày ở đâu trong báo cáo.
+
+\begin{table}[H]
+\centering
+\caption{Nhiệm vụ của giai đoạn Đồ án Chuyên ngành, mục tiêu liên quan và nơi thực hiện trong báo cáo.}
+\label{tab:intro_tasks}
+\footnotesize
+\begin{tabularx}{\textwidth}{P{3.6cm} P{2.0cm} Y}
+\toprule
+\textbf{Nhiệm vụ} & \textbf{Mục tiêu} & \textbf{Thực hiện tại} \\
+\midrule
+Làm rõ bài toán & Cả ba mục tiêu & Cơ sở lý thuyết (Chương \ref{chap:background}); khảo sát và định nghĩa đặc trưng (Chương \ref{chap:related_work}); mô hình workflow, ba chế độ quan sát và phát biểu bài toán (Chương \ref{chap:problem}, Mục \ref{sec:meth_system_model}). \\
+Xây dựng workload và mô hình đánh giá & Cả ba mục tiêu & Bộ dữ liệu ba tầng và tích hợp vào Vidur (Chương \ref{chap:evaluation}); chỉ số và kiểm định thống kê (Mục \ref{sec:eval_metrics}). \\
+Xác định đặc điểm có giá trị cho lập lịch & Mục tiêu 1 & Tương quan (Bước 1.5) và lược bỏ đặc trưng (Bước 2, 4) ở Chương \ref{chap:evaluation}. \\
+Xác định điều kiện lập lịch mức yêu cầu bộc lộ hạn chế & Mục tiêu 2 & Phân tích theo mức tải và theo loại đồ thị (Mục \ref{subsec:eval_step1_baselines}); tổng hợp ở Mục \ref{sec:conc_request_level}. \\
+Đề xuất hướng giải thuật & Mục tiêu 3 & Hàm ưu tiên Họ 2 và giao thức RART (Chương \ref{chap:methodology}). \\
+Thu thập bằng chứng ban đầu về tính khả thi và phạm vi lợi ích & Mục tiêu 3 & Kết quả Bước 1--4 (Chương \ref{chap:evaluation}); các thí nghiệm còn lại và kế hoạch (Chương \ref{chap:plan}); kết luận (Chương \ref{chap:conclusion}). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Tiêu chí đánh giá.} Mức đạt được của các mục tiêu được đo bằng ba đại lượng, đều so với FIFO: WCT trung bình, WCT ở phân vị thứ 95 (P95, phản ánh các workflow phải chờ lâu nhất) và một điểm tổng hợp hai đại lượng này, ký hiệu $\mathcal{L}$, được định nghĩa ở Chương \ref{chap:problem}. Riêng ngưỡng $95\%$ dùng để chọn tập thông tin tối thiểu là quy ước do nhóm chọn, không có cơ sở lý thuyết.
+
+\section{Câu hỏi nghiên cứu và giả thuyết}
+\label{sec:intro_rq_hypotheses}
+
+Các mục tiêu trên dẫn tới một câu hỏi trung tâm: \textit{``Một bộ lập lịch cần tối thiểu những thông tin nào về workflow để đạt phần lớn lợi ích của việc lập lịch theo workflow, và việc điều chỉnh theo độ bất định có giúp ích khi bộ lập lịch chỉ biết một phần workflow hay không?''} Để trả lời được bằng thực nghiệm, câu hỏi này được tách thành sáu câu hỏi nghiên cứu (\textit{Research Questions}, RQ):
+\begin{itemize}[leftmargin=1.8em]
+    \item \textbf{Câu hỏi 1 (RQ1):} Những đặc trưng trạng thái nào của workflow có tương quan mạnh nhất với WCT?
+    \item \textbf{Câu hỏi 2 (RQ2):} Thông tin đầy đủ của đồ thị có cần thiết để đạt hiệu năng lập lịch tốt hay không?
+    \item \textbf{Câu hỏi 3 (RQ3):} Một tập con nhỏ các đặc trưng thu hồi được bao nhiêu phần trăm lợi ích của chính sách dùng đủ 5 đặc trưng?
+    \item \textbf{Câu hỏi 4 (RQ4):} Hiệu năng của các chính sách thay đổi như thế nào khi đồ thị chỉ được quan sát một phần hoặc lộ dần, và khi ước lượng độ dài đầu ra có nhiễu?
+    \item \textbf{Câu hỏi 5 (RQ5):} Cơ chế điều chỉnh theo độ bất định $U$ và áp lực tải $\rho_t$ có cải thiện hiệu năng so với trọng số cố định hay không?
+    \item \textbf{Câu hỏi 6 (RQ6):} Chi phí ra quyết định của bộ lập lịch tăng như thế nào khi dùng nhiều thông tin hơn?
+\end{itemize}
+
+Với mỗi nhóm câu hỏi, nhóm nêu trước một giả thuyết để thực nghiệm có thể ủng hộ hoặc bác bỏ (\textit{Hypotheses}, H):
+\begin{itemize}[leftmargin=1.8em]
+    \item \textbf{Giả thuyết 1 (H1):} Chính sách dùng đặc trưng cấp workflow cho WCT tốt hơn các chính sách chỉ dùng thông tin cấp yêu cầu trên tải có cấu trúc phụ thuộc.
+    \item \textbf{Giả thuyết 2 (H2):} Tồn tại một tập con nhỏ các đặc trưng thu hồi ít nhất $95\%$ mức cải thiện so với FIFO của chính sách dùng đủ 5 đặc trưng.
+    \item \textbf{Giả thuyết 3 (H3):} Khi thông tin đồ thị thiếu hoặc lộ dần, chính sách có điều chỉnh theo $U$ và $\rho_t$ giữ hiệu năng tốt hơn chính sách trọng số cố định.
+    \item \textbf{Giả thuyết 4 (H4):} Lợi thế của cơ chế điều chỉnh (nếu có) lớn hơn ở tải cao, ở đồ thị rẽ nhánh động và khi thời gian công cụ biến thiên mạnh.
+    \item \textbf{Giả thuyết 5 (H5):} Khi chỉ biết một phần đồ thị và ước lượng có nhiễu, dùng toàn bộ đặc trưng không nhất thiết cho kết quả tốt nhất; bỏ bớt các đặc trưng phải đoán về tương lai có thể không làm giảm, thậm chí còn cải thiện hiệu năng.
+\end{itemize}
+
+\section{Đối tượng và phạm vi}
+\label{sec:intro_contributions_scope}
+
+Đối tượng nghiên cứu là thứ tự phục vụ các yêu cầu LLM thuộc nhiều workflow tác nhân cùng chia sẻ một GPU, và ảnh hưởng của thứ tự đó tới WCT. Các workflow được xét có dạng DAG sau khi trải các vòng lặp, gồm chuỗi, phân nhánh và hội tụ, rẽ nhánh loại trừ và chạy lại. Bộ lập lịch được thử ở ba mức thông tin về cấu trúc: biết toàn bộ đồ thị, biết trước một vài bước kế tiếp, và chỉ biết các bước đang chờ chạy (Mục \ref{sec:c2_scope}).
+
+\subsection{Nội dung lõi, hỗ trợ và mở rộng}
+
+Nội dung lõi của đề tài là định nghĩa các đặc trưng trạng thái ở cả ba mức thông tin, xây dựng hàm ưu tiên Họ 2 và dùng giao thức RART để tìm tập đặc trưng tối thiểu. Để kiểm chứng phần lõi, nhóm cần thêm các nội dung hỗ trợ: xây dựng dữ liệu, cài đặt năm phương pháp đối chứng và đánh giá trên bộ mô phỏng Vidur \cite{agrawal2024vidur}. Vidur được công bố có sai số ước lượng độ trễ dưới $9\%$; nhóm dùng nó với một GPU A100 80GB và mô hình Meta-Llama-3-8B.
+
+Nội dung mở rộng gồm thí nghiệm tách riêng hai cơ chế điều chỉnh (Bước 4.1) và thí nghiệm với $2\times$, $4\times$ GPU (Bước 4.5); cả hai chưa có kết quả tại thời điểm viết báo cáo. Bước chuyển tiếp sang Đồ án Tốt nghiệp là đưa bộ lập lịch vào chạy trước vLLM hoặc SGLang trên GPU thật (Mục \ref{sec:conc_future_work}, Chương \ref{chap:plan}).
+
+\subsection{Nội dung ngoài phạm vi}
+
+Bốn nội dung sau không thuộc phạm vi của đồ án. Thứ nhất, nhóm không sửa mã lõi C++/CUDA của động cơ phục vụ. Thứ hai, nhóm không xét kiến trúc tách hai pha xử lý của LLM ra các GPU khác nhau \cite{patel2024splitwise,peng2026hexagent}. Thứ ba, nhóm không mô phỏng việc tái sử dụng bộ nhớ đệm giữa các lần gọi, vì Vidur không hỗ trợ cơ chế này. Do đó, đặc điểm "mức độ chia sẻ ngữ cảnh" trong mô tả đề tài chỉ được xét gián tiếp qua mức chiếm bộ nhớ đệm trong tín hiệu tải $\rho_t$; việc đánh giá trực tiếp để lại cho Đồ án Tốt nghiệp (giới hạn L2, Mục \ref{sec:conc_limitations}). Thứ tư, nhóm không chứng minh tính tối thiểu theo nghĩa lý thuyết. "Tối thiểu" trong báo cáo được hiểu theo nghĩa thực nghiệm: tập nhỏ nhất giữ được ít nhất $95\%$ lợi ích trên tập hiệu chuẩn, với ngưỡng $95\%$ là quy ước do nhóm chọn.
+
+\section{Phương pháp nghiên cứu tổng quát}
+\label{sec:intro_method}
+
+Để trả lời các câu hỏi trên, đồ án tiến hành theo bốn giai đoạn nối tiếp, trong đó kết quả của giai đoạn trước là đầu vào của giai đoạn sau.
+\begin{itemize}[leftmargin=1.8em]
+    \item \textbf{Giai đoạn 1: Khảo sát tài liệu.} Nhóm đọc 9 công trình, gồm hai công trình lập lịch đồ thị kinh điển và bảy hệ thống phục vụ tác nhân LLM giai đoạn 2025--2027, rồi so sánh cách mỗi công trình định nghĩa các đặc trưng trạng thái. Kết quả là danh sách 8 đặc trưng, các điểm định nghĩa chưa thống nhất và khoảng trống nghiên cứu (Chương \ref{chap:related_work}).
+    \item \textbf{Giai đoạn 2: Phân tích bài toán và thiết kế giải pháp.} Dựa trên khảo sát, nhóm định nghĩa chính xác workflow, ba mức thông tin và hàm mục tiêu (Chương \ref{chap:problem}), sau đó xây dựng công thức của từng đặc trưng, hàm ưu tiên Họ 2 và giao thức RART, mỗi thành phần ghi rõ công trình nguồn (Chương \ref{chap:methodology}).
+    \item \textbf{Giai đoạn 3: Xây dựng dữ liệu và môi trường mô phỏng.} Vì chưa có bộ dữ liệu công khai nào đủ thông tin, nhóm tự sinh bộ dữ liệu ba tầng từ các nguồn mở (WfInstances, BurstGPT, thống kê thời gian công cụ của Continuum), rồi tích hợp bộ lập lịch vào Vidur mà không sửa lõi. Kết quả là 116 kịch bản, chia thành tập hiệu chuẩn và tập kiểm thử, cùng một môi trường mô phỏng đã được kiểm tra (Chương \ref{chap:evaluation}).
+    \item \textbf{Giai đoạn 4: Thực nghiệm.} Các bước thực nghiệm và câu hỏi mà mỗi bước trả lời được nêu trong Bảng \ref{tab:intro_step_rq}. Kết quả nằm ở Chương \ref{chap:evaluation}, các thí nghiệm còn lại ở Chương \ref{chap:plan}, và câu trả lời cho từng câu hỏi ở Chương \ref{chap:conclusion}.
+\end{itemize}
+
+Cần lưu ý rằng mọi kết quả thực nghiệm trong báo cáo đều đến từ mô phỏng, trên một GPU, và mỗi cấu hình chỉ được tối ưu tham số một lần. Vì vậy chúng là bằng chứng ban đầu, chưa thể suy trực tiếp sang hệ thống thật.
+
+\begin{table}[H]
+\centering
+\caption{Ánh xạ giữa các bước thực nghiệm, câu hỏi nghiên cứu và trạng thái hoàn thành.}
+\label{tab:intro_step_rq}
+\footnotesize
+\begin{tabularx}{\textwidth}{P{2.4cm} Y P{2.2cm} P{2.3cm}}
+\toprule
+\textbf{Bước} & \textbf{Nội dung} & \textbf{Trả lời} & \textbf{Trạng thái} \\
+\midrule
+Cổng kiểm định & Kiểm tra tương đương với Vidur gốc, hiệu chuẩn tải, đo chi phí ra quyết định & RQ6 & Đã có kết quả \\
+Bước 1 & So sánh với 5 phương pháp đối chứng, đồ thị đầy đủ & RQ2, H1 & Đã có kết quả \\
+Bước 1.5 & Tương quan hạng giữa đặc trưng và WCT & RQ1 & Đã có kết quả \\
+Bước 2 & Lược bỏ đặc trưng bằng RART, đồ thị đầy đủ; hoán đổi định nghĩa & RQ2, RQ3, H2 & Đã có kết quả \\
+Bước 3 & 6 chế độ quan sát/nhiễu; so sánh bản thích nghi với bản tĩnh & RQ4, H3 & Đã có kết quả \\
+Bước 4 & Lược bỏ đặc trưng dưới quan sát một phần & RQ3, H2, H5 & Đã có kết quả \\
+Bước 4.1 & Thí nghiệm $2 \times 2$ tách riêng $U$ và $\rho_t$ & RQ5, H3, H4 & [Chờ bổ sung] \\
+Bước 4.5 & Mở rộng $2\times$, $4\times$ GPU & Phạm vi & [Chờ bổ sung] \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Đóng góp dự kiến và cấu trúc báo cáo}
+\label{sec:c1_contrib_outline}
+
+\subsection{Đóng góp dự kiến}
+\label{sec:c1_contributions}
+
+Đồ án dự kiến có bốn đóng góp. Phần nào kế thừa từ công trình khác và phần nào do nhóm tự thực hiện được phân biệt rõ ở Mục \ref{sec:c5_inherited}.
+\begin{itemize}[leftmargin=1.8em]
+    \item \textbf{Đóng góp 1: Thống nhất cách định nghĩa đặc trưng.} Từ khảo sát 9 công trình, đồ án đưa ra một định nghĩa chung cho 8 đặc trưng trạng thái, áp dụng được ở cả ba mức thông tin. Mỗi đặc trưng chỉ dùng những thông tin mà bộ lập lịch thật sự biết tại thời điểm ra quyết định.
+    \item \textbf{Đóng góp 2: Hàm ưu tiên Họ 2.} Đây là một hàm ưu tiên có tham số, trong đó điểm ưu tiên tăng dần theo thời gian chờ của workflow, kèm hai cơ chế điều chỉnh tùy chọn theo $U$ và $\rho_t$. Hai cơ chế điều chỉnh vẫn là giả thuyết cần kiểm chứng.
+    \item \textbf{Đóng góp 3: Giao thức RART và kết quả lược bỏ.} Đây là quy trình bỏ bớt đặc trưng có tối ưu lại tham số, với tập hiệu chuẩn và tập kiểm thử tách riêng. Trong mô phỏng một GPU, kết quả ban đầu cho thấy chỉ một đặc trưng ($\{P\}$ hoặc $\{W\}$) đã giữ được trên $95\%$ lợi ích, còn đặc trưng $D$ làm kết quả xấu đi.
+    \item \textbf{Đóng góp 4: Bộ dữ liệu và môi trường mô phỏng.} Bộ dữ liệu workflow ba tầng (116 kịch bản, 23{,}200 workflow) và phần mở rộng tích hợp vào Vidur \cite{agrawal2024vidur} qua ba điểm can thiệp, không sửa mã lõi.
+\end{itemize}
+
+\subsection{Cấu trúc báo cáo}
+\label{sec:intro_outline}
+
+Báo cáo gồm tám chương, đi từ vấn đề tới giải pháp và từ tổng quát tới cụ thể. Chương \ref{chap:background} trình bày các kiến thức nền: DAG, các dạng workflow tác nhân, cách GPU phục vụ LLM và một số chính sách lập lịch hàng đợi. Chương \ref{chap:related_work} khảo sát 9 công trình liên quan để xác định khoảng trống. Chương \ref{chap:problem} phát biểu bài toán một cách chính xác. Chương \ref{chap:methodology} trình bày giải pháp: các đặc trưng, hàm ưu tiên Họ 2 và giao thức RART. Chương \ref{chap:evaluation} mô tả dữ liệu, môi trường mô phỏng, cách đánh giá và các kết quả ban đầu. Chương \ref{chap:plan} nêu phần việc còn lại cho Đồ án Tốt nghiệp. Chương \ref{chap:conclusion} trả lời từng câu hỏi nghiên cứu và nêu các giới hạn của đề tài.

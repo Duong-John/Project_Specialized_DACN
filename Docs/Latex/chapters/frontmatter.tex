@@ -1,116 +1,183 @@
 % =============================================================================
-% PHẦN ĐẦU BÁO CÁO (TRANG BÌA, TÓM TẮT, BẢNG KÝ HIỆU & THUẬT NGỮ, MỤC LỤC)
+% PHẦN ĐẦU BÁO CÁO (theo mẫu bkthesis): Lời cam đoan, Lời ngỏ, Tóm tắt,
+% Danh mục ký hiệu, Mục lục, Danh mục bảng, Danh mục hình
+% Trang bìa do \coverpage trong main.tex tạo.
 % =============================================================================
 
-\begin{titlepage}
-    \begin{center}
-        \textbf{\large ĐẠI HỌC QUỐC GIA THÀNH PHỐ HỒ CHÍ MINH}\\
-        \textbf{\large TRƯỜNG ĐẠI HỌC BÁCH KHOA}\\
-        \textbf{\large KHOA KHOA HỌC VÀ KỸ THUẬT MÁY TÍNH}\\[0.4cm]
-        \rule{0.7\textwidth}{0.6pt}\\[1.5cm]
+%-	Lời cam đoan
+\begin{declaration}
 
-        {\Large \textbf{BÁO CÁO ĐỒ ÁN CHUYÊN NGÀNH}}\\[0.3cm]
-        {\normalsize Ngành: Khoa học Máy tính}\\[1.4cm]
+Chúng tôi xin cam đoan đây là công trình nghiên cứu của riêng chúng tôi dưới sự hướng dẫn của ThS. Hoàng Lê Hải Thanh và PGS. TS. Thoại Nam. Nội dung nghiên cứu và các kết quả đều trung thực và chưa từng được công bố trước đây. Các số liệu dùng cho phân tích, nhận xét được chúng tôi tạo ra từ bộ mô phỏng và bộ dữ liệu mô tả trong báo cáo, hoặc lấy từ các nguồn được ghi rõ trong phần tài liệu tham khảo.
 
-        {\LARGE \textbf{NGHIÊN CỨU VÀ PHÁT TRIỂN GIẢI THUẬT LẬP LỊCH DỰA TRÊN ĐẶC ĐIỂM THỰC THI CỦA WORKFLOW AI AGENT TRÊN HẠ TẦNG TÍNH TOÁN HIỆU NĂNG CAO}}\\[0.6cm]
+Ngoài ra, chúng tôi có sử dụng một số nhận xét, đánh giá và số liệu của các tác giả khác; tất cả đều có trích dẫn và chú thích nguồn gốc.
 
-        {\large \textit{(Research and Development of an Execution-Characteristic-Aware Adaptive Scheduling Algorithm for AI Agent Workflows on High-Performance Computing Infrastructure)}}\\[1.8cm]
+Nếu phát hiện có bất kỳ sự gian lận nào, chúng tôi xin hoàn toàn chịu trách nhiệm về nội dung đồ án của mình. Trường Đại học Bách Khoa thành phố Hồ Chí Minh không liên quan đến những vi phạm tác quyền, bản quyền do chúng tôi gây ra trong quá trình thực hiện.
 
-        \begin{tabular}{ll}
-            \textbf{Giảng viên hướng dẫn:} & \textit{[Chờ bổ sung Họ tên Giảng viên Hướng dẫn]} \\[0.4cm]
-            \textbf{Sinh viên thực hiện:}  & Hồ Thị Minh Thu --- MSSV: \textit{[Chờ bổ sung]} \\[0.2cm]
-                                           & Nguyễn Ánh Dương --- MSSV: \textit{[Chờ bổ sung]} \\
-        \end{tabular}
+\end{declaration}
+~
 
-        \vfill
-        \rule{0.5\textwidth}{0.4pt}\\[0.3cm]
-        {\normalsize Thành phố Hồ Chí Minh, Năm 2026}
-    \end{center}
-\end{titlepage}
+%-	Lời ngỏ
+\begin{acknowledgments}
 
-% -----------------------------------------------------------------------------
-% TÓM TẮT ĐỒ ÁN (TIẾNG VIỆT & TIẾNG ANH)
-% -----------------------------------------------------------------------------
-\chapter*{Tóm tắt Đồ án}
-\addcontentsline{toc}{chapter}{Tóm tắt Đồ án}
+Chúng tôi xin trân trọng cảm ơn ThS. Hoàng Lê Hải Thanh và PGS. TS. Thoại Nam đã hướng dẫn và giúp đỡ chúng tôi trong suốt quá trình thực hiện đề tài.
 
-Các hệ thống tác nhân trí tuệ nhân tạo (AI Agent) hiện đại giải quyết bài toán phức tạp bằng cách phát sinh một chuỗi nhiều lời gọi mô hình ngôn ngữ lớn (Large Language Model --- LLM) đan xen với các lời gọi công cụ bên ngoài (chạy mã, tìm kiếm web, truy vấn giao diện lập trình), tạo thành một đồ thị có hướng không chu trình (Directed Acyclic Graph --- DAG), gọi chung là một luồng công việc (\textit{workflow}). Các hệ thống phục vụ suy luận truyền thống chỉ ra quyết định lập lịch ở mức từng yêu cầu đơn lẻ (\textit{request-level}), dẫn đến tối ưu cục bộ độ trễ từng bước nhưng kéo dài tổng thời gian hoàn thành toàn bộ luồng công việc (\textit{Workflow Completion Time --- WCT}). Ngược lại, các nghiên cứu lập lịch nhận thức luồng công việc gần đây thường giả định biết trước toàn bộ đồ thị tĩnh hoặc bỏ qua tác động kết hợp giữa sự tiết lộ đồ thị trực tuyến (\textit{partial/online revelation}) và độ trễ công cụ có phân phối đuôi nặng (\textit{heavy-tailed tool latency}).
+Chúng tôi xin gửi lời cảm ơn tới đội ngũ giảng viên, trợ giảng và cán bộ của Trường Đại học Bách Khoa thành phố Hồ Chí Minh, đặc biệt là Khoa Khoa học và Kỹ thuật Máy tính, đã tạo điều kiện để chúng tôi hoàn thành đề tài. Chúng tôi cũng cảm ơn các tác giả của những công trình nghiên cứu và bộ dữ liệu mà đề tài đã sử dụng.
 
-Đồ án chuyên ngành này tập trung giải quyết bài toán \textbf{thiết kế giải thuật lập lịch thích nghi theo độ bất định cho workflow AI agent động trên hạ tầng GPU hiệu năng cao dưới thông tin một phần}, đồng thời xác định \textbf{không gian trạng thái đủ dùng gần tối thiểu} (\textit{near-minimal sufficient workflow state}) để vận hành giải thuật với chi phí thấp và độ bền cao trước nhiễu ước lượng. Trên cơ sở khảo sát hệ thống 9 công trình từ lý thuyết đường găng kinh điển đến các hệ thống phục vụ tác nhân LLM giai đoạn 2025--2027, đồ án đóng góp bốn kết quả trọng tâm: (1) đề xuất kiến trúc \textbf{Giải thuật Lập lịch Thích nghi theo Độ bất định (Họ 2)} thống nhất cho cả đồ thị đầy đủ và đồ thị lộ dần, kết hợp hệ số già hóa logarit nhân cấp workflow, khóa dương toán học $\Phi_+ > 0$, cổng chiết khấu tránh rủi ro $\exp(-\lambda_k U)$ và phản hồi áp lực bộ nhớ đệm KV-cache/batch thực tế $\rho_t$ từ tầng GPU; (2) chuẩn hóa không gian 8 đặc trưng thực thi theo phương pháp định nghĩa chuẩn tắc kết hợp phép chiếu thông tin $\mathcal{I}_t$; (3) thiết lập giao thức lược bỏ và tối ưu lại tham số công bằng \textbf{RART} (\textit{Remove And Re-tune}) kèm hai lớp khóa phản biện để thu gọn không gian đặc trưng theo chế độ quan sát; và (4) xây dựng bộ dữ liệu chuẩn hóa \texttt{WorkflowIR} ba tầng (116 kịch bản, 23{,}200 workflows) tích hợp không xâm lấn qua ba điểm móc sạch trên bộ mô phỏng \texttt{microsoft/vidur}. Thực nghiệm kiểm chứng độc lập trên 72 kịch bản kiểm thử (\textit{Unseen Test}, 14{,}400 workflows) trên GPU NVIDIA A100 80GB (\texttt{Meta-Llama-3-8B}) cho thấy lập lịch nhận thức trạng thái workflow bằng RART giảm $16.0\%$ Mean WCT và $13.6\%$ P95 WCT (trung bình hình học theo kịch bản) so với FIFO ($\mathcal{L} = 1.7040$ so với $2.0000$, $p = 3.52 \times 10^{-13}$, giảm tới $45.7\%$ Mean WCT ở đồ thị thực tế tải cao $\rho = 0.9$), phát hiện Nghịch lý Simpson trên biến mở khóa kế tiếp $D$, giữ chi phí tính toán lạnh dưới góc nhìn một phần phẳng ở mức $\sim 11\text{--}12\,\mu\text{s}$/yêu cầu ngay cả với đồ thị 64 nút ($< 0.05\%$ thời gian một bước GPU), và cho điểm tổn thất thấp nhất trong các cấu hình đã thử khi cắt bỏ biến bị nghi là khuếch đại nhiễu dưới quan sát một phần (chênh lệch nhỏ, mang tính sơ bộ) ($\{C, P, R, W\}$ đạt $\mathcal{L} = 1.7025$ trên \texttt{Partial-H1} và $\{D, P, R, W\}$ đạt $\mathcal{L} = 1.7058$ trên \texttt{Frontier-only}). Các thí nghiệm tách riêng cổng bất định $U$ và áp lực phần cứng $\rho_t$ (Bước 4.1) và mở rộng đa GPU (Bước 4.5) đang chờ chạy nên chưa được báo cáo.
+\end{acknowledgments}
+~
+
+%-	Tóm tắt
+\begin{abstract}
+Các hệ thống tác nhân trí tuệ nhân tạo (AI Agent) giải một yêu cầu của người dùng bằng nhiều lời gọi mô hình ngôn ngữ lớn (LLM) đan xen với các lời gọi công cụ bên ngoài; các bước này cùng quan hệ phụ thuộc giữa chúng tạo thành một đồ thị có hướng không chu trình, gọi là workflow. Các động cơ phục vụ LLM phổ biến lập lịch theo từng yêu cầu, trong khi người dùng quan tâm tới thời gian hoàn thành toàn bộ workflow (WCT). Các công trình lập lịch nhận thức workflow gần đây phần lớn giả định biết trước toàn bộ đồ thị, hoặc chỉ dùng thông tin về độ bất định của thời gian gọi công cụ để quản lý bộ nhớ đệm KV-cache.
+
+Đồ án tìm câu trả lời cho hai câu hỏi: bộ lập lịch cần tối thiểu những thông tin trạng thái nào của workflow để đạt phần lớn lợi ích của lập lịch nhận thức workflow; và việc điều chỉnh trọng số theo độ bất định cùng áp lực tải của GPU có giúp ích khi đồ thị chỉ được quan sát một phần hay không. Từ khảo sát các công trình liên quan, đồ án định nghĩa thống nhất các đặc trưng trạng thái của workflow, xây dựng một hàm ưu tiên tham số hóa dùng chung cho mọi mức quan sát, và đề xuất giao thức lược bỏ đặc trưng có tối ưu lại tham số (RART) để xác định tập đặc trưng tối thiểu. Các thí nghiệm được thực hiện trên bộ mô phỏng Vidur với một bộ dữ liệu ba tầng xây dựng từ đồ thị khoa học thực tế, lưu lượng truy cập thực và các mẫu workflow tác nhân, có tách riêng tập hiệu chuẩn và tập kiểm thử.
+
+Trên tập kiểm thử, bộ lập lịch dựa trên trạng thái workflow giảm $16.0\%$ thời gian hoàn thành trung bình và $13.6\%$ thời gian hoàn thành ở phân vị 95 so với phục vụ theo thứ tự đến (FIFO), tính trung bình trên các kịch bản, và tốt hơn các phương pháp đối chứng còn lại. Chỉ một đặc trưng (tiến độ đã thực hiện của workflow, hoặc thời gian chờ của workflow) đã giữ được gần như toàn bộ lợi ích của tập đầy đủ, trong khi đặc trưng số bước kế tiếp được mở khóa làm xấu kết quả. Ngược lại, cơ chế điều chỉnh theo độ bất định và áp lực tải chưa cho thấy lợi ích so với trọng số cố định. Thí nghiệm tách riêng hai cơ chế này và thí nghiệm trên nhiều GPU chưa có kết quả và được để lại cho giai đoạn tiếp theo.
 
 \vspace{0.4cm}
-\textbf{Từ khóa:} Lập lịch workflow AI Agent, Phục vụ suy luận LLM, Trạng thái đủ dùng tối thiểu, Thông tin một phần, Lập lịch thích nghi theo độ bất định, Hạ tầng tính toán hiệu năng cao (HPC), Mô phỏng sự kiện rời rạc Vidur.
+\textbf{Từ khóa:} Lập lịch workflow AI Agent, Phục vụ suy luận LLM, Trạng thái tối thiểu đủ dùng, Quan sát một phần, Độ bất định, Tính toán hiệu năng cao (HPC), Mô phỏng Vidur.
+\end{abstract}
 
-\clearpage
-\chapter*{Abstract}
-\addcontentsline{toc}{chapter}{Abstract}
-
-Modern Artificial Intelligence (AI) Agents tackle complex user tasks by issuing multiple interdependent Large Language Model (LLM) inference calls interleaved with external tool executions (e.g., code sandboxes, web searches, API queries), forming a Directed Acyclic Graph (DAG) workflow. Traditional LLM serving engines schedule requests at the individual request level, which optimizes per-call latency in isolation while often degrading end-to-end Workflow Completion Time (WCT). Meanwhile, recent workflow-aware serving systems predominantly assume static a priori DAG topologies or overlook the joint impact of online partial graph revelation and heavy-tailed external tool delays on queue prioritization.
-
-This specialized project addresses \textbf{uncertainty-aware adaptive workflow scheduling for dynamic AI agents under partial information on high-performance GPU infrastructure}, grounded in a rigorous analysis of \textbf{near-minimal sufficient workflow state} to achieve low scheduling overhead and high robustness against estimation noise. Based on a systematic cross-analysis of nine foundational and state-of-the-art works (1959--2027), we make four contributions: (1) a unified \textbf{Family-2 Uncertainty-Aware Adaptive Workflow Scheduler} combining multiplicative workflow-level logarithmic aging, risk-averse exponential uncertainty discounting $\exp(-\lambda_k U)$, a mathematical positivity guard $\Phi_+ > 0$, and direct hardware pressure feedback $\rho_t$ from GPU KV-cache block occupancy and batch tokens; (2) a canonical operationalization and information-projection framework ($\mathcal{I}_t$) across eight workflow execution features; (3) a fair \textbf{Remove-And-Re-tune (RART)} ablation protocol with two defense-in-depth validation layers; and (4) a leakage-free three-tier \texttt{WorkflowIR} benchmark (116 scenarios, 23,200 workflows) integrated via three non-invasive hooks into \texttt{microsoft/vidur}. Across 72 unseen test scenarios (14,400 workflows) on an NVIDIA A100 80GB GPU serving \texttt{Meta-Llama-3-8B}, workflow-state RART scheduling reduces Mean WCT by $16.0\%$ and P95 WCT by $13.6\%$ (geometric mean over scenarios) over FIFO ($\mathcal{L} = 1.7040$ vs.\ $2.0000$, Wilcoxon $p = 3.52 \times 10^{-13}$, and up to $45.7\%$ Mean WCT reduction on heavy-load real-lifted DAGs), uncovers Simpson's Paradox on immediate downstream fan-out $D$, maintains flat $\sim 11\text{--}12\,\mu\text{s}$/request uncached partial-view overhead on 64-node DAGs, and obtains the lowest loss among the tested configurations when pruning features suspected of amplifying noise under partial observability (small margins; preliminary) ($\mathcal{L} = 1.7025$ on \texttt{Partial-H1} and $\mathcal{L} = 1.7058$ on \texttt{Frontier-only}). The isolated $U$/$\rho_t$ factorial study (Step 4.1) and the multi-GPU sweep (Step 4.5) are still pending and are not reported.
+\tableofcontents
+\listoftables
+\listoffigures
 
 % -----------------------------------------------------------------------------
-% DANH MỤC KÝ HIỆU TOÁN HỌC VÀ THUẬT NGỮ CHUYÊN NGÀNH
-% (Giải thích tường minh bằng tiếng Việt theo đúng quy tắc .agent/rules/CONTRACT.md)
+% KÝ HIỆU VÀ THUẬT NGỮ: chữ viết tắt, thuật ngữ, ký hiệu toán học
 % -----------------------------------------------------------------------------
 \clearpage
-\chapter*{Danh mục Ký hiệu và Thuật ngữ Chuyên ngành}
-\addcontentsline{toc}{chapter}{Danh mục Ký hiệu và Thuật ngữ Chuyên ngành}
+\chapter*{Ký hiệu và Thuật ngữ}
+\addcontentsline{toc}{chapter}{Ký hiệu và Thuật ngữ}
 
-Để đảm bảo tính tường minh và nhất quán xuyên suốt báo cáo, mọi ký hiệu toán học và thuật ngữ kỹ thuật cốt lõi đều được định nghĩa rõ ý nghĩa vật lý trong bảng dưới đây trước khi đi vào nội dung chi tiết của từng chương.
+Phần này liệt kê các chữ viết tắt, thuật ngữ và ký hiệu dùng trong báo cáo; cột cuối của bảng ký hiệu chỉ nơi ký hiệu được định nghĩa.
 
-\begin{longtable}{P{3.6cm} P{10.8cm}}
+{
+\small
+\renewcommand{\arraystretch}{1.3}
+
+\section*{Chữ viết tắt}
+
+\begin{longtable}{P{2.6cm} P{12.4cm}}
 \toprule
-\textbf{Ký hiệu / Thuật ngữ} & \textbf{Giải thích ý nghĩa bằng tiếng Việt} \\
+\textbf{Viết tắt} & \textbf{Tên đầy đủ và nghĩa tiếng Việt} \\
 \midrule
 \endfirsthead
 \toprule
-\textbf{Ký hiệu / Thuật ngữ} & \textbf{Giải thích ý nghĩa bằng tiếng Việt} \\
+\textbf{Viết tắt} & \textbf{Tên đầy đủ và nghĩa tiếng Việt} \\
 \midrule
 \endhead
 \bottomrule
 \endfoot
-
-\multicolumn{2}{l}{\textbf{1. Các thuật ngữ hệ thống phục vụ suy luận LLM và AI Agent}} \\
-\midrule
-Workflow / DAG & Luồng công việc của tác nhân AI biểu diễn dưới dạng Đồ thị có hướng không chu trình $G = (V, E)$, trong đó mỗi nút $v \in V$ là một bước gọi suy luận LLM và mỗi cạnh $(u, v) \in E$ biểu diễn quan hệ phụ thuộc dữ liệu hoặc lời gọi công cụ bên ngoài giữa hai bước. \\
-WCT (\textit{Workflow Completion Time}) & Thời gian hoàn thành toàn trình của một workflow (tính bằng giây), đo từ thời điểm workflow đến hệ thống ($a_w$) cho tới khi nút đích cuối cùng của workflow hoàn tất suy luận trên GPU. \\
-Prefill & Pha tiền nạp ngữ cảnh: giai đoạn GPU xử lý song song toàn bộ chuỗi token đầu vào ($L_{\text{in}}$) để sinh token đầu tiên; chi phí tính toán cơ chế tự chú ý (\textit{Self-Attention}) tăng bậc hai theo độ dài ngữ cảnh. \\
-Decode & Pha giải mã sinh tự hồi quy: giai đoạn GPU sinh lần lượt từng token đầu ra ($L_{\text{out}}$); tốc độ bị giới hạn chủ yếu bởi băng thông đọc bộ nhớ VRAM (\textit{memory-bandwidth bound}). \\
-KV-Cache & Bộ nhớ đệm Khóa--Giá trị (\textit{Key--Value Cache}) lưu các vector trạng thái trung gian trên bộ nhớ VRAM của GPU để không phải tính lại các token đã xử lý ở các bước giải mã tiếp theo. \\
-Continuous Batching & Cơ chế ghép mẻ liên tục theo từng bước lặp (\textit{iteration-level}): cho phép nạp ngay yêu cầu mới vào batch và giải phóng ngay yêu cầu vừa sinh xong token kết thúc mà không cần chờ cả mẻ hoàn tất. \\
-Chunked Prefill & Kỹ thuật chia nhỏ chuỗi prompt dài thành các khúc (\textit{chunk}) có kích thước cố định để ghép chung với các yêu cầu đang giải mã, bảo vệ độ trễ giữa hai token liên tiếp (\textit{Time-Between-Tokens --- TBT}). \\
-Preemption & Cơ chế thu hồi tạm thời: khi bộ nhớ VRAM dành cho KV-cache bị đầy, hệ thống buộc phải tạm dừng và giải phóng khối nhớ của một yêu cầu đang chạy để tránh tràn bộ nhớ, gây chi phí tính toán lại sau đó. \\
-Sequence-Length Proxy Model & \textbf{Mô hình dự đoán độ dài đầu ra}: mô hình ngôn ngữ phụ trợ kích thước nhỏ đọc văn bản câu hỏi (\textit{raw prompt text}) để dự đoán số lượng token đầu ra $\hat{L}_{\text{out}}$. Thuật ngữ \textit{Proxy Model} trong báo cáo chỉ dùng riêng cho khâu này. \\
-Analytical Quadratic Latency Estimator & \textbf{Hàm ước lượng độ trễ bậc 2} (còn gọi là \textit{Offline-Calibrated Quadratic Latency Model}): phương trình giải tích bậc hai độ phức tạp $O(1)$ quy đổi cặp số lượng token $(L_{\text{in}}, \hat{L}_{\text{out}})$ sang thời gian chạy GPU ước lượng $\hat{w}_v$ (tính bằng giây). \\
-Upper-Information Reference & \textbf{Mốc tham chiếu giàu thông tin}: bộ lập lịch được cung cấp đầy đủ 5 biến trạng thái dưới góc nhìn đồ thị đầy đủ (\textit{Full DAG}); dùng làm mốc đối chiếu lượng thông tin chứ không phải lời giải tối ưu toàn cục tuyệt đối (\textit{optimal oracle}). \\
-RART (\textit{Remove And Re-tune}) & Giao thức lược bỏ và tối ưu lại tham số: khi bỏ bớt một nhóm đặc trưng để kiểm định giá trị thông tin, bộ trọng số của các đặc trưng còn lại bắt buộc được tối ưu lại độc lập trên tập hiệu chuẩn (\textit{Calibration Set}) trước khi đánh giá trên tập kiểm thử độc lập (\textit{Unseen Test Set}). \\
-
-\midrule
-\multicolumn{2}{l}{\textbf{2. Các ký hiệu toán học trong mô hình trạng thái và giải thuật}} \\
-\midrule
-$\mathcal{I}_t$ & Góc nhìn thông tin đồ thị mà bộ lập lịch được phép quan sát tại thời điểm $t$, gồm ba chế độ: $\text{Full}$ (thấy toàn bộ DAG), $\text{Partial-}H$ (chỉ thấy tối đa $H$ tầng kế tiếp), và $\text{Frontier-only}$ (chỉ thấy các nút đã mở khóa tại biên chạy). \\
-$\mathcal{C}_t, \mathcal{R}_t$ & $\mathcal{C}_t$ là tập các nút đã thực thi xong trước thời điểm $t$; $\mathcal{R}_t$ là tập các nút/yêu cầu sẵn sàng chạy (\textit{runnable frontier}) đang nằm trong hàng đợi chờ GPU tại thời điểm $t$. \\
-$\hat{w}_v, \hat{d}_{\text{tool}}(v,u)$ & $\hat{w}_v$ là thời lượng chạy GPU ước lượng của nút $v$ (giây); $\hat{d}_{\text{tool}}(v,u)$ là độ trễ thực thi công cụ ước lượng trên cạnh $(v, u)$ (giây). \\
-$C(v, t \mid \mathcal{I}_t)$ & \textbf{Criticality} (Độ găng): tổng thời lượng có trọng số trên đường găng còn lại dài nhất tính từ nút $v$ tới ranh giới quan sát được của $\mathcal{I}_t$ (giây). \\
-$D(v, t \mid \mathcal{I}_t)$ & \textbf{Downstream Impact} (Tác động mở khóa kế tiếp): số lượng nút con trực tiếp sẽ lập tức đủ điều kiện sẵn sàng chạy ngay sau khi nút $v$ hoàn tất. \\
-$P(w, t \mid \mathcal{I}_t)$ & \textbf{Workflow Progress} (Tiến độ hoàn thành): tỷ lệ dịch vụ đã hoàn thành của workflow $w$ (ở chế độ Full) hoặc tổng dịch vụ GPU đã tích lũy $S_w(t)$ điều chỉnh theo dấu hệ số có nhớ $\eta$ (ở chế độ Partial/Frontier). \\
-$R(w, t \mid \mathcal{I}_t)$ & \textbf{Remaining Work} (Khối lượng công việc còn lại): tổng thời lượng GPU ước lượng (giây) của các nút chưa hoàn thành thuộc workflow $w$ trong phạm vi $\mathcal{I}_t$. \\
-$W(w, t)$ & \textbf{Waiting Time} (Tuổi chờ chuẩn hóa cấp workflow): $W(w,t) = (t - a_w)/H_{\text{age}}$, trong đó $a_w$ là thời điểm workflow $w$ đến hệ thống và $H_{\text{age}}$ là hằng số chuẩn hóa thang thời gian già hóa (giây). \\
-$U(r, t) \in [0, 1]$ & \textbf{Uncertainty} (Độ bất định tổng hợp): biến điều biến thích nghi lấy giá trị lớn nhất giữa độ bất định thời gian công cụ $U_{\text{time}}(r,t)$ và độ bất định cấu trúc đồ thị/nhánh động $U_{\text{struct}}(r,t)$. \\
-$\eta$ & \textbf{Hệ số có nhớ} (\textit{Memoryfulness factor}): $\eta = -\text{Corr}(k, N - k)$, đo tương quan âm giữa số bước đã chạy $k$ và số bước còn lại $N - k$ của một họ workflow. $\eta > 0$ biểu thị tính ``càng chạy lâu càng gần đích''; $\eta \le 0$ biểu thị phân phối không nhớ hoặc đuôi nặng. \\
-$\rho_t \in [0, 1]$ & \textbf{Áp lực phần cứng HPC tức thời} tại replica GPU: giá trị cực đại giữa tỷ lệ chiếm dụng khối bộ nhớ VRAM KV-cache và áp lực token đang chờ so với ngân sách \textit{chunked prefill}. \\
-$g_W(W(w,t))$ & Hệ số già hóa logarit tự nhiên dạng nhân cấp workflow: $g_W = 1 + \theta_W \ln(1 + W(w,t)) \ge 1$, bảo đảm chống bỏ đói (\textit{starvation-free}). \\
-$\Phi_+(r, t; U, \rho_t)$ & Hàm điểm lõi đã qua khóa dương (\textit{Positivity Guard} với hằng số nền $\epsilon_0 > 0$), đảm bảo $\Phi_+ > 0$ để phép nhân với $g_W$ không bao giờ đảo ngược chiều chống bỏ đói. \\
-$S_{\min}^{\text{Full}}, S_{\min}^{\text{Partial}}$ & Tập đặc trưng đủ dùng gần tối thiểu (\textit{Near-Minimal Sufficient State}) thu được qua giao thức RART tương ứng dưới chế độ đồ thị đầy đủ và chế độ thông tin một phần / đồ thị động. \\
+\texttt{AND-join} / \texttt{OR-join} & Ngữ nghĩa hội tụ của một nút: \texttt{AND-join} chỉ sẵn sàng khi mọi cạnh vào đã hoàn tất; \texttt{OR-join} sẵn sàng khi nhánh cha được chọn đầu tiên hoàn tất. \\
+\addlinespace[2pt]
+\textbf{CV} & \textit{Coefficient of Variation}: hệ số biến thiên (độ lệch chuẩn chia trung bình). \\
+\addlinespace[2pt]
+\textbf{DAG} & \textit{Directed Acyclic Graph}: đồ thị có hướng không chu trình. \\
+\addlinespace[2pt]
+\textbf{FIFO} & \textit{First-In-First-Out}: phục vụ theo thứ tự đến. \\
+\addlinespace[2pt]
+\textbf{GPU} & \textit{Graphics Processing Unit}: bộ xử lý đồ họa dùng để chạy mô hình. \\
+\addlinespace[2pt]
+\textbf{HPC} & \textit{High-Performance Computing}: tính toán hiệu năng cao. \\
+\addlinespace[2pt]
+\textbf{KV-cache} & \textit{Key--Value Cache}: bộ nhớ đệm khóa--giá trị, lưu các vector trạng thái trung gian trên bộ nhớ VRAM của GPU để không phải tính lại các token đã xử lý ở các bước giải mã tiếp theo. \\
+\addlinespace[2pt]
+\textbf{LLM} & \textit{Large Language Model}: mô hình ngôn ngữ lớn. \\
+\addlinespace[2pt]
+\textbf{RART} & \textit{Remove And Re-tune}: giao thức lược bỏ và tối ưu lại tham số: khi bỏ bớt một nhóm đặc trưng để kiểm định giá trị thông tin, bộ trọng số của các đặc trưng còn lại được tối ưu lại độc lập trên tập hiệu chuẩn trước khi đánh giá trên tập kiểm thử độc lập. \\
+\addlinespace[2pt]
+\textbf{SJF} & \textit{Shortest Job First}: ưu tiên việc ngắn nhất. \\
+\addlinespace[2pt]
+\textbf{SRPT} & \textit{Shortest Remaining Processing Time}: ưu tiên việc còn ít nhất. \\
+\addlinespace[2pt]
+\textbf{TBT} & \textit{Time-Between-Tokens}: độ trễ giữa hai token liên tiếp. \\
+\addlinespace[2pt]
+\textbf{WCT} & \textit{Workflow Completion Time}: thời gian hoàn thành workflow. \\
 \end{longtable}
 
-% -----------------------------------------------------------------------------
-% MỤC LỤC, DANH MỤC BẢNG VÀ HÌNH VẼ
-% -----------------------------------------------------------------------------
 \clearpage
-\tableofcontents
-\clearpage
-\listoftables
-\clearpage
-\listoffigures
+\section*{Thuật ngữ}
+
+\begin{longtable}{P{4.2cm} P{10.4cm}}
+\toprule
+\textbf{Thuật ngữ} & \textbf{Giải thích} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Thuật ngữ} & \textbf{Giải thích} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\textbf{Analytical Quadratic Latency Estimator} \newline (\textit{Offline-Calibrated Quadratic Latency Model}) & \textbf{Hàm ước lượng độ trễ bậc 2}: phương trình giải tích bậc hai độ phức tạp $O(1)$ quy đổi cặp số lượng token $(L_{\text{in}}, \hat{L}_{\text{out}})$ sang thời gian chạy GPU ước lượng $\hat{w}_v$ (tính bằng giây). \\
+\addlinespace[2pt]
+\textbf{Calibration / Test set} \newline (tập hiệu chuẩn / tập kiểm thử) & Tập hiệu chuẩn dùng để tối ưu tham số; tập kiểm thử độc lập chỉ dùng để đánh giá một lần, khác tệp đồ thị, khác hạt giống và khác khoảng thời gian lưu lượng. \\
+\addlinespace[2pt]
+\textbf{Chunked Prefill} & Kỹ thuật chia nhỏ chuỗi prompt dài thành các khúc (\textit{chunk}) có kích thước cố định để ghép chung với các yêu cầu đang giải mã, bảo vệ độ trễ giữa hai token liên tiếp (TBT). \\
+\addlinespace[2pt]
+\textbf{Continuous Batching} \newline (ghép mẻ liên tục) & Cơ chế ghép mẻ theo từng bước lặp (\textit{iteration-level}): cho phép nạp ngay yêu cầu mới vào batch và giải phóng ngay yêu cầu vừa sinh xong token kết thúc mà không cần chờ cả mẻ hoàn tất. \\
+\addlinespace[2pt]
+\textbf{Decode} \newline (pha giải mã) & Giai đoạn GPU sinh lần lượt từng token đầu ra ($L_{\text{out}}$) theo kiểu tự hồi quy; tốc độ bị giới hạn chủ yếu bởi băng thông đọc bộ nhớ VRAM (\textit{memory-bandwidth bound}). \\
+\addlinespace[2pt]
+\textbf{Preemption} \newline (thu hồi tạm thời) & Khi bộ nhớ VRAM dành cho KV-cache bị đầy, hệ thống buộc phải tạm dừng và giải phóng khối nhớ của một yêu cầu đang chạy để tránh tràn bộ nhớ, gây chi phí tính toán lại sau đó. \\
+\addlinespace[2pt]
+\textbf{Prefill} \newline (pha tiền nạp ngữ cảnh) & Giai đoạn GPU xử lý song song toàn bộ chuỗi token đầu vào ($L_{\text{in}}$) để sinh token đầu tiên; chi phí tính toán cơ chế tự chú ý (\textit{Self-Attention}) tăng bậc hai theo độ dài ngữ cảnh. \\
+\addlinespace[2pt]
+\textbf{Sequence-Length Proxy Model} \newline (mô hình dự đoán độ dài đầu ra) & Mô hình ngôn ngữ phụ trợ kích thước nhỏ đọc văn bản câu hỏi (\textit{raw prompt text}) để dự đoán số lượng token đầu ra $\hat{L}_{\text{out}}$. Thuật ngữ \textit{Proxy Model} trong báo cáo chỉ dùng riêng cho khâu này. \\
+\addlinespace[2pt]
+\textbf{Spearman $r_s$ / Kendall $\tau_k$} & Hai hệ số tương quan hạng: đo mức độ hai đại lượng cùng tăng/giảm đơn điệu, không đòi hỏi quan hệ tuyến tính. \\
+\addlinespace[2pt]
+\textbf{Upper-Information Reference} \newline (mốc tham chiếu giàu thông tin) & Bộ lập lịch được cung cấp đầy đủ 5 biến trạng thái dưới góc nhìn đồ thị đầy đủ (\textit{Full DAG}); dùng làm mốc đối chiếu lượng thông tin, không phải lời giải tối ưu (\textit{optimal oracle}). \\
+\addlinespace[2pt]
+\textbf{Wilcoxon signed-rank} & Kiểm định phi tham số so sánh hai chính sách theo cặp trên cùng các kịch bản; giá trị $p$ nhỏ cho biết chênh lệch khó xảy ra do ngẫu nhiên. \\
+\addlinespace[2pt]
+\textbf{Workflow} \newline (luồng công việc) & Luồng công việc của tác nhân AI biểu diễn dưới dạng DAG $G = (V, E)$, trong đó mỗi nút $v \in V$ là một bước gọi suy luận LLM và mỗi cạnh $(u, v) \in E$ biểu diễn quan hệ phụ thuộc dữ liệu hoặc lời gọi công cụ bên ngoài giữa hai bước (định nghĩa hình thức ở Mục~\ref{sec:meth_system_model}). \\
+\end{longtable}
+
+\section*{Ký hiệu toán học}
+
+\begin{longtable}{P{3.2cm} P{8.8cm} P{2.6cm}}
+\toprule
+\textbf{Ký hiệu} & \textbf{Ý nghĩa} & \textbf{Định nghĩa} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Ký hiệu} & \textbf{Ý nghĩa} & \textbf{Định nghĩa} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+$\text{Pa}(v), \text{Succ}(v)$ & Tập nút cha (đầu của các cạnh vào $v$) và tập nút con (đuôi của các cạnh ra từ $v$). & Định nghĩa~\ref{def:workflow} \\
+\addlinespace[2pt]
+$\mathcal{I}_t$ & Góc nhìn thông tin đồ thị mà bộ lập lịch được phép quan sát tại thời điểm $t$, gồm ba chế độ: $\text{Full}$ (thấy toàn bộ DAG), $\text{Partial-}H$ (chỉ thấy tối đa $H$ tầng kế tiếp), và $\text{Frontier-only}$ (chỉ thấy các nút đã mở khóa tại biên chạy). & Định nghĩa~\ref{def:observation} \\
+\addlinespace[2pt]
+$\mathcal{C}_t, \mathcal{R}_t$ & $\mathcal{C}_t$ là tập các nút đã thực thi xong trước thời điểm $t$; $\mathcal{R}_t$ là tập các nút/yêu cầu sẵn sàng chạy (\textit{runnable frontier}) đang nằm trong hàng đợi chờ GPU tại thời điểm $t$. & Định nghĩa~\ref{def:ready} \\
+\addlinespace[2pt]
+$\hat{w}_v, \hat{d}_{\text{tool}}(v,u)$ & $\hat{w}_v$ là thời lượng chạy GPU ước lượng của nút $v$ (giây); $\hat{d}_{\text{tool}}(v,u)$ là độ trễ thực thi công cụ ước lượng trên cạnh $(v, u)$ (giây). & (\ref{eq:quadratic_latency_estimator}) \\
+\addlinespace[2pt]
+$C(v, t \mid \mathcal{I}_t)$ & \textbf{Criticality} (độ găng): tổng thời lượng có trọng số trên đường găng còn lại dài nhất tính từ nút $v$ tới ranh giới quan sát được của $\mathcal{I}_t$ (giây). & (\ref{eq:feat_C}) \\
+\addlinespace[2pt]
+$D(v, t \mid \mathcal{I}_t)$ & \textbf{Downstream Impact} (tác động mở khóa kế tiếp): số lượng nút con trực tiếp sẽ lập tức đủ điều kiện sẵn sàng chạy ngay sau khi nút $v$ hoàn tất. & (\ref{eq:feat_D}) \\
+\addlinespace[2pt]
+$P(w, t \mid \mathcal{I}_t)$ & \textbf{Workflow Progress} (tiến độ hoàn thành): tỷ lệ dịch vụ đã hoàn thành của workflow $w$ (ở chế độ Full) hoặc tổng thời gian GPU đã nhận $S_w(t)$ (ở chế độ Partial/Frontier); chiều ưu tiên được đảo khi hệ số có nhớ $\eta$ đủ âm. & (\ref{eq:feat_P}) \\
+\addlinespace[2pt]
+$R(w, t \mid \mathcal{I}_t)$ & \textbf{Remaining Work} (khối lượng công việc còn lại): tổng thời lượng GPU ước lượng (giây) của các nút chưa hoàn thành thuộc workflow $w$ trong phạm vi $\mathcal{I}_t$. & (\ref{eq:feat_R}) \\
+\addlinespace[2pt]
+$W(w, t)$ & \textbf{Waiting Time} (tuổi chờ chuẩn hóa cấp workflow): $W(w,t) = (t - a_w)/H_{\text{age}}$, trong đó $a_w$ là thời điểm workflow $w$ đến hệ thống và $H_{\text{age}}$ là hằng số chuẩn hóa thang thời gian già hóa (giây). & (\ref{eq:feat_W}) \\
+\addlinespace[2pt]
+$U(r, t) \in [0, 1]$ & \textbf{Uncertainty} (độ bất định tổng hợp): biến điều biến thích nghi lấy giá trị lớn nhất giữa độ bất định thời gian công cụ $U_{\text{time}}(r,t)$ và độ bất định cấu trúc đồ thị/nhánh động $U_{\text{struct}}(r,t)$. & (\ref{eq:u_total}) \\
+\addlinespace[2pt]
+$\eta$ & \textbf{Hệ số có nhớ} (\textit{memoryfulness factor}): $\eta = -\text{Corr}(k, N - k)$, đo tương quan âm giữa số bước đã chạy $k$ và số bước còn lại $N - k$ của một họ workflow. $\eta > 0$ biểu thị tính ``càng chạy lâu càng gần đích''; $\eta \le 0$ biểu thị phân phối không nhớ hoặc đuôi nặng. & (\ref{eq:p_eta_deadzone}) \\
+\addlinespace[2pt]
+$\rho_t \in [0, 1]$ & \textbf{Áp lực tải phần cứng tức thời} tại một replica GPU (trong trao đổi nhóm còn gọi là ``độ đầy tải''): giá trị lớn nhất giữa tỷ lệ khối KV-cache đang bị chiếm và lượng token đang chờ so với ngân sách \textit{chunked prefill}. & (\ref{eq:hpc_rho_t}) \\
+\addlinespace[2pt]
+$g_W(W(w,t))$ & Hệ số già hóa logarit dạng nhân cấp workflow: $g_W = 1 + \theta_W \ln(1 + W(w,t)) \ge 1$, tăng đơn điệu theo tuổi chờ. & (\ref{eq:log_aging}) \\
+\addlinespace[2pt]
+$\Phi_+(r, t; U, \rho_t)$ & Hàm điểm lõi sau khóa dương (\textit{Positivity Guard}, hằng số nền $\epsilon_0 > 0$), bảo đảm $\Phi_+ > 0$ để điểm tổng tăng theo tuổi chờ. & (\ref{eq:positivity_guard}) \\
+\addlinespace[2pt]
+$S_{\min}^{\text{Full}}, S_{\min}^{\text{Partial}}$ & Tập đặc trưng đủ dùng gần tối thiểu (\textit{Near-Minimal Sufficient State}) thu được qua giao thức RART tương ứng dưới chế độ đồ thị đầy đủ và chế độ thông tin một phần / đồ thị động. & Mục~\ref{sec:meth_rart_defense} \\
+\addlinespace[2pt]
+$\mathcal{L}$ & Điểm tổn thất: tổng tỷ số trung bình hình học của Mean WCT và P95 WCT so với FIFO; FIFO có $\mathcal{L}=2$, càng nhỏ càng tốt. & (\ref{eq:rart_objective}) \\
+\end{longtable}
+
+}

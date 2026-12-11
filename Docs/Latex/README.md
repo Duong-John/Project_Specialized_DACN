@@ -1,6 +1,6 @@
 # Tài liệu Báo cáo Đồ án Chuyên ngành (LaTeX)
 
-> **Trạng thái phiên bản:** **Bản thảo Báo cáo Phiên bản 2 (Draft v2 — Phương án B)** — Đã chuẩn hóa toàn bộ phương pháp luận theo hệ thống `Resolution`, cập nhật đầy đủ số liệu kiểm chứng thực nghiệm và 11 biểu đồ 300 DPI từ **Chặng 1** (`equivalence`) xuyên suốt **Bước 1, Bước 1.5, Bước 2, Bước 3, Bước 4** trên 72 kịch bản kiểm thử độc lập (`14,400` workflows), đồng thời giữ khung bảng minh bạch cho 3 hạng mục mở rộng đang chạy trên máy chủ Ubuntu (`step4_1`, `step4_5`, `extensions` / `--supplement-k23`) và thông tin hành chính trang bìa.
+> **Trạng thái phiên bản:** **Bản thảo v3** — Viết lại toàn bộ theo các nhận xét đối chiếu số liệu: mọi số liệu lấy từ `Results/analysis_outputs/tables/*.csv` và `Results/vidur/`; thêm định nghĩa DAG hình thức (Chương 3), mục Phương pháp nghiên cứu (Chương 1), Chương 6 trả lời theo từng câu hỏi nghiên cứu và bổ sung giới hạn L6–L9. Các bước `step4_1`, `step4_5`, `extensions` / `--supplement-k23` chưa có kết quả và được ghi rõ là chưa có.
 
 Thư mục `Docs/Latex/` chứa toàn bộ mã nguồn LaTeX tự chứa (*self-contained*) của báo cáo **Đồ án Chuyên ngành (ĐACN)** cho đề tài:
 > *"Nghiên cứu và phát triển giải thuật lập lịch dựa trên đặc điểm thực thi của workflow AI agent trên hạ tầng tính toán hiệu năng cao"*
@@ -13,8 +13,10 @@ Toàn bộ nội dung, công thức toán học, sơ đồ kiến trúc, bảng 
 
 ```text
 Docs/Latex/
-├── main.tex                              # Tệp điều phối chính (khai báo gói lệnh và ghép các chương)
-├── references.bib                        # Cơ sở dữ liệu BibTeX gồm 24 tài liệu đã kiểm chứng (cập nhật HPDC '26, KDD '25, Autellix 11 tác giả)
+├── main.tex                              # Tệp điều phối chính (lớp book, định dạng theo mẫu bkthesis)
+├── bkthesis.sty                          # Gói định dạng mẫu HCMUT: trang bìa, Lời cam đoan, Lời ngỏ, Tóm tắt, lề trang
+├── LogoBK.png                            # Logo BK dùng trên trang bìa
+├── references.bib                        # Cơ sở dữ liệu BibTeX gồm 27 tài liệu (v3: thêm ReAct, LATS, Transformer; thay LLMServingSim bằng bản 2.0 đã đọc)
 ├── README.md                             # Hướng dẫn cấu trúc và cách biên dịch thủ công (tệp này)
 ├── figures/                              # 11 biểu đồ thực nghiệm 300 DPI trích xuất từ Results/analysis_outputs/figures/
 │   ├── fig0_1_load_calibration_probe.png
@@ -70,8 +72,8 @@ pdflatex -interaction=nonstopmode main.tex
 
 ## 3. Các Hạng mục Còn Chờ Bổ sung sau khi Hoàn tất Đợt Chạy Mở rộng
 
-1. **Thông tin hành chính trên trang bìa (`chapters/frontmatter.tex`):** Điền họ tên Giảng viên hướng dẫn và Mã số sinh viên (`MSSV`) vào các vị trí `[Chờ bổ sung]`.
-2. **Ba chặng thực nghiệm mở rộng đang chạy trên máy chủ Ubuntu (`chapters/chapter5_evaluation.tex` — Mục 5.7):**
+1. **Thông tin hành chính:** đã điền tập thể hướng dẫn, tổ chuyên môn, hội đồng và MSSV trong `main.tex` (các lệnh `\csSupervise`, `\csCouncil`, `\csReviewer`, `\csReviewerAssistant`, `\csReviewerMember`, `\cstuname`). Nhãn trên bìa đã đổi thành "TỔ CHUYÊN MÔN" và "TẬP THỂ HƯỚNG DẪN" trong `bkthesis.sty`.
+2. **Ba chặng thực nghiệm chưa có kết quả (`chapters/chapter5_evaluation.tex` — mục "Các Thí nghiệm chưa có Kết quả"; khi có số liệu cần cập nhật cả Tóm tắt, Bảng 6.1 và mục RQ5 ở Chương 6):**
    - **Bước 4.1 (`Results/vidur/Partial_DAG/step4_1_factorial_2x2/`):** Điền kết quả 4 tổ hợp tách nhân tố $2 \times 2$ trên tập $S_4^* = \{C, P, R, W\}$ vào Bảng `tab:step4_1_factorial_template`.
-   - **Bước 4.5 (`Results/vidur/Partial_DAG/step4_5_hpc_scalability/`):** Điền kết quả mở rộng cụm $2\times$ và $4\times$ NVIDIA A100 80GB (`Push LOR`) vào Bảng `tab:step4_5_hpc_overhead_template`.
+   - **Bước 4.5 (`Results/vidur/Partial_DAG/step4_5_hpc_scalability/`):** Bổ sung một bảng kết quả $1\times$/$2\times$/$4\times$ A100 (`LOR`) vào mục "Các Thí nghiệm chưa có Kết quả" (bản v3 đã bỏ bảng khung có ô điền sẵn số liệu Bước 4).
    - **Extensions & Supplement (`extensions/`, `supplement_k23.json`):** Bổ sung kết quả kiểm chứng chéo `Tiny MLP + CMA-ES` (Lớp phản biện 2), hai cực Pareto $\lambda \in \{0.0, 3.0\}$ và các điểm nội suy $k \in \{2, 3\}$ sau khi chạy lại `python Results/analyze_results.py --pdf`.

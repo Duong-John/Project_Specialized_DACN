@@ -1,0 +1,200 @@
+% =============================================================================
+% CHƯƠNG 2: CƠ SỞ LÝ THUYẾT
+% Vai trò: kiến thức cần có để hiểu bài toán; mỗi mục nói rõ được dùng ở đâu.
+% =============================================================================
+\chapter{Cơ sở lý thuyết}
+\label{chap:background}
+
+Để hiểu bài toán của đề tài, người đọc cần nắm bốn nhóm kiến thức. Thứ nhất, workflow của tác nhân được biểu diễn bằng đồ thị có hướng không chu trình, nên cần biết đồ thị này gồm những gì và nhóm dùng nó ra sao. Thứ hai, không phải lúc nào bộ lập lịch cũng biết đầy đủ đồ thị, nên cần phân biệt các loại workflow và các mức thông tin có thể có. Thứ ba, các yêu cầu của workflow được phục vụ trên GPU theo những cơ chế riêng, và chính các cơ chế này cho biết quyết định lập lịch nằm ở đâu. Thứ tư, đề tài dựa trên một số chính sách lập lịch hàng đợi quen thuộc, vừa để làm phương pháp đối chứng vừa để làm nền cho hàm ưu tiên đề xuất. Bốn mục dưới đây trình bày lần lượt bốn nhóm này.
+
+\section{Đồ thị có hướng không chu trình và workflow của tác nhân}
+\label{sec:rw_dag}
+
+Một workflow gồm nhiều bước, và bước sau thường phải chờ kết quả của bước trước. Cách tự nhiên để mô tả quan hệ "phải chờ" này là dùng đồ thị có hướng không chu trình (\textit{Directed Acyclic Graph}, DAG). Mục này nhắc lại khái niệm DAG, sau đó giải thích nhóm dùng DAG cho workflow của tác nhân như thế nào, và cuối cùng chỉ ra điểm khác giữa DAG của đề tài với DAG trong các bài toán lập lịch kinh điển.
+
+\subsection{Khái niệm đồ thị có hướng không chu trình}
+\label{sec:c2_dag_basics}
+
+Một đồ thị có hướng gồm một tập nút và một tập cạnh, trong đó mỗi cạnh đi từ một nút tới một nút khác theo một chiều xác định. Nếu có cạnh đi từ nút $u$ tới nút $v$, ta gọi $u$ là nút cha và $v$ là nút con. Đối với $u$, cạnh này là một cạnh ra; đối với $v$, nó là một cạnh vào. Số cạnh vào của một nút gọi là bậc vào, số cạnh ra gọi là bậc ra. Nút không có cạnh vào nào là nút nguồn, tức điểm bắt đầu; nút không có cạnh ra nào là nút đích, tức điểm kết thúc.
+
+Đồ thị được gọi là không chu trình nếu đi theo chiều các cạnh thì không bao giờ quay lại được nút xuất phát. Điều kiện này quan trọng vì nó bảo đảm các nút luôn xếp được thành một dãy, gọi là thứ tự tô-pô, sao cho mọi cạnh đều đi từ nút đứng trước sang nút đứng sau. Thứ tự này tìm được bằng thuật toán Kahn, và nếu thuật toán không xếp hết được các nút thì đồ thị có chu trình. Từ đó có ba tính chất được dùng trong các chương sau:
+
+\begin{itemize}
+    \item \textbf{Tính chất 1:} Luôn có ít nhất một cách xếp các nút sao cho không nút nào đứng trước nút cha của nó, nên luôn tồn tại một thứ tự thực thi hợp lệ.
+    \item \textbf{Tính chất 2:} Một nút chỉ chạy được khi các nút cha cần thiết của nó đã xong. Vì vậy, tại mỗi thời điểm, tập các nút sẵn sàng chạy do cấu trúc đồ thị quyết định chứ không do bộ lập lịch tự chọn.
+    \item \textbf{Tính chất 3:} Một DAG hữu hạn luôn có ít nhất một nút nguồn và một nút đích, nên mỗi lần thực thi có điểm bắt đầu và điểm kết thúc rõ ràng.
+\end{itemize}
+
+Tính chất 2 là lý do bộ lập lịch của đề tài chỉ được chọn trong số các yêu cầu đã sẵn sàng; nó sẽ được dùng để định nghĩa tập yêu cầu sẵn sàng ở Chương \ref{chap:problem}.
+
+\subsection{DAG của workflow tác nhân trong đề tài}
+\label{sec:c2_agent_dag}
+
+Trong đề tài, mỗi nút của DAG là một bước làm việc của tác nhân, và mỗi bước như vậy là một lần gọi mô hình ngôn ngữ lớn. Ví dụ, bước lập kế hoạch của tác nhân điều phối (\textit{planner}), bước viết mã của tác nhân lập trình (\textit{coder}) hay bước kiểm tra của tác nhân kiểm định (\textit{verifier}) đều là các nút. Mỗi nút có một số thuộc tính mà bộ lập lịch quan tâm: độ dài đầu vào, biết được ngay khi nút sẵn sàng; độ dài đầu ra, chỉ biết sau khi bước đó chạy xong; xác suất phải chạy lại nếu bước kiểm tra thất bại; và cách nút chờ các nút cha của nó.
+
+Cạnh thể hiện việc bước sau cần kết quả của bước trước. Với một nút $v$, các cạnh vào đến từ những bước mà $v$ cần kết quả, còn các cạnh ra đi tới những bước sẽ dùng kết quả của $v$. Khác với đồ thị thông thường, một cạnh trong đề tài có thể kèm một lời gọi công cụ, ví dụ chạy thử mã hay tìm kiếm trên mạng. Trong thời gian công cụ chạy, bước sau phải chờ, và thời gian chờ này không biết trước. Một cạnh cũng có thể chỉ được kích hoạt với một xác suất nào đó, khi tác nhân chọn một trong nhiều hướng đi.
+
+Từ hai loại cạnh trên, có hai cách một nút chờ các nút cha, theo cách gọi của KVFlow \cite{pan2025kvflow}. Với cách chờ AND, nút chỉ sẵn sàng khi mọi cạnh vào được kích hoạt đã xong. Với cách chờ OR, nút sẵn sàng ngay khi nhánh được chọn đã xong. Tương tự, các cạnh ra của một nút được chia thành nhóm AND, trong đó mọi cạnh đều được kích hoạt, và nhóm OR, trong đó chỉ một cạnh được chọn. Hình \ref{fig:c2_planner_dag} là một ví dụ có đủ các khái niệm này.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        >={Stealth[length=2.2mm]},
+        nd/.style={draw, rounded corners=2pt, minimum width=2.1cm, minimum height=0.8cm, align=center, font=\small},
+        every edge/.style={draw, ->}
+    ]
+        \node[nd] (p) at (0,0) {Planner};
+        \node[nd] (a1) at (4.2,1.5) {Agent 1};
+        \node[nd] (a2) at (4.2,0) {Agent 2};
+        \node[nd] (a3) at (4.2,-1.5) {Agent 3};
+        \node[nd] (s) at (8.6,0) {Tổng hợp};
+        \draw[->] (p) -- (a1);
+        \draw[->] (p) -- (a2);
+        \draw[->] (p) -- (a3);
+        \draw[->] (a1) -- (s);
+        \draw[->] (a3) -- (s);
+        \draw[->] (a2) -- node[above, font=\footnotesize, draw, rounded corners=1pt, fill=white, inner sep=2pt] {công cụ} (s);
+    \end{tikzpicture}
+    \caption{Workflow ví dụ: Planner, ba agent và nút Tổng hợp.}
+    \label{fig:c2_planner_dag}
+\end{figure}
+
+Trong ví dụ này, Planner là nút nguồn. Nó giao việc cho ba agent qua ba cạnh ra thuộc cùng một nhóm AND, nên cả ba agent đều phải chạy. Mỗi agent có một cạnh vào từ Planner và một cạnh ra tới nút Tổng hợp; riêng cạnh từ Agent 2 kèm một lời gọi công cụ. Nút Tổng hợp là nút đích và chờ theo kiểu AND, nên nó chỉ chạy được khi cả ba agent đã xong và công cụ trên cạnh của Agent 2 đã trả kết quả. Như vậy, dù Agent 1 và Agent 3 xong sớm, thời điểm workflow kết thúc vẫn bị quyết định bởi nhánh chậm nhất. Đây là hình minh họa khái niệm, không phải một workflow được đo trong đề tài.
+
+Từ các mô tả trên, DAG của đề tài có thêm bốn tính chất so với DAG thông thường. Thứ nhất, việc một bước phải chạy lại được ghi thành thuộc tính của nút (số lần chạy là ngẫu nhiên), nhờ đó đồ thị vẫn không có chu trình. Thứ hai, tổng xác suất của các nhánh OR xuất phát từ một nút luôn bằng $1$. Thứ ba, mỗi nút mang thời gian chạy trên GPU và mỗi cạnh mang thời gian chờ công cụ. Thứ tư, hệ thống không chỉ có một đồ thị: nhiều workflow đến theo thời gian và các bước sẵn sàng của chúng cùng xếp vào một hàng đợi GPU. Chương \ref{chap:problem} (Định nghĩa \ref{def:workflow}) viết lại các khái niệm này dưới dạng hình thức.
+
+\subsection{Đường găng, thứ hạng hướng lên và khác biệt so với HEFT, CPM}
+\label{sec:c2_heft}
+
+Khi đã có đồ thị và thời lượng của từng nút, câu hỏi tiếp theo là nút nào ảnh hưởng nhiều nhất tới thời điểm kết thúc. Phương pháp đường găng (CPM) trả lời câu hỏi này \cite{kelley1959cpm}. Đường găng là đường đi có tổng thời lượng lớn nhất từ nút nguồn tới nút đích. Vì mọi nút trên đường này đều phải chạy nối tiếp nhau, độ dài của nó là thời gian ngắn nhất để hoàn thành cả đồ thị khi tài nguyên không giới hạn. Một nút nằm trên đường găng không có thời gian dự trữ, nên nếu nó bị chậm thì cả đồ thị bị chậm theo.
+
+Thuật toán HEFT \cite{topcuoglu2002heft} dùng cùng ý tưởng để quyết định thứ tự chạy. HEFT gán cho mỗi nút một thứ hạng hướng lên (\textit{upward rank}), bằng độ dài đường dài nhất từ nút đó tới nút đích, có tính cả thời gian tính toán trung bình của các nút và thời gian truyền dữ liệu trung bình trên các cạnh. Nút có thứ hạng cao hơn được xét trước. Trong HEFT, mỗi nút là một tác vụ tính toán và tài nguyên là một tập bộ xử lý khác nhau. Thuật toán có hai pha: pha thứ nhất xếp các tác vụ theo thứ hạng hướng lên, pha thứ hai gán từng tác vụ cho bộ xử lý giúp nó xong sớm nhất. Đề tài dùng lại khái niệm đường găng và thứ hạng hướng lên để đo mức quan trọng của một bước đối với thời điểm kết thúc của workflow, và dùng một phiên bản của HEFT làm phương pháp đối chứng ở Chương \ref{chap:evaluation}.
+
+Tuy nhiên, không thể áp dụng nguyên vẹn HEFT hay CPM cho workflow của tác nhân, vì hai loại đồ thị khác nhau ở nhiều điểm, như tóm tắt trong Bảng \ref{tab:c2_heft_compare}.
+
+\begin{table}[H]
+    \centering
+    \footnotesize
+    \renewcommand{\arraystretch}{1.2}
+    \caption{So sánh DAG trong CPM, HEFT và DAG của workflow tác nhân trong đề tài.}
+    \label{tab:c2_heft_compare}
+    \begin{tabular}{p{2.5cm}p{6.0cm}p{6.5cm}}
+        \toprule
+        Tiêu chí & DAG trong CPM và HEFT & DAG trong đề tài \\
+        \midrule
+        Nút & Tác vụ tính toán. & Một lời gọi suy luận LLM của tác nhân. \\
+        Cạnh & Phụ thuộc dữ liệu, kèm chi phí truyền dữ liệu. & Phụ thuộc đầu ra, có thể kèm lời gọi công cụ với thời gian chờ ngẫu nhiên và xác suất kích hoạt. \\
+        Thông tin về đồ thị & Biết trước toàn bộ đồ thị. & Có thể lộ dần trong lúc chạy. \\
+        Số đồ thị & Một đồ thị. & Nhiều workflow đến trực tuyến theo thời gian. \\
+        Tài nguyên & Bộ xử lý dị chủng, mỗi bộ chạy một tác vụ. & Một GPU ghép mẻ nhiều yêu cầu. \\
+        Thời lượng & Xác định, dùng chi phí trung bình. & Độ dài đầu ra và thời gian công cụ là ngẫu nhiên. \\
+        Rẽ nhánh và chạy lại & Không có. & Có nhánh OR và chạy lại. \\
+        Mục tiêu & Độ dài lịch (\textit{makespan}) của một đồ thị. & Thời gian hoàn thành trung bình và đuôi của nhiều workflow. \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Hai khác biệt trong bảng ảnh hưởng trực tiếp tới cách đề tài dùng các khái niệm trên. Thứ nhất, vì đồ thị có thể chưa lộ hết, thứ hạng hướng lên chỉ tính được trên phần đồ thị mà bộ lập lịch đang thấy, nên nó có thể ngắn hơn đường găng thật. Thứ hai, vì tài nguyên là một hàng đợi GPU chung chứ không phải nhiều bộ xử lý để gán, đề tài chỉ dùng thứ hạng hướng lên để sắp thứ tự trong hàng đợi và bỏ pha chọn bộ xử lý của HEFT.
+
+\section{Các loại DAG và mức thông tin trong workflow tác nhân}
+\label{sec:c2_agent_workflows}
+
+Mục trước giả định bộ lập lịch đã có đồ thị. Thực tế không đơn giản như vậy: hình dạng của workflow tùy thuộc vào cách tác nhân làm việc, và có những workflow mà ngay cả hệ thống cũng chỉ biết được dần dần. Mục này trình bày các loại DAG thường gặp, sau đó phân biệt hai trường hợp biết đầy đủ và biết một phần đồ thị, và cuối cùng xác định phạm vi mà đề tài xét.
+
+\subsection{Các loại DAG thường gặp}
+
+Các workflow của tác nhân thường thuộc một trong bốn dạng. Ba dạng đầu được vẽ ở Hình \ref{fig:c2_dag_types}.
+
+\paragraph{Dạng 1: Chuỗi tuần tự.} Tác nhân kiểu ReAct \cite{yao2023react} lặp đi lặp lại hai việc: suy luận để chọn hành động, rồi thực hiện hành động và đọc kết quả. Về bản chất đây là một vòng lặp, không phải DAG. Tuy nhiên, khi trải vòng lặp ra theo số lượt thực tế, ta được một chuỗi các bước nối tiếp nhau, trong đó số bước chỉ biết khi tác nhân dừng. Continuum \cite{li2027continuum} xét đúng dạng chuỗi này.
+
+\paragraph{Dạng 2: Phân nhánh và hội tụ.} Một bước chia việc cho nhiều bước chạy song song, rồi một bước khác gom kết quả lại, như ví dụ Planner ở Hình \ref{fig:c2_planner_dag}. Các mẫu chia để trị (\textit{map-reduce}) hay nhiều tác nhân tranh luận rồi tổng hợp đều thuộc dạng này; Helium \cite{wadlom2026helium} cung cấp năm mẫu như vậy.
+
+\paragraph{Dạng 3: Rẽ nhánh động.} Tác nhân chỉ quyết định đi nhánh nào sau khi bước hiện tại chạy xong, ví dụ cây tìm kiếm của LATS \cite{zhou2024lats}. Khi các nhánh loại trừ nhau, chỉ một nhánh được thực thi, tương ứng với nhóm cạnh OR.
+
+\paragraph{Dạng 4: Chạy lại.} Một bước có thể phải chạy lại nếu bước kiểm tra sau nó thất bại, và số lần chạy lại không biết trước.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        >={Stealth[length=2mm]},
+        c/.style={draw, circle, minimum size=0.6cm, inner sep=0pt, font=\scriptsize}
+    ]
+        \node[c] (c1) at (0,0) {};
+        \node[c] (c2) at (1.2,0) {};
+        \node[c] (c3) at (2.4,0) {};
+        \draw[->] (c1) -- (c2);
+        \draw[->] (c2) -- (c3);
+        \node[font=\footnotesize] at (1.2,-1.4) {Chuỗi};
+
+        \node[c] (f1) at (4.6,0) {};
+        \node[c] (f2) at (6.0,0.7) {};
+        \node[c] (f3) at (6.0,-0.7) {};
+        \node[c] (f4) at (7.4,0) {};
+        \draw[->] (f1) -- (f2);
+        \draw[->] (f1) -- (f3);
+        \draw[->] (f2) -- (f4);
+        \draw[->] (f3) -- (f4);
+        \node[font=\footnotesize] at (6.0,-1.4) {Fork-join};
+
+        \node[c] (o1) at (9.6,0) {};
+        \node[c] (o2) at (11.0,0.7) {};
+        \node[c] (o3) at (11.0,-0.7) {};
+        \draw[->] (o1) -- (o2);
+        \draw[->] (o1) -- (o3);
+        \node[font=\scriptsize] at (10.0,0.8) {OR};
+        \node[font=\footnotesize] at (10.8,-1.4) {Rẽ nhánh OR};
+    \end{tikzpicture}
+    \caption{Ví dụ minh họa ba loại DAG thường gặp: chuỗi, fork-join và rẽ nhánh OR.}
+    \label{fig:c2_dag_types}
+\end{figure}
+
+Ở dạng chuỗi và dạng phân nhánh, hình dạng đồ thị có thể biết trước. Ở dạng rẽ nhánh động và dạng chạy lại, hình dạng và thời lượng của workflow chỉ rõ dần trong lúc chạy. Vì vậy, đề tài phải xét cả trường hợp bộ lập lịch không có đồ thị đầy đủ, như trình bày ở hai mục tiếp theo.
+
+\subsection{Đồ thị đầy đủ (Full DAG)}
+\label{sec:c2_full_dag}
+
+Trường hợp thuận lợi nhất là người dùng hoặc lập trình viên đã khai báo toàn bộ workflow trước khi chạy. Ví dụ, Helium \cite{wadlom2026helium} biên dịch workflow thành một kế hoạch truy vấn tĩnh, nên mọi bước và mọi quan hệ phụ thuộc đều có sẵn từ đầu. Các khung điều phối workflow tác nhân như LangGraph \cite{langgraph2024} cũng là công cụ để lập trình viên tự xây dựng workflow. Khi có đồ thị đầy đủ, bộ lập lịch biết mọi nút và mọi cạnh. Dù vậy, nó vẫn không biết bốn điều chỉ xuất hiện khi chạy: mỗi bước sẽ sinh ra bao nhiêu token, công cụ sẽ chạy bao lâu, nhánh OR nào sẽ được chọn và một bước có phải chạy lại hay không. Nói cách khác, ngay cả với đồ thị đầy đủ, bộ lập lịch vẫn phải làm việc với ước lượng.
+
+\subsection{Đồ thị quan sát một phần (Partial DAG)}
+\label{sec:c2_observation}
+
+Trong nhiều hệ thống tác nhân, không ai khai báo trước toàn bộ workflow, vì tác nhân chỉ quyết định bước tiếp theo sau khi đọc kết quả của bước hiện tại. Khi đó bộ lập lịch chỉ biết được cấu trúc workflow ở một mức nào đó, và mức này phụ thuộc vào thông tin mà hệ thống tác nhân cung cấp. SAGA \cite{guo2026saga} phân biệt ba trường hợp. Trường hợp tốt nhất là khung lập trình tác nhân chủ động báo cho hệ thống phục vụ biết cấu trúc workflow; SAGA nêu ví dụ là cơ chế callback của LangChain \cite{langchain2022} và nhật ký thông điệp của AutoGen \cite{wu2023autogen}. Trường hợp thứ hai là không có thông báo như vậy, nên hệ thống phải tự đoán cấu trúc từ chuỗi các yêu cầu đã đến. Trường hợp xấu nhất là một loại workflow hoàn toàn mới, chưa có lịch sử nào để đoán.
+
+Hai công trình khác cho thấy cách mô hình hóa trường hợp biết một phần. HexAGenT \cite{peng2026hexagent} cho rằng đồ thị lộ ra dần dần và bộ lập lịch chỉ thấy các bước đang chờ chạy. FATE \cite{huang2026fate} xét trường hợp ở giữa, trong đó bộ lập lịch nhìn trước được một số bước nhất định kể từ các bước đang chờ.
+
+Dựa trên các trường hợp trên, đồ án thử bộ lập lịch ở ba mức thông tin. Ở mức thứ nhất, bộ lập lịch biết toàn bộ đồ thị, tương ứng với workflow được khai báo đầy đủ. Ở mức thứ hai, bộ lập lịch biết trước một vài bước kế tiếp, tương ứng với trường hợp khung lập trình tác nhân báo trước một phần cấu trúc. Ở mức thứ ba, bộ lập lịch chỉ thấy các bước đã chạy và các bước đang chờ, tương ứng với trường hợp không có thông báo nào. Cần nói rõ rằng đồ án không kết nối với một khung lập trình tác nhân thật: thông báo về các bước kế tiếp được giả lập bằng cách cho bộ lập lịch nhìn trước một số bước cố định trong bộ mô phỏng. Việc đọc thông báo thật từ các khung như LangChain thuộc kế hoạch của Đồ án Tốt nghiệp (Chương \ref{chap:plan}). Ba mức này được định nghĩa hình thức ở Mục \ref{sec:meth_system_model}.
+
+Mức thông tin quan trọng vì nó quyết định bộ lập lịch đo được chính xác những đại lượng nào. Những đại lượng chỉ cần quá khứ, như thời gian một workflow đã chờ, luôn đo được chính xác. Những đại lượng cần nhìn về tương lai, như độ dài đường găng còn lại, sẽ thiếu chính xác khi bộ lập lịch thấy ít. Đây là lý do câu hỏi "cần tối thiểu những thông tin nào" phải được trả lời riêng cho từng mức thông tin (Chương \ref{chap:methodology}).
+
+\subsection{Phạm vi bài toán của đề tài}
+\label{sec:c2_scope}
+
+Từ các nội dung trên, phạm vi bài toán của đề tài được xác định như sau. Đề tài xét các workflow có dạng DAG sau khi trải các vòng lặp, gồm đủ bốn dạng chuỗi, phân nhánh và hội tụ, rẽ nhánh OR và chạy lại. Nhiều workflow đến hệ thống theo thời gian và cùng chia sẻ hàng đợi của một GPU. Quyết định mà bộ lập lịch phải đưa ra chỉ là thứ tự phục vụ các yêu cầu đã sẵn sàng trong hàng đợi, không phải việc chọn GPU hay bộ xử lý. Bộ lập lịch được thử ở ba mức thông tin nêu ở mục trước. Các vấn đề sau nằm ngoài phạm vi: tái sử dụng bộ nhớ đệm KV-cache giữa các lần gọi, kiến trúc tách hai pha xử lý của LLM ra các GPU khác nhau, và việc kết nối với khung lập trình tác nhân thật. Phạm vi và các giả định đầy đủ được nêu ở Mục \ref{sec:intro_contributions_scope} và Mục \ref{sec:c4_assumptions}.
+
+\section{Cơ chế thực thi khi phục vụ LLM trên GPU}
+\label{sec:rw_llm_serving_hpc}
+
+Mỗi bước của workflow, khi đã sẵn sàng, trở thành một yêu cầu gửi tới GPU. Để biết bộ lập lịch có thể can thiệp vào đâu và vì sao thứ tự phục vụ ảnh hưởng tới thời gian hoàn thành workflow (WCT), cần hiểu bốn cơ chế mà các động cơ phục vụ LLM dùng để xử lý yêu cầu.
+
+\paragraph{Cơ chế 1: Hai pha tiền nạp và giải mã.} Một lời gọi LLM có $L_{\text{in}}$ token đầu vào và sinh ra $L_{\text{out}}$ token đầu ra được xử lý qua hai pha \cite{agrawal2024sarathi,patel2024splitwise}. Ở pha tiền nạp (\textit{prefill}), toàn bộ $L_{\text{in}}$ token đầu vào được xử lý song song. Pha này tốn nhiều phép tính, vì chi phí của phép tự chú ý (\textit{self-attention}) tăng theo bình phương độ dài chuỗi \cite{vaswani2017attention}. Ở pha giải mã (\textit{decode}), mô hình sinh lần lượt từng token trong $L_{\text{out}}$ token đầu ra. Pha này bị giới hạn chủ yếu bởi tốc độ đọc bộ nhớ, vì mỗi token mới đều phải đọc lại trọng số mô hình và bộ nhớ đệm khóa và giá trị (KV-cache) \cite{agrawal2024sarathi}. Do thời gian xử lý phụ thuộc vào cả hai độ dài, bộ lập lịch cần một cách ước lượng thời gian chạy dựa trên cả hai (Mục \ref{sec:sim_latency_estimators}).
+
+\paragraph{Cơ chế 2: KV-cache theo khối và thu hồi bộ nhớ.} vLLM \cite{kwon2023vllm} chia bộ nhớ dành cho KV-cache thành các khối có kích thước cố định và cấp phát dần cho từng yêu cầu. Khi hết khối trống, hệ thống phải tạm đẩy một yêu cầu đang chạy ra khỏi bộ nhớ (\textit{preemption}) và tính lại phần của nó sau, làm tăng độ trễ. Vì thế, tỷ lệ khối KV-cache đang bị chiếm cho biết bộ nhớ của GPU đang chịu áp lực đến mức nào. Đề tài dùng tỷ lệ này làm một thành phần của tín hiệu áp lực tải $\rho_t$ trong hàm ưu tiên (Chương \ref{chap:methodology}).
+
+\paragraph{Cơ chế 3: Ghép mẻ liên tục và chia khúc tiền nạp.} Để tận dụng GPU, động cơ phục vụ ghép nhiều yêu cầu vào cùng một mẻ tính toán. Với ghép mẻ liên tục (\textit{continuous batching}), yêu cầu được thêm vào hoặc rút khỏi mẻ ở từng bước lặp thay vì chờ cả mẻ xong. Sarathi-Serve \cite{agrawal2024sarathi} còn chia đầu vào dài thành các khúc nhỏ để ghép chung với các yêu cầu đang giải mã, nhờ đó không làm chậm đột ngột tốc độ sinh token của các yêu cầu khác (độ trễ giữa hai token liên tiếp, \textit{Time-Between-Tokens}, TBT). Ở mỗi bước lặp, động cơ phải chọn yêu cầu nào trong hàng đợi được đưa vào mẻ. Đây chính là điểm mà đồ án can thiệp: hàm ưu tiên chỉ quyết định thứ tự chọn trong hàng đợi, còn cách ghép mẻ được giữ nguyên.
+
+\paragraph{Cơ chế 4: Thời gian chờ công cụ.} Giữa hai bước LLM của một workflow thường có một lời gọi công cụ với thời gian $T_{\text{tool}}$. Theo đo đạc của Continuum \cite{li2027continuum} trên bộ tác vụ SWE-Bench, thời gian chờ công cụ trung bình là $925$\,ms nhưng độ lệch chuẩn lên tới $3550$\,ms, tức hệ số biến thiên $\text{CV} \approx 3.84$. Phân phối này có đuôi rất nặng: với công cụ tải nội dung từ địa chỉ web, $10\%$ lời gọi chậm nhất chiếm $52.5\%$ tổng thời gian chờ, còn với công cụ đổi thư mục, tỷ lệ này là $94.1\%$. Trong lúc chờ công cụ, workflow không dùng GPU, nhưng thời điểm bước kế tiếp sẵn sàng lại không đoán trước được. Đây là nguồn gốc của độ bất định $U$ mà đề tài đưa vào hàm ưu tiên.
+
+Tóm lại, bốn cơ chế này cho thấy quyết định của bộ lập lịch nằm ở thứ tự lấy yêu cầu từ hàng đợi vào mẻ, và quyết định đó phải dựa trên các đại lượng chỉ ước lượng được: thời gian chạy của mỗi bước, áp lực bộ nhớ của GPU và thời gian chờ công cụ.
+
+\section{Một số khái niệm lập lịch hàng đợi}
+\label{sec:c2_queueing}
+
+Khi đã biết quyết định nằm ở thứ tự hàng đợi, câu hỏi tiếp theo là nên xếp thứ tự theo nguyên tắc nào. Mục này giới thiệu các nguyên tắc quen thuộc trong lý thuyết hàng đợi. Chúng được dùng làm phương pháp đối chứng ở Chương \ref{chap:evaluation} và làm nền cho hàm ưu tiên ở Chương \ref{chap:methodology}.
+
+\paragraph{Thứ tự đến và ưu tiên theo kích thước.} Nguyên tắc đơn giản nhất là phục vụ theo thứ tự đến (FIFO). FIFO không cần thông tin gì về công việc nên được dùng làm mốc so sánh. Nếu ước lượng được kích thước công việc, có thể ưu tiên công việc ngắn nhất (\textit{Shortest Job First}, SJF), vì để việc ngắn chờ việc dài làm tăng thời gian chờ trung bình. Một biến thể là ưu tiên công việc có phần còn lại ngắn nhất (\textit{Shortest Remaining Processing Time}, SRPT), nhờ đó công việc sắp xong được ưu tiên. Với workflow, câu hỏi quan trọng là "công việc" được hiểu là một yêu cầu đơn lẻ hay cả workflow. Các chính sách mức yêu cầu chỉ nhìn từng yêu cầu, còn các chính sách mức workflow nhìn cả phần việc còn lại của workflow mà yêu cầu thuộc về.
+
+\paragraph{Dịch vụ đã nhận.} Khi không ước lượng được kích thước công việc, bộ lập lịch có thể dựa vào lượng tài nguyên mà công việc đã dùng (\textit{attained service}). Autellix \cite{luo2025autellix} áp dụng nguyên tắc này cho từng chương trình tác nhân và ưu tiên chương trình đã dùng ít tài nguyên nhất, dưới tên PLAS (\textit{Program-Level Attained Service}). Tuy nhiên, nên ưu tiên chương trình đã chạy nhiều hay chạy ít còn tùy vào việc chạy lâu có báo hiệu sắp xong hay không \cite{li2027continuum}; điểm này được phân tích ở Mục \ref{sec:rw_eight_features}.
+
+\paragraph{Hàm chỉ số.} Nhiều chính sách trong lý thuyết hàng đợi tính cho mỗi công việc một con số duy nhất từ trạng thái của nó, rồi phục vụ công việc có số tốt nhất. Lớp chính sách dựa trên tuổi \cite{scully2020soap} và chỉ số Gittins \cite{scully2021gittins} là các ví dụ. Ưu điểm của cách này là tính nhanh và mỗi tham số đều có ý nghĩa rõ ràng; hàm ưu tiên của đề tài cũng theo dạng này. Riêng chỉ số Gittins có thể ưu tiên chạy thử những công việc chưa rõ kích thước, nhưng phân tích của nó giả định việc dừng một công việc giữa chừng không tốn chi phí \cite{scully2021gittins}. Giả định này không đúng khi phục vụ LLM, vì đẩy một yêu cầu ra khỏi bộ nhớ thì sau đó phải tính lại (Cơ chế 2).
+
+\paragraph{Già hóa chống bỏ đói.} Các chính sách ưu tiên việc ngắn có một nhược điểm: nếu việc ngắn liên tục đến, việc dài có thể phải chờ mãi. Kỹ thuật già hóa (\textit{aging}) khắc phục điều này bằng cách tăng dần điểm ưu tiên của công việc theo thời gian chờ. TOPAS \cite{ni2026topas} tăng điểm theo hàm logarit của thời gian chờ và nhân hệ số này vào điểm ưu tiên. Đề tài kế thừa cách làm này ở mức workflow, như trình bày ở Chương \ref{chap:methodology}.

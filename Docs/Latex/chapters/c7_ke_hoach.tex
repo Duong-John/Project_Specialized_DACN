@@ -1,0 +1,112 @@
+% =============================================================================
+% CHƯƠNG 7: KẾ HOẠCH THỰC HIỆN ĐỒ ÁN TỐT NGHIỆP
+% =============================================================================
+\chapter{Kế hoạch thực hiện Đồ án Tốt nghiệp}
+\label{chap:plan}
+
+Chương 6 cho thấy một số mục tiêu đã có bằng chứng, một số chưa. Chương này dựa trên khoảng cách đó để xác định phần việc còn lại cho giai đoạn Đồ án Tốt nghiệp. Mục \ref{sec:c7_gap} chỉ ra mục tiêu nào đã có và chưa có bằng chứng. Mục \ref{sec:eval_pending_extensions} mô tả các thí nghiệm còn lại. Mục \ref{sec:c7_milestones} sắp xếp các hạng mục thành các cột mốc có đầu ra kiểm tra được, và Mục \ref{sec:c7_risks} nêu nguồn lực, rủi ro cùng phương án dự phòng.
+
+\section{Khoảng cách giữa hiện trạng và mục tiêu}
+\label{sec:c7_gap}
+
+Ba mục tiêu ở Mục \ref{sec:intro_objectives} hiện có mức bằng chứng khác nhau. Mục tiêu xác định các đặc điểm thực thi có giá trị cho lập lịch đã có bằng chứng từ phân tích tương quan (RQ1) và từ thí nghiệm bỏ bớt đặc trưng có tối ưu lại (RQ2, RQ3). Mục tiêu chỉ ra khi nào lập lịch mức yêu cầu bộc lộ hạn chế đã có bằng chứng theo mức tải và theo loại đồ thị (Mục \ref{sec:conc_request_level}). Mục tiêu đề xuất hướng giải thuật có xét thông tin mức workflow mới có bằng chứng ban đầu về tính khả thi, và chỉ trong mô phỏng với một GPU, mỗi cấu hình tối ưu một lần.
+
+Phần chưa có bằng chứng tập trung ở bốn điểm. Thứ nhất, RQ5 chưa được trả lời và H4 chưa được kiểm chứng, vì thí nghiệm tách riêng tác dụng của $U$ và $\rho_t$ chưa có kết quả, trong khi kết quả hiện có không ủng hộ H3 (Mục \ref{sec:conc_summary}). Thứ hai, mọi kết quả mới đo trên một GPU mô phỏng (giới hạn L4), nên chưa biết giải pháp có còn hiệu quả khi có nhiều GPU không. Thứ ba, mỗi cấu hình chỉ tối ưu một lần (L6), nên các chênh lệch nhỏ chưa thể phân biệt với dao động của bộ tối ưu. Thứ tư, bộ nhớ đệm không chịu áp lực trong cấu hình đã dùng (L8), nên thành phần bộ nhớ của $\rho_t$ gần như chưa được thử.
+
+Ngoài ra, các giới hạn về tính thực tế của dữ liệu đầu vào (L3, L5) và việc chưa mô phỏng tái sử dụng bộ nhớ đệm (L2) khiến kết quả chưa thể suy rộng sang hệ thống thật. Các giới hạn này không khắc phục được hoàn toàn bằng mô phỏng mà cần triển khai trên một hệ thống phục vụ thật, như trình bày ở Mục \ref{sec:c7_milestones}.
+
+\section{Các thí nghiệm chưa có kết quả}
+\label{sec:eval_pending_extensions}
+
+Ba nhóm thí nghiệm đã có giao thức và đã được hiện thực trong bộ mô phỏng nhưng chưa có kết quả.
+\begin{enumerate}[leftmargin=1.8em]
+    \item \textbf{Bước 4.1:} thí nghiệm $2 \times 2$ trên tập $\{C, P, R, W\}$ với bốn tổ hợp (trọng số cố định; chỉ điều chỉnh theo $\rho_t$; chỉ điều chỉnh theo $U$; cả hai), mỗi tổ hợp tối ưu riêng 60 lượt. Đây là thí nghiệm duy nhất tách riêng được tác dụng của $U$ và của $\rho_t$ (RQ5, H3, H4).
+    \item \textbf{Bước 4.5:} đánh giá trên $1\times$, $2\times$, $4\times$ A100 với bộ phân phối yêu cầu gốc của bộ mô phỏng và hệ số tải $14.0 \times N_{\text{GPU}}$.
+    \item \textbf{Mở rộng:} lớp kiểm chứng thứ hai bằng mạng nơ-ron nhỏ (CMA-ES, 150 lượt), hai giá trị $\lambda \in \{0, 3\}$ của hàm mục tiêu, và các tập trung gian $k \in \{2, 3\}$ cho Bước 2 và Bước 4.
+\end{enumerate}
+
+Bảng \ref{tab:c7_pending_results} liệt kê các kết quả của Bước 4.5 và nhóm mở rộng sẽ được bổ sung; hiện chưa có số liệu cho các ô này.
+
+\begin{table}[H]
+\centering
+\caption{Các kết quả chờ bổ sung của Bước 4.5 và nhóm thí nghiệm mở rộng.}
+\label{tab:c7_pending_results}
+\footnotesize
+\begin{tabular}{llc}
+\toprule
+\textbf{Thí nghiệm} & \textbf{Cấu hình} & \textbf{$\mathcal{L}_{\text{test}}$ / NormMean / NormP95} \\
+\midrule
+Bước 4.5 & $1\times$ A100 & [Chờ bổ sung] \\
+ & $2\times$ A100 & [Chờ bổ sung] \\
+ & $4\times$ A100 & [Chờ bổ sung] \\
+\midrule
+Lớp kiểm chứng 2 & Mạng nơ-ron nhỏ (CMA-ES) & [Chờ bổ sung] \\
+Hàm mục tiêu & $\lambda = 0$ & [Chờ bổ sung] \\
+ & $\lambda = 3$ & [Chờ bổ sung] \\
+Tập trung gian & $k = 2$, $k = 3$ (Bước 2 và Bước 4) & [Chờ bổ sung] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bảng \ref{tab:step4_1_factorial_template} dựng sẵn khung kết quả cho Bước 4.1 để điền khi thí nghiệm hoàn tất.
+
+\begin{table}[H]
+\centering
+\caption{Khung kết quả Bước 4.1 ($\{C, P, R, W\}$). Hàng tham chiếu lấy từ Bước 3 và Bước 4 (40 lượt); các ô [Chờ bổ sung] sẽ được điền khi thí nghiệm hoàn tất.}
+\label{tab:step4_1_factorial_template}
+\footnotesize
+\begin{tabular}{lcc|ccc}
+\toprule
+\textbf{Cấu hình} & \textbf{$U$} & \textbf{$\rho_t$} & \texttt{Full} & \texttt{Partial-H1} & \texttt{Frontier} \\
+\midrule
+\textit{Tham chiếu: Static (Partial-tuned), 5 đặc trưng} & Tắt & Tắt & $1.7087$ & $1.7077$ & $1.7137$ \\
+\textit{Tham chiếu: $\{C, P, R, W\} + U + \rho_t$ (Bước 4)} & Bật & Bật & [Chờ bổ sung] & $1.7025$ & $1.7138$ \\
+\midrule
+1. Tĩnh & Tắt & Tắt & \multicolumn{3}{c}{[Chờ bổ sung]} \\
+2. Chỉ $\rho_t$ & Tắt & Bật & \multicolumn{3}{c}{[Chờ bổ sung]} \\
+3. Chỉ $U$ & Bật & Tắt & \multicolumn{3}{c}{[Chờ bổ sung]} \\
+4. Cả hai (60 lượt) & Bật & Bật & \multicolumn{3}{c}{[Chờ bổ sung]} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ba nhóm thí nghiệm này chỉ khắc phục được một phần các giới hạn đã nêu. Bước 4.1 trả lời trực tiếp RQ5 và H4. Bước 4.5 mở rộng đánh giá ra ngoài một GPU (L4). Nhóm mở rộng bổ sung lớp kiểm chứng thứ hai cho kết luận về tập tối thiểu. Việc tối ưu lặp lại với nhiều hạt giống (L6) và cấu hình có áp lực bộ nhớ (L8) chưa nằm trong ba nhóm này, nên được đưa vào các cột mốc ở Mục \ref{sec:c7_milestones}.
+
+\section{Các cột mốc}
+\label{sec:c7_milestones}
+
+Bảng \ref{tab:c7_milestones} sắp xếp các hạng mục còn lại thành cột mốc, mỗi cột mốc có đầu ra và điều kiện kiểm tra. Thứ tự các cột mốc theo quan hệ phụ thuộc: các thí nghiệm trong bộ mô phỏng được hoàn tất trước, sau đó mới chuyển sang một tầng định tuyến đặt trước động cơ phục vụ thật. Người phụ trách và thời gian chưa được phân công nên để ở trạng thái chờ bổ sung.
+
+{\footnotesize
+\begin{longtable}{P{2.8cm} P{4.2cm} P{2.6cm} P{2.2cm} P{2.0cm}}
+\caption{Các cột mốc của giai đoạn Đồ án Tốt nghiệp; người phụ trách và thời gian chưa được xác định.}\label{tab:c7_milestones}\\
+\toprule
+\textbf{Milestone} & \textbf{Đầu ra và điều kiện kiểm tra} & \textbf{Phụ thuộc} & \textbf{Người phụ trách} & \textbf{Thời gian} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Milestone} & \textbf{Đầu ra và điều kiện kiểm tra} & \textbf{Phụ thuộc} & \textbf{Người phụ trách} & \textbf{Thời gian} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Hoàn tất Bước 4.1 & Bảng \ref{tab:step4_1_factorial_template} được điền đủ bốn tổ hợp ở các chế độ quan sát; có câu trả lời cho RQ5 và kết luận về H3, H4 dựa trên kiểm định thống kê. & Phần hiện thực và giao thức đã có trong bộ mô phỏng. & [Chờ bổ sung] & [Chờ bổ sung] \\
+Bước 4.5 và lặp nhiều hạt giống & Kết quả trên $1\times$, $2\times$, $4\times$ A100; biến thiên do bộ tối ưu được ước lượng bằng nhiều hạt giống, đủ để xét lại các chênh lệch nhỏ giữa các cấu hình (L4, L6). & Hoàn tất Bước 4.1, vì cấu hình được chọn ở đó là đầu vào. & [Chờ bổ sung] & [Chờ bổ sung] \\
+Cấu hình có áp lực bộ nhớ & Thí nghiệm có KV-cache gần đầy hoặc có thu hồi bộ nhớ, ví dụ dùng mô hình lớn hơn hoặc trần mẻ cao hơn; có kết luận về thành phần bộ nhớ của $\rho_t$ (L8). & Hoàn tất Bước 4.1. & [Chờ bổ sung] & [Chờ bổ sung] \\
+Tầng định tuyến trước vLLM \cite{kwon2023vllm} hoặc SGLang \cite{zheng2024sglang} &Tầng định tuyến chạy thuật toán lập lịch đề xuất (Thuật toán \ref{alg:family2_scheduler}) trước một động cơ phục vụ thật, nhận thông tin workflow qua giao thức của động cơ và đọc gợi ý cấu trúc thật từ khung chạy tác nhân (ví dụ cơ chế callback của LangChain mà SAGA sử dụng \cite{guo2026saga,langchain2022}) thay cho cửa sổ nhìn trước giả lập; kiểm tra bằng so sánh với FIFO trên cùng luồng yêu cầu. & Các cột mốc thí nghiệm trong mô phỏng. & [Chờ bổ sung] & [Chờ bổ sung] \\
+Ước lượng độ dài đầu ra thực và vết công cụ thực & Ước lượng độ dài đầu ra thay nhiễu giả lập, và thời gian công cụ đo từ khung tác nhân thật thay phân phối tổng hợp; đo ảnh hưởng của sai số dự đoán thực (L3, L5), và đánh giá cùng tái sử dụng tiền tố (L2). & Tầng định tuyến trước động cơ phục vụ thật. & [Chờ bổ sung] & [Chờ bổ sung] \\
+Hoàn thiện Đồ án Tốt nghiệp & Báo cáo hoàn chỉnh, trong đó mọi kết luận ghi đúng điều kiện và mức bằng chứng, các giới hạn L1 đến L11 được cập nhật theo kết quả mới. & Tất cả cột mốc trên. & [Chờ bổ sung] & [Chờ bổ sung] \\
+\end{longtable}}
+
+Ngoài các cột mốc trên, nhóm dự kiến so sánh cách chiết khấu không chuẩn hóa với biến thể có chuẩn hóa (L1) và thử tối ưu hàm ưu tiên bằng học tăng cường. Các hướng mở rộng hệ thống (tách pha tiền nạp và giải mã, bộ lập lịch có xét bộ nhớ đệm, ước lượng thời gian bằng mô hình roofline) được nêu ở Mục \ref{sec:conc_future_work}. Các hướng này không được xếp thành cột mốc riêng vì chưa có phần hiện thực nào, và chỉ được thực hiện nếu các cột mốc trên hoàn tất.
+
+\section{Nguồn lực, rủi ro và phương án dự phòng}
+\label{sec:c7_risks}
+
+Về nguồn lực, nhóm hiện có máy chủ mô phỏng đã dùng cho mọi kết quả trong báo cáo và bộ dữ liệu ba tầng xây từ dữ liệu công khai. Phần việc cần động cơ phục vụ thật đòi hỏi GPU vật lý, và nguồn lực này chưa được xác định. Vì vậy các cột mốc trong bộ mô phỏng được xếp trước, các cột mốc cần GPU vật lý được xếp sau.
+
+Nhóm nhận diện năm rủi ro. Rủi ro thứ nhất là Bước 4.1 cho thấy $U$ và $\rho_t$ không có ích, điều phù hợp với kết quả Bước 3. Khi đó nhóm giữ trọng số cố định, đưa phần điều chỉnh ra khỏi đóng góp chính và tập trung vào việc xác định tập đặc trưng tối thiểu, là phần đã có bằng chứng ủng hộ H2. Kết quả âm này vẫn được báo cáo vì nó trả lời RQ5.
+
+Rủi ro thứ hai là không có GPU đủ lớn để tạo áp lực bộ nhớ trên hệ thống thật. Phương án dự phòng là dùng mô hình lớn hơn hoặc trần mẻ cao hơn ngay trong bộ mô phỏng, và ghi rõ kết quả chỉ có giá trị trong mô phỏng (L4, L8). Rủi ro thứ ba là khi tối ưu lặp lại với nhiều hạt giống, các chênh lệch nhỏ giữa các cấu hình Họ 2 hóa ra nằm trong dao động của bộ tối ưu (L6). Khi đó nhóm không kết luận về thứ hạng giữa các cấu hình gần nhau, chỉ giữ các kết luận có chênh lệch lớn hơn mức dao động, như khoảng cách so với FIFO.
+
+Rủi ro thứ tư là thời gian công cụ và độ dài đầu ra đo trên khung tác nhân thật khác xa giả định tổng hợp (L3, L5). Nếu vậy, các kết quả hiện có phải được hiểu lại là kết quả trong điều kiện giả lập, và nhóm cần xem lại các hằng số tự chọn. Rủi ro thứ năm là việc đưa bộ lập lịch vào sâu trong động cơ phục vụ thật đòi hỏi sửa mã của động cơ, như cách Continuum đã làm với vLLM \cite{li2027continuum}. Nhóm chọn phương án tầng định tuyến đứng trước động cơ để không phải sửa mã động cơ, chấp nhận rằng tầng này chỉ thấy các tín hiệu mà động cơ công bố ra ngoài.

@@ -1,0 +1,316 @@
+% =============================================================================
+% CHƯƠNG 5: GIẢI PHÁP ĐỀ XUẤT
+% =============================================================================
+\chapter{Giải pháp đề xuất}
+\label{chap:methodology}
+
+Chương 4 kết thúc bằng ba yêu cầu đối với giải pháp: mỗi đặc trưng cần một định nghĩa chuẩn, mỗi tập đặc trưng cần được tối ưu lại tham số trước khi so sánh, và hàm ưu tiên cần có cấu trúc phù hợp với vai trò của từng đặc trưng. Chương này trình bày giải pháp đáp ứng ba yêu cầu đó. Chương đi từ ý tưởng chung, tới cách tính từng đặc trưng, rồi tới cách ghép các đặc trưng thành một điểm ưu tiên, và cuối cùng là quy trình tìm tập đặc trưng tối thiểu. Mỗi công thức đều ghi công trình nguồn; những hằng số do nhóm tự chọn được gọi rõ là lựa chọn heuristic, tức chọn theo kinh nghiệm chứ không có cơ sở lý thuyết.
+
+\section{Ý tưởng giải quyết}
+\label{sec:c5_idea}
+
+Ý tưởng của giải pháp gồm hai phần, tương ứng với hai thành phần nghiên cứu đã nêu ở Chương 1. Phần thứ nhất là dùng một hàm ưu tiên duy nhất cho cả ba mức thông tin. Hàm này không đọc đồ thị trực tiếp mà đọc các đặc trưng được tính trên phần đồ thị mà bộ lập lịch thấy. Khi bộ lập lịch thấy ít hơn, các đặc trưng phải nhìn về tương lai tự thu hẹp lại, nên không cần xây một bộ lập lịch riêng cho mỗi mức thông tin. Phần thứ hai là tìm tập đặc trưng tối thiểu bằng cách bỏ bớt đặc trưng rồi tối ưu lại tham số cho từng tập con, như yêu cầu thứ hai ở Mục \ref{sec:meth_three_pitfalls} đòi hỏi. Yêu cầu thứ nhất, về định nghĩa chuẩn, được đáp ứng bằng cách lấy công thức từ các công trình đã công bố và thử lại với các định nghĩa thay thế (Mục \ref{sec:meth_rart_defense}).
+
+Để chọn dạng của hàm ưu tiên, nhóm cân nhắc bốn phương án. Họ 1 là tổng có trọng số cố định như đã phân tích ở Chương 4. Họ 2 là một hàm có tham số, trong đó hệ số già hóa được nhân vào một điểm lõi là tổng có trọng số của các đặc trưng. Họ 3 là một mạng nơ-ron học trực tiếp thứ tự ưu tiên, theo hướng của Decima \cite{mao2019decima}. Họ 4 là hàng đợi nhiều mức không cần biết cấu trúc, theo hướng của Autellix \cite{luo2025autellix}. Họ 1 bị loại vì gặp cả ba vấn đề ở Chương 4. Họ 3 có thể biểu diễn các quan hệ phức tạp hơn nhưng khó giải thích, nên khó dùng để kết luận một đặc trưng có cần thiết hay không. Họ 4 không dùng được thông tin đồ thị ngay cả khi có. Họ 2 được chọn vì ba lý do: mỗi tham số có ý nghĩa rõ ràng; tính điểm cho mỗi yêu cầu chỉ tốn một lượng phép tính cố định, giống các chính sách xếp hạng bằng hàm chỉ số trong lý thuyết hàng đợi \cite{scully2020soap,scully2021gittins}; và hàm có thể nhận trực tiếp tín hiệu từ phần cứng. Cái giá phải trả là Họ 2 kém linh hoạt hơn mạng nơ-ron. Để kiểm tra cái giá này lớn đến đâu, đồ án dự kiến so sánh với một mạng nơ-ron nhỏ (Mục \ref{sec:meth_rart_defense}).
+
+\paragraph{Điểm mới của hàm ưu tiên.} So với các công trình đã khảo sát, điểm khác của Họ 2 nằm ở hai tín hiệu dùng để điều chỉnh trọng số. Tín hiệu thứ nhất là độ bất định $U$. Ở SAGA \cite{guo2026saga} và Continuum \cite{li2027continuum}, mức biến động của thời gian công cụ và xác suất rẽ nhánh đã được đo, nhưng chỉ dùng để quyết định giữ hay giải phóng bộ nhớ đệm (Mục \ref{sec:rw_eight_features}). Họ 2 đưa thông tin này vào chính hàm ưu tiên: khi một yêu cầu càng bất định, các đặc trưng phải đoán về tương lai của nó càng ít được tin. Tín hiệu thứ hai là áp lực tải $\rho_t$, đọc trực tiếp từ mức chiếm bộ nhớ đệm và lượng token đang chờ trên GPU. Đây là phần gắn bộ lập lịch với hạ tầng tính toán hiệu năng cao: khi hệ thống chịu tải lớn và mẻ gần đầy, trọng số của các đặc trưng được phép thay đổi theo mức tải. Trạng thái bộ nhớ đệm không được dùng làm một đặc trưng xếp hạng riêng mà chỉ đi vào $\rho_t$, vì quản lý bộ nhớ đệm là một tầng có mục tiêu bổ trợ với thứ tự hàng đợi \cite{pan2025kvflow}. Nhờ vậy đề tài tập trung vào các đặc trưng ở mức đồ thị ($C$, $D$, $P$, $R$, $W$) mà vẫn không bỏ qua bộ nhớ. Cần nhấn mạnh rằng đây là điểm mới về thiết kế, còn lợi ích của chúng là giả thuyết cần kiểm chứng: kết quả Bước 3 chưa cho thấy lợi ích so với trọng số cố định, và thí nghiệm tách riêng $U$ và $\rho_t$ chưa có kết quả (Chương \ref{chap:evaluation}, Chương \ref{chap:plan}).
+
+\section{Định nghĩa tám đặc trưng dưới phép chiếu thông tin}
+\label{sec:meth_state_normalization}
+
+Mục này định nghĩa các đặc trưng mà hàm ưu tiên sử dụng. Tám đặc trưng ở Chương 3 không có cùng vai trò, nên nhóm chia chúng thành bốn nhóm. Nhóm thứ nhất chỉ có tính sẵn sàng; đây là điều kiện bắt buộc chứ không phải đặc trưng để xếp hạng, vì bộ lập lịch chỉ được chọn trong tập $\mathcal{R}_t$ (Định nghĩa \ref{def:ready}) \cite{pan2025kvflow,huang2026fate,peng2026hexagent}. Nhóm thứ hai gồm năm đặc trưng $C$, $D$, $P$, $R$, $W$ dùng để xếp hạng; đây là đối tượng của việc lược bỏ. Nhóm thứ ba là độ bất định $U$, không cộng vào điểm mà dùng để điều chỉnh trọng số. Nhóm thứ tư là trạng thái bộ nhớ đệm, được giữ cố định cho mọi chính sách và chỉ đi vào tín hiệu tải $\rho_t$. Việc giữ cố định này dựa trên hai căn cứ: KVFlow \cite{pan2025kvflow} xếp lập lịch yêu cầu và quản lý bộ nhớ đệm vào hai nhóm có mục tiêu bổ trợ, còn FATE \cite{huang2026fate} báo cáo rằng bỏ các thành phần về bộ nhớ đệm chỉ làm kết quả thay đổi $+1.41\%$.
+
+Ba trong năm đặc trưng xếp hạng ($C$, $R$ và một phần của $P$) cần biết mỗi bước sẽ chạy trên GPU bao lâu. Vì vậy mục này bắt đầu bằng cách ước lượng thời gian đó.
+
+\subsection{Hai khâu ước lượng thời gian thực thi}
+\label{sec:sim_latency_estimators}
+
+Thời gian chạy một bước phụ thuộc vào số token đầu vào và số token đầu ra (Cơ chế 1, Mục \ref{sec:rw_llm_serving_hpc}). Số token đầu vào biết được khi bước sẵn sàng, nhưng số token đầu ra chỉ biết khi bước chạy xong. Do đó việc ước lượng gồm hai khâu: đoán số token đầu ra, rồi đổi cặp số token thành thời gian.
+
+Bộ mô phỏng Vidur có sẵn một bộ dự đoán thời gian thực thi chính xác, nhưng bộ lập lịch không dùng nó. Lý do là bộ dự đoán này vốn chỉ được gọi một lần cho mỗi mẻ; nếu bộ lập lịch gọi nó cho mọi bước tương lai của mọi workflow đang chờ, thời gian ra quyết định đo được sẽ không còn giống một bộ lập lịch thực tế.
+
+\paragraph{Khâu 1: Ước lượng độ dài đầu ra.} Trong hệ thống thật, một mô hình nhỏ (\textit{sequence-length proxy model}) đọc nội dung câu hỏi để đoán số token đầu ra, như trong SSJF \cite{qiu2024ssjf} và HexAGenT (§5.4) \cite{peng2026hexagent}. Bộ dữ liệu của đề tài lấy từ BurstGPT và WfInstances, vốn không có nội dung câu hỏi, nên không chạy được mô hình như vậy. Thay vào đó, đồ án giả lập kết quả của khâu này bằng cách nhân số token thật với một hệ số nhiễu, theo cách thử nghiệm của HexAGenT (Bảng 5) \cite{peng2026hexagent} và FATE (Bảng 11) \cite{huang2026fate}:
+\begin{equation}
+    \hat{L}_{\text{out}}(v) = \max\!\Big(1,\; \text{round}\big(L_{\text{out,true}}(v) \cdot \xi_v\big)\Big).
+    \label{eq:l_out_perturbation}
+\end{equation}
+Trong đó, $\hat{L}_{\text{out}}(v)$ là số token đầu ra ước lượng của nút $v$, $L_{\text{out,true}}(v)$ là số token đầu ra thật và $\xi_v$ là hệ số nhiễu. Hệ số này có dạng $\xi_v = 1 + \delta_{\text{err}}$, với $\delta_{\text{err}}$ lấy ngẫu nhiên đều trong khoảng $[-\epsilon_{\text{noise}}, +\epsilon_{\text{noise}}]$ ở mức $\pm 10\%$ hoặc $\pm 30\%$; hoặc là một độ lệch một chiều $\xi_v \in \{0.5, 2.0\}$, tức đoán thiếu một nửa hoặc đoán dư gấp đôi. Mọi chính sách dùng cùng một giá trị $\hat{L}_{\text{out}}(v)$, nên khác biệt giữa các chính sách không đến từ chất lượng ước lượng.
+
+\paragraph{Khâu 2: Ước lượng thời gian GPU.} Cặp số token được đổi thành số giây bằng một hàm bậc hai:
+\begin{equation}
+    \hat{w}_v(L_{\text{in}}, \hat{L}_{\text{out}}) = c_0 + c_1 L_{\text{in}} + c_2 L_{\text{in}}^2 + c_3 \hat{L}_{\text{out}} \quad (\text{giây}).
+    \label{eq:quadratic_latency_estimator}
+\end{equation}
+Trong đó, $\hat{w}_v$ là thời gian GPU ước lượng của nút $v$ (giây), $L_{\text{in}}$ là số token đầu vào và $c_0, c_1, c_2, c_3$ là bốn hệ số khớp từ dữ liệu đo. Phần phụ thuộc vào $L_{\text{in}}$ theo cách làm của Continuum (§5.2) \cite{li2027continuum}, vốn khớp một đường cong bậc hai cho thời gian tiền nạp; số hạng bình phương phản ánh chi phí bậc hai của phép tự chú ý \cite{vaswani2017attention}. Số hạng $c_3 \hat{L}_{\text{out}}$ cho pha giải mã là phần nhóm bổ sung, vì Continuum chỉ khớp cho pha tiền nạp. Bốn hệ số không âm được khớp một lần bằng bình phương tối thiểu trên bảng đo của Vidur cho GPU A100 và mô hình \texttt{Meta-Llama-3-8B}, đạt hệ số xác định $R^2 = 0.999966$ và sai số phần trăm tuyệt đối trung bình $\text{MAPE} = 2.48\%$. Mỗi lần tính chỉ gồm vài phép nhân và cộng, nên rẻ hơn nhiều so với bộ dự đoán của Vidur; bộ dự đoán của Vidur vẫn được dùng để mô phỏng thời gian chạy thật.
+
+Từ đây, $\hat{w}_u$ ký hiệu thời gian GPU ước lượng của nút $u$, và $\hat{d}_{\text{tool}}(u, u')$ ký hiệu thời gian công cụ trung bình đo được trên cạnh $(u, u')$ từ các lời gọi đã kết thúc. Với một yêu cầu $r$ thuộc nút $v$ của workflow $w$, năm đặc trưng xếp hạng được định nghĩa như sau.
+
+\paragraph{Độ găng $C$.} Đặc trưng này đo xem bước $v$ nằm trên một chuỗi dài cỡ nào. Nó dựa trên thứ hạng hướng lên của HEFT (Eq.~8) \cite{topcuoglu2002heft} và đường dịch vụ còn lại của TOPAS (Eq.~5--6) \cite{ni2026topas}: độ găng của $v$ bằng thời gian chạy của chính nó, cộng với đường dài nhất đi tiếp qua các nút con mà bộ lập lịch thấy được:
+\begin{equation}
+    C(v, t \mid \mathcal{I}_t) = \hat{w}_v + \max_{u \in \text{Succ}_{\mathcal{I}_t}(v)} \Big(\hat{d}_{\text{tool}}(v, u) + C(u, t \mid \mathcal{I}_t)\Big).
+    \label{eq:feat_C}
+\end{equation}
+Trong đó, $\text{Succ}_{\mathcal{I}_t}(v)$ là các nút con của $v$ nằm trong phần đồ thị quan sát được, với quy ước giá trị lớn nhất của tập rỗng bằng $0$. Công thức cho thấy rõ cách đặc trưng thu hẹp theo mức thông tin: khi biết đầy đủ đồ thị, phép tính đi tới tận nút đích; khi chỉ nhìn trước $H$ bước, nó dừng ở độ sâu $H$; khi chỉ thấy các bước đang chờ, $C$ chỉ còn bằng $\hat{w}_v$.
+
+\paragraph{Tác động mở khóa $D$.} Đặc trưng này đếm số bước sẽ sẵn sàng ngay khi $v$ chạy xong, dựa trên bộ đếm mở khóa $n_a(t)$ của TOPAS (Eq.~11) \cite{ni2026topas}:
+\begin{equation}
+    D(v, t \mid \mathcal{I}_t) = \sum_{u \in \text{Succ}_{\mathcal{I}_t}(v)} \mathbb{I}\Big[\text{join}(u) = \texttt{OR} \;\lor\; \text{Pa}(u) \setminus \{v\} \subseteq \mathcal{C}_t\Big].
+    \label{eq:feat_D}
+\end{equation}
+Trong đó, $\mathbb{I}[\cdot]$ là hàm chỉ thị, bằng $1$ khi điều kiện trong ngoặc đúng và bằng $0$ trong trường hợp còn lại. Một nút con được tính nếu nó chờ theo kiểu OR, hoặc nếu mọi nút cha khác của nó đã xong. Khi bộ lập lịch chỉ thấy các bước đang chờ, nó không thấy nút con nào nên $D \equiv 0$.
+
+\paragraph{Tiến độ $P$.} Đặc trưng này đo workflow đã đi được bao xa, dựa trên khái niệm dịch vụ đã nhận của TOPAS (Eq.~4) \cite{ni2026topas} và Autellix \cite{luo2025autellix}. Gọi $S_w(t)$ là tổng thời gian GPU mà workflow $w$ đã thực sự dùng tới thời điểm $t$. Cách tính tiến độ phụ thuộc mức thông tin:
+\begin{equation}
+    P(w, t \mid \mathcal{I}_t) =
+    \begin{cases}
+        \dfrac{S_w(t)}{S_w(t) + R(w, t \mid \texttt{Full})}, & \mathcal{I}_t = \texttt{Full}, \\[10pt]
+        S_w(t), & \mathcal{I}_t \in \{\texttt{Partial-}H, \texttt{Frontier-only}\}.
+    \end{cases}
+    \label{eq:feat_P}
+\end{equation}
+Trong đó, $R(w, t \mid \texttt{Full})$ là khối lượng còn lại khi biết đầy đủ đồ thị, định nghĩa ở (\ref{eq:feat_R}). Khi biết đầy đủ đồ thị, $P$ là tỷ lệ phần việc đã xong. Khi chỉ biết một phần, không tính được tỷ lệ này vì không biết tổng khối lượng, nên $P$ là chính lượng thời gian đã dùng $S_w(t)$. Đại lượng này là dữ kiện đã xảy ra, nên không chứa sai số dự đoán.
+
+\paragraph{Khối lượng còn lại $R$.} Đặc trưng này đo workflow còn bao nhiêu việc, dựa trên $\text{work}_{\text{remain}}$ của SAGA (Eq.~9) \cite{guo2026saga} và TOPAS \cite{ni2026topas}. Nó bằng tổng thời gian ước lượng của các bước chưa xong:
+\begin{equation}
+    R(w, t \mid \mathcal{I}_t) = \sum_{u \in \text{Pending}_{\mathcal{I}_t}(w)} \hat{w}_u.
+    \label{eq:feat_R}
+\end{equation}
+Trong đó, $\text{Pending}_{\mathcal{I}_t}(w)$ là các nút chưa xong của $w$ trong phần đồ thị quan sát được, không tính các nhánh OR đã bị loại. Khi chỉ thấy các bước đang chờ, $R$ chỉ gồm các bước đó: nếu workflow có từ hai bước đang chờ thì $R$ lớn hơn $C$, còn nếu chỉ có một bước thì $R = C = \hat{w}_v$.
+
+\paragraph{Thời gian chờ $W$.} Đặc trưng này đo workflow đã ở trong hệ thống bao lâu, dựa trên hệ số già hóa của TOPAS (Eq.~12) \cite{ni2026topas} và thời gian đã trôi qua tính theo workflow của HexAGenT (Eq.~2) \cite{peng2026hexagent}. Để không phụ thuộc đơn vị, thời gian chờ được chia cho một mốc thời gian tham chiếu:
+\begin{equation}
+    W(w, t) = \frac{t - a_w}{H_{\text{age}}}, \qquad H_{\text{age}} > 0.
+    \label{eq:feat_W}
+\end{equation}
+Trong đó, $a_w$ là thời điểm workflow đến hệ thống, tức mốc được tính theo cả workflow chứ không theo từng bước; $H_{\text{age}}$ là trung vị độ dài đường găng khi chạy riêng từng workflow trên tập hiệu chuẩn, có giá trị đo được là $16.0269$\,s. $W$ không phụ thuộc mức thông tin, vì nó chỉ cần thời điểm đến.
+
+\subsection{Công thức độ bất định $U(r, t)$}
+\label{subsec:meth_uncertainty_formula}
+
+Độ bất định cho biết các đặc trưng phải đoán về tương lai của một yêu cầu đáng tin đến đâu. Có hai nguồn bất định: thời gian công cụ không đoán trước được, và cấu trúc workflow chưa rõ (nhánh nào được chọn, có phải chạy lại không, workflow còn bao nhiêu bước). Mỗi nguồn được đo bằng một đại lượng trong khoảng $[0, 1]$, chỉ dùng thông tin bộ lập lịch quan sát được.
+
+\paragraph{Độ bất định thời gian công cụ $U_{\text{time}}$.} Thời gian công cụ càng dao động mạnh so với trung bình thì càng khó đoán. Vì vậy nhóm dùng hệ số biến thiên, tức độ lệch chuẩn chia cho trung bình. Theo cách thống kê trong lúc chạy của Continuum (§4.2) \cite{li2027continuum}, hệ thống cập nhật trung bình $\hat{\mu}_{\text{tool}}$ và độ lệch chuẩn $\hat{\sigma}_{\text{tool}}$ cho từng loại công cụ mỗi khi một lời gọi kết thúc, bằng thuật toán Welford (cập nhật với chi phí cố định cho mỗi mẫu), rồi tính $\text{CV}_{\text{emp}} = \hat{\sigma}_{\text{tool}} / \hat{\mu}_{\text{tool}}$. Khi một loại công cụ chưa có đủ $30$ mẫu, theo ngưỡng khởi động lạnh $K = 30$ của SAGA (§3.3) \cite{guo2026saga}, hệ thống dùng hệ số gộp của mọi loại công cụ; khi chưa có mẫu nào hoặc không có công cụ, hệ số bằng $0$. Nếu một nút có nhiều cạnh ra thấy được thì lấy giá trị lớn nhất; nếu không thấy cạnh ra nào thì dùng giá trị gộp. Hệ số biến thiên được đưa về khoảng $[0, 1)$ như sau:
+\begin{equation}
+    U_{\text{time}}(r, t) = \frac{\text{CV}_{\text{emp}}(r, t)}{1 + \text{CV}_{\text{emp}}(r, t)}.
+    \label{eq:u_time}
+\end{equation}
+Trong đó, $\text{CV}_{\text{emp}}(r, t)$ là hệ số biến thiên áp dụng cho yêu cầu $r$ tại thời điểm $t$. Phép biến đổi này là lựa chọn của nhóm, tăng đơn điệu và không có tham số: $\text{CV} = 0$ cho $U_{\text{time}} = 0$, $\text{CV} = 1$ cho $0.5$, và $\text{CV} = 3.84$ (mức đo trên SWE-Bench) cho $0.793$. Việc dùng giá trị gộp khi chưa đủ mẫu cũng là lựa chọn heuristic của nhóm.
+
+\paragraph{Độ bất định cấu trúc khi biết phân phối nhánh.} Khi biết đầy đủ đồ thị hoặc nhìn trước được $H$ bước, bộ lập lịch biết xác suất của các nhánh OR và xác suất chạy lại của nút $v$. Mức bất định của một lựa chọn có xác suất đã biết được đo bằng entropy Shannon. Với các nhánh OR, entropy được chia cho giá trị lớn nhất có thể có để nằm trong $[0, 1]$:
+\begin{equation}
+    U_{\text{OR}}(r, t) = \frac{-\sum_{u} P_{\text{OR}}(v \to u)\log_2 P_{\text{OR}}(v \to u)}{\log_2\!\big(\max\{2,\, m_{\text{OR}}(v)\}\big)}.
+    \label{eq:aux_u_or_entropy}
+\end{equation}
+Trong đó, $P_{\text{OR}}(v \to u)$ là xác suất chọn nhánh tới $u$, và $m_{\text{OR}}(v)$ là số nhánh OR của $v$. Với việc chạy lại, chỉ có hai khả năng (chạy lại hoặc không), nên dùng entropy nhị phân:
+\begin{equation}
+    U_{\text{retry}}(r, t) = H_2\!\big(p_{\text{retry}}(v)\big), \qquad H_2(p) = -p\log_2 p - (1-p)\log_2(1-p).
+    \label{eq:aux_u_retry_entropy}
+\end{equation}
+Trong đó, $H_2(p)$ là entropy nhị phân của xác suất $p$; nó bằng $0$ khi $p = 0$ và đạt lớn nhất khi $p = 0.5$. Độ bất định cấu trúc là giá trị lớn hơn của hai đại lượng:
+\begin{equation}
+    U_{\text{struct}}^{\text{Partial}}(r, t) = \max\!\Big(U_{\text{OR}}(r, t),\; U_{\text{retry}}(r, t)\Big) \in [0, 1].
+    \label{eq:u_struct_partial}
+\end{equation}
+Một nút chỉ có nhánh AND và không bao giờ chạy lại có $U_{\text{struct}} = 0$.
+
+\paragraph{Độ bất định cấu trúc khi chỉ thấy các bước đang chờ.} Ở mức thông tin thấp nhất, bộ lập lịch không biết workflow có tổng cộng bao nhiêu bước. Câu hỏi hợp lý lúc này là: một workflow đã có $k$ bước thì có còn tiếp tục không? Câu hỏi này được trả lời bằng thống kê trên các workflow đã kết thúc. Gọi $k = \max(1, |\text{revealed}_t(w)|)$ là số bước của $w$ đã xuất hiện. Nếu có ít nhất $5$ workflow đã kết thúc có từ $k$ bước trở lên, xác suất còn tiếp tục là tỷ lệ trong số đó có nhiều hơn $k$ bước; nếu chưa đủ $5$ workflow như vậy, xác suất được đặt bằng $1$, tức coi như hoàn toàn bất định:
+\begin{equation}
+    U_{\text{struct}}^{\text{Frontier}}(w, t) =
+    \begin{cases}
+        \dfrac{\text{count}(N > k)}{\text{count}(N \ge k)}, & \text{đủ mẫu}, \\[8pt]
+        1, & \text{ngược lại}.
+    \end{cases}
+    \label{eq:u_struct_frontier}
+\end{equation}
+Trong đó, $\text{count}(\cdot)$ là số workflow đã kết thúc thỏa điều kiện trong ngoặc, và "đủ mẫu" nghĩa là $\text{count}(N \ge k) \ge 5$. Ngưỡng $5$ mẫu là lựa chọn heuristic của nhóm để tránh ước lượng từ quá ít dữ liệu.
+
+Hai nguồn bất định được gộp lại bằng cách lấy giá trị lớn hơn:
+\begin{equation}
+    U(r, t) = \max\Big(U_{\text{time}}(r, t),\; U_{\text{struct}}(r, t)\Big) \in [0, 1].
+    \label{eq:u_total}
+\end{equation}
+Trong đó, $U_{\text{struct}}$ là một trong hai công thức trên, tùy mức thông tin. Lấy giá trị lớn nhất thay vì trung bình vì một ước lượng về tương lai chỉ đáng tin khi cả cấu trúc lẫn thời gian công cụ đều ổn định; nếu lấy trung bình, một nguồn bất định cao sẽ bị nguồn kia làm loãng.
+
+\subsection{Chuẩn hóa trong hàng đợi và chiều ưu tiên của $P$}
+\label{subsec:meth_intra_queue_norm}
+
+Các đặc trưng có đơn vị khác nhau: $C$ và $R$ tính bằng giây, $D$ là số bước, $P$ có thể là tỷ lệ hoặc số giây. Để cộng được với nhau, chúng được đưa về cùng khoảng $[0, 1]$. Việc chuẩn hóa thực hiện trên chính các yêu cầu đang chờ, vì bộ lập lịch chỉ cần so sánh các yêu cầu này với nhau. Khi có từ hai yêu cầu trở lên, mỗi đặc trưng $X \in \{C, D, P, R\}$ được chuẩn hóa theo cách có chặn của SAGA (Eq.~2--3) \cite{guo2026saga}:
+\begin{equation}
+    \widetilde{X}(r, t) = \frac{X(r, t) - \min_{r' \in \mathcal{R}_t} X(r', t)}{\max_{r' \in \mathcal{R}_t} X(r', t) - \min_{r' \in \mathcal{R}_t} X(r', t) + \epsilon}, \qquad \epsilon = 10^{-9}.
+    \label{eq:minmax_norm}
+\end{equation}
+Trong đó, $X(r, t)$ là giá trị gốc của đặc trưng, $r'$ chạy trên mọi yêu cầu trong $\mathcal{R}_t$, và $\epsilon$ là một số rất nhỏ để tránh chia cho $0$. Nếu mọi yêu cầu có cùng giá trị, đặc trưng được gán bằng $0.5$. Sau khi chuẩn hóa, các đặc trưng được định hướng để giá trị gần $1$ luôn có nghĩa là "nên chạy trước".
+
+Với $R$, theo nguyên tắc ưu tiên phần việc còn lại ít nhất, workflow còn ít việc nên được ưu tiên, nên đặc trưng được đảo chiều:
+\begin{equation}
+    \widetilde{R}_{\text{short}} = 1 - \widetilde{R}.
+    \label{eq:aux_r_short}
+\end{equation}
+Trong đó, $\widetilde{R}_{\text{short}}$ càng gần $1$ khi workflow còn càng ít việc.
+
+Với $P$, chiều ưu tiên không cố định mà phụ thuộc vào dấu của hệ số có nhớ $\eta$ (Mục \ref{sec:rw_eight_features}). Nếu workflow chạy lâu thường là sắp xong ($\eta > 0$), nên ưu tiên workflow đã đi xa; nếu chạy lâu lại báo hiệu còn lâu ($\eta < 0$), nên ưu tiên workflow mới. Hệ thống ước lượng $\hat{\eta}_{\text{emp}} = -\text{Corr}(k, N - k)$ \cite{li2027continuum} trên các workflow đã kết thúc của từng nhóm nguồn, và chỉ đảo chiều khi nhóm đó đã có ít nhất $30$ workflow kết thúc và $\hat{\eta}_{\text{emp}} < -0.05$:
+\begin{equation}
+    \widetilde{P}_{\eta}(r, t) =
+    \begin{cases}
+        1 - \widetilde{P}(r, t), & \text{khi đảo chiều}, \\[4pt]
+        \widetilde{P}(r, t), & \text{ngược lại}.
+    \end{cases}
+    \label{eq:p_eta_deadzone}
+\end{equation}
+Trong đó, $\widetilde{P}_{\eta}$ là tiến độ đã chuẩn hóa và định hướng, và $\text{Corr}(k, N - k)$ là hệ số tương quan giữa số bước đã chạy $k$ và số bước còn lại $N - k$. Ngưỡng $30$ mẫu và khoảng an toàn $-0.05$ là lựa chọn heuristic của nhóm, để tránh đảo chiều chỉ vì nhiễu khi $\eta$ gần $0$. Khi đảo chiều, chính sách ưu tiên workflow đã dùng ít tài nguyên, giống nguyên tắc của Autellix \cite{luo2025autellix}.
+
+\section{Hàm ưu tiên Họ 2}
+\label{sec:meth_family2_scheduler}
+
+Với các đặc trưng đã chuẩn hóa, mục này ghép chúng thành một điểm ưu tiên duy nhất cho mỗi yêu cầu. Điểm ưu tiên gồm hai phần nhân với nhau: một hệ số già hóa tăng theo thời gian chờ, và một điểm lõi là tổng có trọng số của các đặc trưng. Trọng số trong điểm lõi không cố định mà thay đổi theo tải của GPU và theo độ bất định của yêu cầu. Mục này trình bày lần lượt tín hiệu tải, công thức điểm, lý do của cách chiết khấu theo độ bất định, và cơ chế khóa dương bảo đảm thời gian chờ luôn làm điểm tăng.
+
+\subsection{Tín hiệu áp lực tải $\rho_t$ và công thức điểm}
+
+Tín hiệu tải cho biết GPU đang bận đến mức nào. Nhóm dùng hai chỉ số đọc trực tiếp từ bộ mô phỏng tại thời điểm $t$. Chỉ số thứ nhất là tỷ lệ bộ nhớ đệm đang bị chiếm (Cơ chế 2, Mục \ref{sec:rw_llm_serving_hpc}):
+\begin{equation}
+    \rho^{\text{KV}}_t = \frac{N_{\text{alloc\_blocks}}(t)}{N_{\text{total\_blocks}}}.
+    \label{eq:aux_rho_kv}
+\end{equation}
+Trong đó, $N_{\text{alloc\_blocks}}(t)$ là số khối bộ nhớ đệm đã cấp phát tại $t$ và $N_{\text{total\_blocks}}$ là tổng số khối trên GPU. Chỉ số thứ hai là lượng token đang chờ được nạp, so với khả năng xử lý của vài bước lặp, và được chặn trên bằng $1$:
+\begin{equation}
+    \rho^{\text{tok}}_t = \min\!\left(1,\; \frac{N_{\text{pending\_tokens}}(t)}{B_{\text{chunk}} \cdot \kappa_{\text{ref}}}\right).
+    \label{eq:aux_rho_tok}
+\end{equation}
+Trong đó, $N_{\text{pending\_tokens}}(t)$ là tổng số token đang chờ nạp, $B_{\text{chunk}}$ là kích thước một khúc tiền nạp, và $\kappa_{\text{ref}} = 4$ là lựa chọn heuristic của nhóm, tương ứng bốn khúc tiền nạp đầy. Tín hiệu tải là giá trị lớn hơn của hai chỉ số, vì GPU có thể bị nghẽn do thiếu bộ nhớ hoặc do quá nhiều việc chờ:
+\begin{equation}
+    \rho_t = \max\!\Big(\rho^{\text{KV}}_t,\; \rho^{\text{tok}}_t\Big) \in [0, 1].
+    \label{eq:hpc_rho_t}
+\end{equation}
+Trong đó, $\rho_t$ bằng $0$ khi GPU rảnh và tiến tới $1$ khi GPU chịu tải nặng. Công thức này là thiết kế của nhóm, không lấy từ công trình nào trong khảo sát.
+
+Điểm ưu tiên của một yêu cầu $r$ trong tập sẵn sàng (thuộc nút $v$ của workflow $w$) là tích của hệ số già hóa và điểm lõi đã qua khóa dương:
+\begin{equation}
+    \text{Score}(r, t) = g_W\!\big(W(w, t)\big) \times \Phi_+\!\big(r, t;\; U(r, t), \rho_t\big).
+    \label{eq:family2_master}
+\end{equation}
+Trong đó, $g_W$ là hệ số già hóa và $\Phi_+$ là điểm lõi sau khóa dương; cả hai được định nghĩa dưới đây.
+
+Hệ số già hóa có dạng logarit theo TOPAS (Eq.~12) \cite{ni2026topas}, áp dụng cho thời gian chờ của cả workflow:
+\begin{equation}
+    g_W\!\big(W(w, t)\big) = 1 + \theta_W \ln\!\big(1 + W(w, t)\big), \qquad \theta_W \ge 0.
+    \label{eq:log_aging}
+\end{equation}
+Trong đó, $\theta_W$ điều khiển mức tăng theo thời gian chờ. Vì $W \ge 0$ và $\theta_W \ge 0$ nên $g_W \ge 1$, tức già hóa chỉ làm điểm tăng chứ không bao giờ làm giảm. Dạng logarit làm điểm tăng nhanh lúc đầu rồi chậm dần, nên workflow chờ lâu được nâng ưu tiên mà không lấn át hoàn toàn các đặc trưng khác. Khi bỏ $W$ trong thí nghiệm lược bỏ, chỉ cần đặt $\theta_W = 0$ để $g_W \equiv 1$.
+
+Điểm lõi là tổng có trọng số của bốn đặc trưng đã chuẩn hóa:
+\begin{equation}
+    \Phi(r, t;\; U, \rho_t) = w_C(U, \rho_t)\,\widetilde{C} + w_D(U, \rho_t)\,\widetilde{D} + w_P(\rho_t)\,\widetilde{P}_{\eta} + w_R(U, \rho_t)\,\widetilde{R}_{\text{short}}.
+    \label{eq:core_phi}
+\end{equation}
+Trong đó, $w_C$, $w_D$, $w_P$, $w_R$ là trọng số của từng đặc trưng. Hai cơ chế điều chỉnh trọng số được mô tả tiếp theo.
+
+Cơ chế thứ nhất điều chỉnh theo tải. Mỗi đặc trưng đang được dùng $j$ có hai trọng số học được: một cho lúc tải thấp và một cho lúc tải cao. Trọng số thực tế là giá trị nằm giữa hai mức này, tùy theo $\rho_t$:
+\begin{equation}
+    w_{j, 0}(\rho_t) = (1 - \rho_t)\, w_j^{\text{low}} + \rho_t\, w_j^{\text{high}} \ge 0.
+    \label{eq:convex_rho}
+\end{equation}
+Trong đó, $S$ là tập đặc trưng đang dùng, còn $w_j^{\text{low}}$ và $w_j^{\text{high}}$ là trọng số của đặc trưng $j$ khi tải thấp và khi tải cao. Vì $\rho_t$ nằm trong $[0, 1]$ và cả hai trọng số đều không âm, trọng số thực tế luôn không âm, nhưng vẫn có thể tăng hoặc giảm khi tải tăng. Cách viết này tránh được trường hợp trọng số bị âm mà dạng $w_0 + \gamma \rho_t$ có thể gặp.
+
+Cơ chế thứ hai điều chỉnh theo độ bất định, và chỉ áp dụng cho ba đặc trưng phải đoán về tương lai là $C$, $D$, $R$. Tiến độ $P$ dựa trên dữ kiện đã xảy ra nên không bị điều chỉnh, tức $w_P = w_{P,0}(\rho_t)$:
+\begin{equation}
+    w_k(U, \rho_t) = w_{k, 0}(\rho_t) \cdot \exp\!\big(-\lambda_k \, U(r, t)\big), \qquad \lambda_k \ge 0.
+    \label{eq:u_discount}
+\end{equation}
+Trong đó, $\lambda_k$ cho biết đặc trưng $k$ nhạy với độ bất định đến đâu: $\lambda_k$ càng lớn thì trọng số càng giảm mạnh khi $U$ tăng.
+
+Cấu trúc này còn có một lợi ích cho thực nghiệm: hai cơ chế có thể tắt độc lập với nhau. Đặt mọi $\lambda_k = 0$ thì tắt điều chỉnh theo độ bất định; đặt $w_j^{\text{low}} = w_j^{\text{high}}$ thì tắt điều chỉnh theo tải; tắt cả hai thì được phiên bản trọng số cố định. Thí nghiệm $2 \times 2$ ở Bước 4.1 dựa vào tính chất này.
+
+\subsection{Lập luận thiết kế của chiết khấu theo độ bất định}
+\label{subsec:meth_risk_averse_rationale}
+
+Trong công thức (\ref{eq:u_discount}), trọng số được nhân với $\exp(-\lambda_k U)$ mà tổng các trọng số không được chuẩn hóa lại. Hệ quả là trong hai yêu cầu có đặc trưng giống nhau, yêu cầu bất định hơn sẽ có điểm thấp hơn. Lựa chọn này cần được giải thích, vì lý thuyết chỉ số Gittins cho hàng đợi một máy \cite{scully2021gittins} đôi khi lại ưu tiên chạy thử những công việc chưa rõ kích thước. Tuy nhiên, phân tích đó giả định việc dừng một công việc giữa chừng không tốn chi phí, điều không đúng khi phục vụ LLM. Nhóm đưa ra ba lập luận cho lựa chọn của mình. Cả ba là giả thuyết thiết kế, chỉ được kiểm chứng một phần ở Chương \ref{chap:evaluation}.
+
+\paragraph{Lập luận 1: Workflow dài mới xuất hiện trông giống workflow ngắn.} Khi bộ lập lịch chỉ biết một phần đồ thị, một workflow dài vừa đến mới lộ ra một hai bước, nên khối lượng còn lại $R$ của nó trông rất nhỏ và nó được ưu tiên như một workflow ngắn. Nhưng chính lúc này độ bất định cấu trúc của nó cao, nên chiết khấu làm giảm trọng số của $R$ và hạn chế việc ưu tiên nhầm.
+
+\paragraph{Lập luận 2: Hạn chế số workflow dở dang giữ bộ nhớ.} Nếu ưu tiên sớm các workflow sắp gặp lời gọi công cụ có thời gian rất thất thường, số workflow đang dở dang và giữ bộ nhớ đệm có thể tăng lên. Tuy nhiên, trong cấu hình thực nghiệm của đề tài, bộ nhớ đệm chỉ bị chiếm tối đa khoảng $9.5\%$ và không có lần thu hồi bộ nhớ nào (Mục \ref{sec:eval_stage1_equivalence}), nên lập luận này chưa được kiểm chứng.
+
+\paragraph{Lập luận 3: Tính nhất quán khi bỏ đặc trưng.} Nếu chia cho tổng trọng số, thì ở những tập không có $P$ (hoặc khi mọi $\lambda_k$ bằng nhau), thừa số $\exp(-\lambda U)$ ở tử và mẫu sẽ triệt tiêu nhau, làm chiết khấu mất tác dụng, và còn có thể gây phép chia $0/0$ khi các trọng số tiến về $0$. Không chuẩn hóa thì tránh được các trường hợp này. Ngoài ra, khi độ bất định rất cao, điểm lõi tiến về $0$, điểm sau khóa dương tiến về hằng số $\epsilon_0$ (Mục \ref{subsec:meth_positivity_guard}), và thứ tự khi đó do hệ số già hóa quyết định, tức gần với phục vụ theo thứ tự đến của workflow. Đây là một cách lùi về an toàn khi không có thông tin đáng tin.
+
+\subsection{Khóa dương}
+\label{subsec:meth_positivity_guard}
+
+Hệ số già hóa chỉ làm đúng nhiệm vụ chống bỏ đói nếu điểm lõi dương. Để thấy điều này, xét đạo hàm của điểm theo thời gian chờ:
+\begin{equation}
+    \frac{\partial}{\partial W}\Big(g_W(W) \cdot \Phi(r, t)\Big) = \frac{\theta_W}{1 + W}\,\Phi(r, t).
+    \label{eq:aux_aging_derivative}
+\end{equation}
+Trong đó, $\theta_W > 0$. Nếu $\Phi(r, t) < 0$, đạo hàm này âm, nghĩa là workflow chờ càng lâu thì điểm càng thấp, ngược hẳn với mục đích ban đầu. Để tránh điều này, điểm lõi được đưa qua một khóa dương với sàn $\epsilon_0 = 0.05$ (lựa chọn heuristic của nhóm). Có hai trường hợp. Nếu mọi trọng số đều không âm, điểm lõi đã không âm và khóa chỉ cộng thêm $\epsilon_0$. Nếu cho phép trọng số âm, khóa dịch toàn bộ điểm lõi lên theo giá trị nhỏ nhất trong các yêu cầu đang chờ:
+\begin{equation}
+    \Phi_+(r, t) =
+    \begin{cases}
+        \epsilon_0 + \max\big(0, \Phi(r, t)\big), & \text{trọng số không âm}, \\[6pt]
+        \Phi(r, t) - \min\limits_{r' \in \mathcal{R}_t}\Phi(r', t) + \epsilon_0, & \text{cho phép trọng số âm}.
+    \end{cases}
+    \label{eq:positivity_guard}
+\end{equation}
+Trong đó, $\Phi_+$ là điểm lõi sau khóa dương và $\epsilon_0$ là giá trị nhỏ nhất mà nó có thể nhận. Trong cả hai trường hợp, $\Phi_+ \ge \epsilon_0 > 0$, nên điểm ưu tiên luôn tăng theo thời gian chờ khi $\theta_W > 0$. Phép dịch không làm thay đổi thứ tự giữa các yêu cầu có cùng thời gian chờ. Thuật toán \ref{alg:family2_scheduler} tóm tắt toàn bộ quá trình sắp xếp hàng đợi trên một GPU.
+
+\begin{algorithm}[H]
+\caption{Sắp xếp hàng đợi theo Họ 2 tại một replica GPU}
+\label{alg:family2_scheduler}
+\begin{algorithmic}[1]
+\Require Tập sẵn sàng $\mathcal{R}_t$; góc nhìn $\mathcal{I}_t$; tập đặc trưng bật $S \subseteq \{C, D, P, R, W\}$; tham số $\boldsymbol{\theta} = \{w_j^{\text{low}}, w_j^{\text{high}}, \lambda_k, \theta_W\}$; hằng số $H_{\text{age}}, \epsilon_0 = 0.05, \kappa_{\text{ref}} = 4$.
+\Ensure $\mathcal{R}_t$ sắp xếp giảm dần theo $\text{Score}(r, t)$.
+\If{$|\mathcal{R}_t| \le 1$}
+    \State \Return $\mathcal{R}_t$
+\EndIf
+\State Tính $\rho_t$ theo (\ref{eq:hpc_rho_t}).
+\ForAll{$r \in \mathcal{R}_t$}
+    \State Tính các đặc trưng trong $S$ trên $\mathcal{I}_t$ theo (\ref{eq:feat_C})--(\ref{eq:feat_W}); tính $U(r, t)$ theo (\ref{eq:u_total}).
+\EndFor
+\State Chuẩn hóa $\widetilde{C}, \widetilde{D}, \widetilde{P}_{\eta}, \widetilde{R}_{\text{short}}$ theo (\ref{eq:minmax_norm}) và (\ref{eq:p_eta_deadzone}).
+\ForAll{$r \in \mathcal{R}_t$}
+    \State Tính $w_{j,0}(\rho_t)$ theo (\ref{eq:convex_rho}) và $w_k(U, \rho_t)$ theo (\ref{eq:u_discount}).
+    \State Tính $\Phi_+(r, t)$ theo (\ref{eq:core_phi}) và (\ref{eq:positivity_guard}); tính $g_W$ theo (\ref{eq:log_aging}) ($\theta_W = 0$ nếu $W \notin S$).
+    \State $\text{Score}(r, t) \gets g_W \times \Phi_+(r, t)$.
+\EndFor
+\State Sắp xếp ổn định $\mathcal{R}_t$ giảm dần theo $\text{Score}$ (hòa điểm thì giữ thứ tự đến).
+\State \Return $\mathcal{R}_t$
+\end{algorithmic}
+\end{algorithm}
+
+\section{Giao thức RART và hai lớp kiểm chứng}
+\label{sec:meth_rart_defense}
+
+Hàm ưu tiên ở mục trước có tới năm đặc trưng và nhiều tham số. Câu hỏi còn lại là có cần đủ năm đặc trưng không. Mục này trình bày giao thức RART (\textit{Remove And Re-Tune}, bỏ đi và tối ưu lại) dùng để trả lời câu hỏi đó, cùng hai lớp kiểm chứng để xem câu trả lời có vững hay không.
+
+\subsection{Giao thức lược bỏ và tối ưu lại tham số (RART)}
+
+Như phân tích ở Vấn đề 2 (Mục \ref{sec:meth_three_pitfalls}), không thể bỏ một đặc trưng mà giữ nguyên các tham số còn lại. Vì vậy, theo nguyên tắc của ROAR \cite{hooker2019roar}, mỗi tập đặc trưng được tối ưu tham số riêng rồi mới so sánh. Giao thức gồm bốn bước.
+
+\paragraph{Bước 1: Tách tập hiệu chuẩn và tập kiểm thử.} Với mỗi tập đặc trưng $S \subseteq \{C, D, P, R, W\}$, bộ tối ưu Optuna TPE (một phương pháp tối ưu Bayes) chỉ chạy trên tập hiệu chuẩn để tìm bộ tham số tốt nhất $\boldsymbol{\theta}^*(S) = \arg\min_{\boldsymbol{\theta}} \mathcal{L}_{\text{calib}}(S; \boldsymbol{\theta})$. Các cấu hình cùng loại được cho cùng số lượt thử, để so sánh công bằng. Sau đó $\boldsymbol{\theta}^*(S)$ được giữ cố định và đánh giá đúng một lần trên tập kiểm thử. Tập kiểm thử khác tập hiệu chuẩn về tệp đồ thị, hạt giống ngẫu nhiên và khoảng thời gian lấy lưu lượng, để kết quả không bị "học thuộc". Để giảm thời gian chạy, vòng tối ưu dùng 18 trong 44 kịch bản hiệu chuẩn (Bảng \ref{tab:experimental_config}).
+
+\paragraph{Bước 2: Hàm mục tiêu.} Bộ tối ưu dùng điểm tổng hợp $\mathcal{L}(S)$ ở công thức (\ref{eq:rart_objective}), được tính từ hai tỷ số so với FIFO (\ref{eq:aux_norm_mean_wct}) và (\ref{eq:aux_norm_p95_wct}). Ký hiệu $\mathcal{L}_{\text{calib}}$ là giá trị này trên tập hiệu chuẩn.
+
+\paragraph{Bước 3: Tỷ lệ thu hồi lợi ích.} Để biết một tập con giữ được bao nhiêu lợi ích so với tập đủ năm đặc trưng, nhóm so sánh mức cải thiện so với FIFO của hai tập, trên tập hiệu chuẩn:
+\begin{equation}
+    \text{GainRetention}(S) = \frac{\mathcal{L}(\text{FIFO}) - \mathcal{L}(S)}{\mathcal{L}(\text{FIFO}) - \mathcal{L}(\text{Full-5})}.
+    \label{eq:gain_retention}
+\end{equation}
+Trong đó, $\mathcal{L}(\text{Full-5})$ là điểm của tập đủ năm đặc trưng $\{C, D, P, R, W\}$. Tỷ lệ bằng $1$ nghĩa là tập $S$ giữ được toàn bộ lợi ích của tập đủ; tỷ lệ lớn hơn $1$ nghĩa là $S$ còn tốt hơn tập đủ trên tập hiệu chuẩn.
+
+\paragraph{Bước 4: Tìm kiếm theo hai chiều.} Nhóm đánh giá các tập con theo hai chiều. Chiều thứ nhất đi từ nhỏ lên: đánh giá năm tập chỉ có một đặc trưng $\{X\}$. Với trọng số cố định và chỉ một đặc trưng, thứ tự xếp hạng không phụ thuộc giá trị trọng số, nên chỉ cần chạy mô phỏng một lần; khi có điều chỉnh theo $U$ thì hệ số $\lambda$ ảnh hưởng tới thứ tự, nên vẫn phải tối ưu. Chiều thứ hai đi từ lớn xuống: đánh giá năm tập bỏ đi đúng một đặc trưng (\textit{Leave-One-Out}), $\text{Full-5} \setminus \{X\}$, để phát hiện trường hợp một đặc trưng chỉ có ích khi đi cùng đặc trưng khác. Cuối cùng, nhóm chọn dần từng đặc trưng theo kích thước $k = 1, \dots, 5$ và dừng ở tập nhỏ nhất có tỷ lệ thu hồi từ $0.95$ trở lên. Ngưỡng $0.95$ là quy ước heuristic do nhóm chọn, nên tập tối thiểu tìm được phụ thuộc vào quy ước này.
+
+\subsection{Hai lớp kiểm chứng}
+
+Kết luận về tập tối thiểu có thể chỉ đúng với cách định nghĩa đặc trưng và dạng hàm mà nhóm đã chọn. Hai lớp kiểm chứng dưới đây nhằm kiểm tra điều đó.
+
+\paragraph{Lớp 1: Hoán đổi định nghĩa.} Đây là cách giải quyết Vấn đề 1 ở Chương 4. Nhóm chạy lại RART với định nghĩa thay thế của hai đặc trưng có nhiều cách định nghĩa nhất. Với $C$, hai định nghĩa thay thế là độ sâu không tính thời lượng theo Helium \cite{wadlom2026helium} và thời gian dự trữ theo CPM \cite{kelley1959cpm}. Với $W$, hai định nghĩa thay thế là thời gian chờ của riêng từng bước và dạng cộng thay cho dạng nhân. Nếu tập tối thiểu không đổi khi thay định nghĩa, kết luận không phụ thuộc vào cách định nghĩa.
+
+\paragraph{Lớp 2: Đổi dạng mô hình.} Nhóm thay Họ 2 bằng một mạng nơ-ron nhỏ (một tầng ẩn 4 nơ-ron, 37 tham số), tối ưu bằng CMA-ES (một thuật toán tiến hóa) trên cùng đầu vào và cùng $\mathcal{L}$, kèm hai giá trị $\lambda \in \{0, 3\}$ của hàm mục tiêu. Nếu mạng nơ-ron cho kết luận tương tự Họ 2, có thể tin rằng kết luận không do dạng hàm của Họ 2 tạo ra. Kết quả của lớp này: [Chờ bổ sung].
+
+\section{Phần kế thừa và phần nhóm thực hiện}
+\label{sec:c5_inherited}
+
+Để hội đồng đánh giá đúng đóng góp của nhóm, mục này tách rõ phần đề tài kế thừa và phần nhóm tự làm, kèm trạng thái của từng phần.
+
+Phần kế thừa gồm: bộ mô phỏng Vidur và bộ ghép mẻ của Sarathi-Serve; hai bộ dữ liệu công khai WfInstances và BurstGPT; thống kê thời gian công cụ của Continuum; bộ tối ưu Optuna; và các công thức gốc của HEFT, TOPAS, SAGA và Continuum, đã ghi nguồn ở từng công thức. Nhóm không sửa lõi của Vidur; phần tích hợp bộ lập lịch được viết bên ngoài lõi.
+
+Phần nhóm tự thực hiện gồm bốn nội dung. Thứ nhất là cách định nghĩa thống nhất cho 8 đặc trưng trên cùng một mô hình workflow, áp dụng cho cả ba mức thông tin. Thứ hai là hàm ưu tiên Họ 2, gồm tín hiệu tải $\rho_t$, cách chiết khấu theo độ bất định và khóa dương. Thứ ba là giao thức RART cùng hai lớp kiểm chứng. Thứ tư là bộ dữ liệu ba tầng và phần tích hợp vào bộ mô phỏng, trình bày ở Chương \ref{chap:evaluation}.
+
+Về trạng thái, các Bước 1 đến 4 đã được hiện thực và chạy xong, kết quả nằm ở Chương \ref{chap:evaluation}. Thí nghiệm $2 \times 2$ ở Bước 4.1, Bước 4.5 và lớp kiểm chứng 2 đã được thiết kế nhưng chưa có kết quả. Các hằng số tự chọn ($\kappa_{\text{ref}} = 4$, ngưỡng $5$ mẫu và $30$ mẫu, khoảng an toàn $-0.05$, $\epsilon_0 = 0.05$, ngưỡng $95\%$ của tập tối thiểu) đều là lựa chọn heuristic của nhóm.
