@@ -1,0 +1,6 @@
+policy_a,policy_b,n,wins,ties,losses,median_rel_reduction_pct,mean_rel_reduction_pct,median_mean_wct_red_pct,median_p95_wct_red_pct,wilcoxon_p,sig_0p05,sig_0p01
+full_state_rart,fifo,72,59,12,1,9.628,13.432,10.273,9.279,3.5222945447482915e-13,True,True
+full_state_rart,sjf,72,59,12,1,10.275,17.634,1.286,16.509,4.195293685296149e-12,True,True
+full_state_rart,req_priority,72,59,12,1,9.169,16.212,2.687,14.273,3.051428182706695e-12,True,True
+full_state_rart,autellix,72,64,8,0,23.168,26.563,19.164,26.665,2.2257837847981097e-13,True,True
+full_state_rart,heft,72,62,8,2,44.298,43.291,36.353,47.775,1.1140493483884229e-12,True,True

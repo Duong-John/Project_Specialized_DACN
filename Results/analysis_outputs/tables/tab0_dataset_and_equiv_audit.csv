@@ -1,0 +1,17 @@
+category,metric,value
+Dataset,Total Scenarios (Calib + Test),116
+Dataset,Total Workflows,23200
+Dataset,BurstGPT Kept Rows,3416086
+Dataset,BurstGPT Filtered Out Ratio,0.360765
+Dataset,WfInstances Calib/Test Overlap Count,0
+Dataset,Max Total Tokens Observed (<=4096),4096
+Proxy O(1),Quadratic Proxy R^2,0.999966
+Proxy O(1),Quadratic Proxy MAPE (%),2.4806
+Tier 3 ReAct,react_memoryful eta range,"[0.759, 0.803]"
+Tier 3 ReAct,react_memoryless eta range (all < -0.05),"[-0.193, -0.083]"
+Scheduler,H_age_s (Calibration Median),16.0269
+Equivalence Gate,Equivalence Passed (100% vs stock Vidur),True
+Equivalence Gate,Zero-Oracle-Leakage Passed,True
+Equivalence Gate,Max Abs Diffs (all 5 metrics),"{'completed_at': 0.0, 'e2e_time': 0.0, 'scheduling_delay': 0.0, 'preempted_time': 0.0, 'num_restarts': 0.0}"
+Speed Benchmark,200-wf Wall Clock (s),2.621
+Speed Benchmark,Amortized Online Overhead (us/req),28.5341
