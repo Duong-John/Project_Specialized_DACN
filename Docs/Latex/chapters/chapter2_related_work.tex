@@ -41,7 +41,7 @@ Chương này xây dựng nền tảng lý thuyết và bức tranh học thuậ
         \item \textbf{Helium} (Wadlom, Shen \& Lu, PACMMOD 2026) \cite{wadlom2026helium}: Tiếp cận từ góc nhìn hệ quản trị cơ sở dữ liệu, biên dịch workflow thành kế hoạch truy vấn tĩnh trên cấu trúc cây \textit{Templated Radix Tree} (TRT) và dẫn trực tiếp CPM (1959) \cite{kelley1959cpm} để ưu tiên nhánh có độ sâu phụ thuộc tích lũy lớn nhất nhằm tối ưu tổng thời gian hoàn thành cả lô (\textit{batch makespan}). Tuy nhiên, Mục 9 của Helium tự thừa nhận điểm mù trước rẽ nhánh động và độ trễ công cụ bất định.
         \item \textbf{FATE} (Huang và cộng sự, tháng 05/2026) \cite{huang2026fate}: Tối ưu phân bổ tác vụ DAG tĩnh lên cụm đa mô hình LLM dị chủng bằng bộ giải quy hoạch ràng buộc CP-SAT trên biên sẵn sàng có nhìn trước $H$ tầng. FATE dẫn trực tiếp HEFT \cite{topcuoglu2002heft} làm mốc đối chứng và cung cấp hai bằng chứng định lượng quý giá: tầm nhìn ngắn $H \in \{1, 2\}$ đã thu hồi gần như trọn vẹn lợi ích của tầm nhìn sâu $H=4$, và bỏ thành phần trạng thái tiền tố (\textit{prefix bonus}) chỉ làm thời gian hoàn thành biến động rất nhỏ ($+1.41\%$).
         \item \textbf{HexAGenT} (Peng và cộng sự, tháng 05/2026) \cite{peng2026hexagent}: Công trình duy nhất trong nhóm khảo sát mô hình hóa nghiêm ngặt \textbf{đồ thị lộ diện trực tuyến} $G_w(t)$ (\textit{online-revealed DAG}) và biên chạy (\textit{runnable frontier}) trên kiến trúc tách biệt Prefill--Decode dị chủng, kết hợp nguyên lý độ trễ dư nhỏ nhất (\textit{Least Laxity First --- LLF}) để tối ưu tỷ lệ đạt cam kết dịch vụ co giãn (\textit{Scaled-SLO}). Dù vậy, HexAGenT không mô hình hóa $T_{\text{tool}}$ và chỉ phản ứng thụ động khi nút mới lộ ra thay vì định lượng biến bất định $U$.
-        \item \textbf{SAGA} (Guo, Wu \& Yiu, bản thảo arXiv v2 tháng 06/2026) \cite{guo2026saga}: Đề xuất lập lịch nguyên tử cấp phiên làm việc trên cụm phân tán đa nút, kết hợp định tuyến gắn kết phiên (\textit{Session Affinity}), đánh cắp việc ngẫu nhiên (\textit{Work Stealing}), quản lý cache WA-LRU và động cơ chia sẻ công bằng \textit{Agent Fair Share} (AFS) dựa trên khối lượng công việc còn lại $\text{work}_{\text{remain}}$. \textit{(Lưu ý kiểm định học thuật: qua đối chiếu trực tiếp phần tài liệu tham khảo của bản thảo \texttt{arXiv:2605.00528v2}, nhóm nghiên cứu ghi nhận bản thảo SAGA tồn tại lỗi gắn nhầm mã trích dẫn khi nhắc tới Continuum TTL và bảng phân phối độ trễ công cụ; do đó, báo cáo này chỉ trích dẫn SAGA cho chính kiến trúc và công thức nội tại của công trình đó, không dùng SAGA làm nguồn thứ cấp cho số liệu bên ngoài).}
+        \item \textbf{SAGA} (Guo, Wu \& Yiu, ACM HPDC 2026; bản thảo arXiv v2 tháng 06/2026) \cite{guo2026saga}: Đề xuất lập lịch nguyên tử cấp phiên làm việc trên cụm phân tán đa nút, kết hợp định tuyến gắn kết phiên (\textit{Session Affinity}), đánh cắp việc ngẫu nhiên (\textit{Work Stealing}), quản lý cache WA-LRU và động cơ chia sẻ công bằng \textit{Agent Fair Share} (AFS) dựa trên khối lượng công việc còn lại $\text{work}_{\text{remain}}$. \textit{(Lưu ý kiểm định học thuật: mặc dù công trình được chấp nhận tại hội nghị ACM HPDC '26, khi đối chiếu trực tiếp phần tài liệu tham khảo của bản thảo công khai \texttt{arXiv:2605.00528v2}, nhóm nghiên cứu phát hiện bản thảo này tồn tại lỗi gắn nhầm mã trích dẫn ở mục nhắc tới Continuum TTL và bảng phân phối độ trễ công cụ; do đó, báo cáo này chỉ trích dẫn SAGA cho chính kiến trúc và công thức nội tại của công trình đó, không dùng SAGA làm nguồn thứ cấp cho số liệu bên ngoài).}
         \item \textbf{TOPAS} (Ni và cộng sự, tháng 08/2026) \cite{ni2026topas}: Giải bài toán đồng tối ưu lưu trú tiền tố hệ thống và thu nhận yêu cầu trên một GPU dưới ngân sách bộ nhớ $B_t$. TOPAS đóng góp bộ khung toán học sắc sảo gồm phân phối phần dư có điều kiện $Z_{i,v}(t)$, mức giảm kỳ vọng đường dịch vụ dài nhất $\Delta_{\text{task}}(r)$, bộ đếm mở khóa 1 bước $n_a(t)$ phân biệt rạch ròi rẽ nhánh (\textit{fork}) với hội tụ (\textit{join}), quy đổi toàn bộ điểm tiện ích về đơn vị giây và hệ số \textbf{già hóa logarit dạng nhân} cấp tác vụ $g_i(t)$. Tuy nhiên, TOPAS vẫn giả định một mẫu DAG tĩnh cố định và loại bỏ thời gian chờ công cụ khỏi biến thời lượng.
     \end{enumerate}
 \end{itemize}
@@ -50,6 +50,7 @@ Hình \ref{fig:citation_genealogy} trực quan hóa mạng lưới trích dẫn 
 
 \begin{figure}[htbp]
 \centering
+\resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
     node distance=0.9cm and 1.4cm,
     box/.style={draw, rounded corners=3pt, align=center, font=\footnotesize, minimum width=2.9cm, minimum height=0.9cm, fill=blue!4},
@@ -70,7 +71,7 @@ Hình \ref{fig:citation_genealogy} trực quan hóa mạng lưới trích dẫn 
     % Tầng 3: Làn sóng 2026
     \node[wave, right=1.9cm of kvflow, yshift=0.9cm] (helium) {Helium (03/2026)\\\cite{wadlom2026helium}};
     \node[wave, below=0.55cm of helium] (fate) {FATE (05/2026)\\\cite{huang2026fate}};
-    \node[wave, below=0.55cm of fate] (saga) {SAGA (06/2026)\\\cite{guo2026saga}};
+    \node[wave, below=0.55cm of fate] (saga) {SAGA (HPDC '26)\\\cite{guo2026saga}};
     \node[wave, below=0.55cm of saga] (topas) {TOPAS (08/2026)\\\cite{ni2026topas}};
     \node[wave, below=0.55cm of topas] (hex) {HexAGenT (05/2026)\\\cite{peng2026hexagent}};
     \node[wave, right=1.5cm of helium, yshift=-0.7cm] (cont7) {Continuum v7\\(PVLDB '27) \cite{li2027continuum}};
@@ -91,8 +92,9 @@ Hình \ref{fig:citation_genealogy} trực quan hóa mạng lưới trích dẫn 
 
     \draw[arr] (helium.east) -- (cont7.north west);
     \draw[arr] (helium.south east) to[out=-65,in=30] (topas.east);
-\end{tikzpicture}
-\caption{Phả hệ trích dẫn chéo nội bộ giữa 9 công trình khảo sát (mũi tên nét liền biểu thị trích dẫn trực tiếp chính xác trong danh mục tài liệu tham khảo gốc; nét đứt biểu thị nhắc tên hệ thống trong thân bài). Bốn công trình FATE, HexAGenT, SAGA và TOPAS hoàn toàn độc lập và chưa từng so sánh chéo nhau.}
+\end{tikzpicture}%
+}
+\caption{Phả hệ trích dẫn chéo nội bộ giữa 9 công trình khảo sát (mũi tên nét liền biểu thị trích dẫn trực tiếp chính xác trong danh mục tài liệu tham khảo gốc; nét đứt biểu thị nhắc tên hệ thống nhưng lỗi mã tham chiếu trong bản thảo arXiv v2). Bốn công trình FATE, HexAGenT, SAGA và TOPAS hoàn toàn độc lập và chưa từng so sánh chéo nhau.}
 \label{fig:citation_genealogy}
 \end{figure}
 
@@ -121,7 +123,7 @@ SAGA (2026) \cite{guo2026saga}          & $\circ$   & $\triangle$ & $\triangle$ 
 TOPAS (2026) \cite{ni2026topas}         & $\bullet$ & $\bullet$ & $\bullet$   & $\bullet$ & $\bullet$ & $\bullet$   & $\circ$             & $\bullet$ \\
 Continuum (2027) \cite{li2027continuum} & $\circ$   & $-$       & $-$         & $\bullet$ & $\circ$   & $\bullet$   & $\bullet^*$         & $\bullet$ \\
 \midrule
-\textbf{Số bài hỗ trợ ($\bullet / \circ$)} & \textbf{9/9} & \textbf{5/9} & \textbf{4/9} & \textbf{4/9} & \textbf{7/9} & \textbf{4/9} & \textbf{4/9} & \textbf{7/9} \\
+\textbf{Số bài hỗ trợ ($\bullet / \circ$)} & \textbf{9/9} & \textbf{5/9} & \textbf{5/9} & \textbf{4/9} & \textbf{8/9} & \textbf{4/9} & \textbf{4/9} & \textbf{8/9} \\
 \bottomrule
 \end{tabular}
 \\[4pt]
@@ -162,7 +164,7 @@ FATE (05/2026) \cite{huang2026fate} & Quy hoạch CP-SAT trên biên sẵn sàng
 \addlinespace[3pt]
 HexAGenT (05/2026) \cite{peng2026hexagent} & Mô hình đồ thị lộ diện trực tuyến $G_w(t)$ và biên chạy trên cụm tách biệt Prefill--Decode. & Phụ thuộc kiến trúc P/D phức tạp; bỏ qua $T_{\text{tool}}$ và chỉ phản ứng thụ động khi nút mới lộ, thiếu biến điều biến $U$. & Kế thừa mô hình biên chạy lộ dần mà không phụ thuộc P/D; bổ sung $T_{\text{tool}}$ và cổng chiết khấu chủ động $\exp(-\lambda_k U)$. \\
 \addlinespace[3pt]
-SAGA (06/2026) \cite{guo2026saga} & Lập lịch cấp phiên đa nút, gắn kết worker, đánh cắp việc và động cơ AFS theo $\text{work}_{\text{remain}}$. & Chủ yếu xét chuỗi tuần tự/cây đơn giản; chưa kiểm chứng tính đủ dùng tối thiểu của trạng thái dưới thông tin thiếu. & Kế thừa chuẩn hóa đặc trưng có chặn, ngưỡng khởi động lạnh $K=30$ và quét độ nhạy $\text{CV}$ của độ trễ công cụ. \\
+SAGA (HPDC '26) \cite{guo2026saga} & Lập lịch cấp phiên đa nút, gắn kết worker, đánh cắp việc và động cơ AFS theo $\text{work}_{\text{remain}}$. & Chủ yếu xét chuỗi tuần tự/cây đơn giản; chưa kiểm chứng tính đủ dùng tối thiểu của trạng thái dưới thông tin thiếu. & Kế thừa chuẩn hóa đặc trưng có chặn, ngưỡng khởi động lạnh $K=30$ và quét độ nhạy $\text{CV}$ của độ trễ công cụ. \\
 \addlinespace[3pt]
 TOPAS (08/2026) \cite{ni2026topas} & Đồng tối ưu tiền tố và đường dịch vụ dài nhất kỳ vọng kèm già hóa logarit nhân trên 1 GPU. & Giả định mẫu DAG tĩnh cố định, loại bỏ chờ công cụ; chưa trả lời tập đặc trưng nào là tối thiểu đủ dùng. & Kế thừa già hóa logarit nhân cấp workflow và bộ đếm mở khóa 1 bước $n_a(t)$, mở rộng sang DAG động và giao thức RART. \\
 \addlinespace[3pt]
@@ -171,4 +173,4 @@ Autellix (2025) \cite{luo2025autellix} & Lập lịch không nhìn trước (\te
 \end{tabularx}
 \end{table}
 
-Tóm lại, khảo sát ở Chương \ref{chap:related_work} khẳng định toàn bộ 8 đặc trưng thực thi được xem xét đều có căn cứ học thuật vững chắc từ ít nhất 4 đến 9 công trình uy tín, đồng thời chứng minh chưa có nghiên cứu nào kết hợp: (i) một kiến trúc lập lịch thích nghi điều biến trực tiếp theo độ bất định $U$ (tổng hợp cả cấu trúc nhánh động lẫn độ trễ công cụ đuôi nặng) cùng áp lực phần cứng GPU $\rho_t$, và (ii) giao thức lược bỏ--tối ưu lại tham số công bằng để xác định tập trạng thái đủ dùng gần tối thiểu theo từng chế độ quan sát. Đây chính là tiền đề trực tiếp để xây dựng mô hình toán học và giải thuật đề xuất tại Chương \ref{chap:methodology}.
+Tóm lại, khảo sát ở Chương \ref{chap:related_work} khẳng định toàn bộ 8 đặc trưng thực thi được xem xét đều có căn cứ học thuật vững chắc từ ít nhất 4 đến 9 công trình uy tín, đồng thời cho thấy rằng, trong phạm vi 9 công trình đã khảo sát, chưa có nghiên cứu nào kết hợp: (i) một kiến trúc lập lịch thích nghi điều biến trực tiếp theo độ bất định $U$ (tổng hợp cả cấu trúc nhánh động lẫn độ trễ công cụ đuôi nặng) cùng áp lực phần cứng GPU $\rho_t$, và (ii) giao thức lược bỏ--tối ưu lại tham số công bằng để xác định tập trạng thái đủ dùng gần tối thiểu theo từng chế độ quan sát. Đây chính là tiền đề trực tiếp để xây dựng mô hình toán học và giải thuật đề xuất tại Chương \ref{chap:methodology}.

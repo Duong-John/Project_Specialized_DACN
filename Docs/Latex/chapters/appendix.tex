@@ -87,15 +87,15 @@ Bảng \ref{tab:system_constants} liệt kê các hằng số vật lý và tham
 
 \begin{table}[htbp]
 \centering
-\caption{Danh mục các hằng số hệ thống và tham số bảo vệ toán học trong mã nguồn.}
+\caption{Danh mục các hằng số hệ thống và tham số bảo vệ toán học đã kiểm toán trong mã nguồn.}
 \label{tab:system_constants}
 \footnotesize
-\begin{tabular}{lll}
+\begin{tabularx}{\textwidth}{l l Y}
 \toprule
 \textbf{Tên hằng số} & \textbf{Giá trị chuẩn} & \textbf{Ý nghĩa và vai trò bảo vệ toán học / vật lý} \\
 \midrule
 \texttt{max\_context\_len} & $4096$ token & Giới hạn ngữ cảnh tối đa $L_{\text{in}} + L_{\text{out}}$ của bảng đo \texttt{Meta-Llama-3-8B} trong \texttt{Vidur}. \\
-\texttt{min\_prompt / min\_output} & $16$ / $8$ token & Ngưỡng lọc tối thiểu loại bỏ các bản ghi rỗng hoặc lỗi trong \texttt{BurstGPT\_3.csv}. \\
+\texttt{min\_prompt / min\_output} & $16$ / $8$ token & Ngưỡng lọc tối thiểu loại bỏ các bản ghi rỗng hoặc lỗi trong \texttt{BurstGPT\_3.csv} (giữ $3{,}416{,}086$ dòng hợp lệ). \\
 \texttt{max\_subgraph\_nodes} & $64$ nút & Trần số nút khi trích xuất đồ thị con bảo toàn đường xương sống từ \texttt{WfInstances}. \\
 \texttt{tool\_timeout\_s} & $60.0$\,s & Ngưỡng cắt trần bảo vệ cho mẫu độ trễ công cụ đuôi nặng Log-normal. \\
 \texttt{kappa\_ref} ($\kappa_{\text{ref}}$) & $4$ & Số chu kỳ \textit{chunked prefill} tham chiếu khi chuẩn hóa áp lực token chờ trong $\rho_t$. \\
@@ -105,10 +105,10 @@ Bảng \ref{tab:system_constants} liệt kê các hằng số vật lý và tham
 \texttt{frontier\_min\_count} & $5$ mẫu & Khóa biên mẫu nhỏ ($\text{count}(N \ge k) < 5 \Rightarrow U_{\text{struct}} = 1.0$) chống chia $0/0$. \\
 \texttt{batch\_size\_cap} & $16$ chuỗi & Trần kích thước mẻ tương tác chuẩn của Sarathi nhằm bảo vệ độ trễ TBT-SLO. \\
 \texttt{load\_multiplier} & $14.0\times$ & Hệ số quy đổi lưu lượng từ mốc mẻ đơn sang ghép mẻ liên tục $B=16$ trên $1\times$ A100. \\
-\texttt{H\_age\_s} ($H_{\text{age}}$) & \textit{(Từ Calib)} & Trung vị thời gian đường găng cô lập của tập \textit{Calibration} (0\% rò rỉ tập Test). \\
-$(c_0, c_1, c_2, c_3)$ & \textit{(OLS Offline)} & Bốn hệ số không âm của Hàm ước lượng độ trễ bậc 2 khớp từ bảng \texttt{Vidur A100}. \\
+\texttt{H\_age\_s} ($H_{\text{age}}$) & $16.0269$\,s & Trung vị thời gian đường găng cô lập của tập \textit{Calibration} (44 kịch bản, 0\% rò rỉ tập Test). \\
+$(c_0, c_1, c_2, c_3)$ & $R^2 = 0.999966$ & Bốn hệ số OLS không âm của Hàm ước lượng độ trễ bậc 2 khớp từ bảng \texttt{Vidur A100} ($\text{MAPE} = 2.48\%$, lưu tại \texttt{simulator\_params.json}). \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \end{table}
 
 \chapter{Quy trình Thiết lập Môi trường và Lệnh Chạy Tái lập Thủ công}
@@ -118,43 +118,57 @@ Tuân thủ nguyên tắc minh bạch hóa toàn bộ quy trình thực nghiệm
 
 \section{Thiết lập \texttt{data\_venv} và Sinh Bộ Dữ liệu Chuẩn hóa (Mục 3.1)}
 \begin{lstlisting}
-# 1. Khoi tao va kich hoat moi truong ao rieng cho tang Dataset
+# 1. Create and activate isolated virtual environment for Dataset pipeline
 python3 -m venv Dataset/data_venv
 source Dataset/data_venv/bin/activate
 pip install --upgrade pip
 pip install -r Dataset/requirements.txt
 
-# 2. Kiem tra nhanh hieu chuan Ham uoc luong do tre bac 2 O(1) (~1 giay)
+# 2. Verify O(1) Analytical Quadratic Latency Estimator calibration (~1s)
 python Dataset/build_dataset.py --only-proxy
 
-# 3. Sinh toan bo Dataset 3 Tang (Calibration + Unseen Test, 200 workflows/kich ban)
+# 3. Generate full 3-Tier Dataset (44 Calibration + 72 Unseen Test scenarios, 200 wf/scenario)
 python Dataset/build_dataset.py --tiers all --splits all --workflows-per-scenario 200
 deactivate
 \end{lstlisting}
 
 \section{Thiết lập \texttt{vidur\_venv} và Chạy Toàn bộ Chặng Thực nghiệm (Mục 3.2)}
 \begin{lstlisting}
-# 1. Khoi tao moi truong ao cho Simulator va cai Microsoft Vidur che do editable
+# 1. Create Simulator virtual environment and install Microsoft Vidur in editable mode
 python3 -m venv Simulator/vidur_venv
 source Simulator/vidur_venv/bin/activate
 pip install --upgrade pip
 pip install -r Simulator/requirements.txt
 pip install -e Simulator/vidur --no-deps
 
-# 2. Chang 1 (BAT BUOC): Cong kiem dinh tuong duong 100.00%, dau do tai & microbenchmark RQ6
+# 2. Stage 1 (MANDATORY): 100.00% bit-exact equivalence gate, load probe & RQ6 microbenchmark
 python Simulator/run_vidur_experiments.py --stage equivalence --workers 14
 
-# 3. Chang 2: Thuc nghiem duoi Full DAG (xuat vao Results/vidur/Full_DAG/)
+# 3. Stage 2 (Full DAG): Baselines, Phase A characterization, RART ablation & Layer-1 swap tests
 python Simulator/run_vidur_experiments.py --stage step1 --workers 14 --rart-trials 40
 python Simulator/run_vidur_experiments.py --stage step1_5 --workers 14
 python Simulator/run_vidur_experiments.py --stage step2 --workers 14 --rart-trials 40
 
-# 4. Chang 2-3: Partial Info, Adaptive 2x2 & HPC Multi-GPU (xuat vao Results/vidur/Partial_DAG/)
+# 4. Stage 2-3 (Partial Observability): 6-regime stress test & fresh Adaptive RART ablation
 python Simulator/run_vidur_experiments.py --stage step3 --workers 14 --rart-trials 40
-python Simulator/run_vidur_experiments.py --stage step4 --workers 14 --rart-trials 60
-python Simulator/run_vidur_experiments.py --stage step4_5 --workers 14
+python Simulator/run_vidur_experiments.py --stage step4 --workers 14 --rart-trials 40
 
-# 5. Phan tich mo rong (Lop phan bien 2 Tiny MLP CMA-ES 150 evals & Pareto Muc tieu c)
+# 5. Ongoing expansion stages: 2x2 factorial on S_4*, Multi-GPU HPC sweep, k={2,3} & Layer-2 MLP
+python Simulator/run_vidur_experiments.py --stage step4_1 --features C P R W --workers 14 --rart-trials 60
+python Simulator/run_vidur_experiments.py --stage step4_5 --workers 14
 python Simulator/run_vidur_experiments.py --stage extensions --workers 14 --rart-trials 40
+python Simulator/run_vidur_experiments.py --stage step2 --supplement-k23 --workers 14 --rart-trials 40
+python Simulator/run_vidur_experiments.py --stage step4 --supplement-k23 --workers 14 --rart-trials 40
+deactivate
+\end{lstlisting}
+
+\section{Thiết lập \texttt{analysis\_venv} và Xuất Bảng Kiểm toán / Biểu đồ 300 DPI (Mục 3.3)}
+\begin{lstlisting}
+# Read-only statistical audit (Bootstrap CI, Wilcoxon tests) and 300-DPI PNG/PDF plots
+python3 -m venv Results/analysis_venv
+source Results/analysis_venv/bin/activate
+pip install --upgrade pip
+pip install -r Results/requirements.txt
+python Results/analyze_results.py --pdf
 deactivate
 \end{lstlisting}
