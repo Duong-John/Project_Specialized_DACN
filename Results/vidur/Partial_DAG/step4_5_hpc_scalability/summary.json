@@ -1,0 +1,186 @@
+{
+  "load_multiplier": 14.0,
+  "batch_size_cap": 16,
+  "selected_features": [
+    "C",
+    "P",
+    "R",
+    "W"
+  ],
+  "scalability_summary": {
+    "1x_a100": {
+      "fifo": {
+        "loss_L": 2.0,
+        "norm_mean_wct": 1.0,
+        "norm_p95_wct": 1.0,
+        "throughput_avg": 0.4005,
+        "mean_gpu_util": 0.9737,
+        "total_preemptions": 0
+      },
+      "sjf": {
+        "loss_L": 2.128699,
+        "norm_mean_wct": 0.923217,
+        "norm_p95_wct": 1.205483,
+        "throughput_avg": 0.3984,
+        "mean_gpu_util": 0.9751,
+        "total_preemptions": 0
+      },
+      "req_priority": {
+        "loss_L": 2.084614,
+        "norm_mean_wct": 0.92936,
+        "norm_p95_wct": 1.155254,
+        "throughput_avg": 0.399,
+        "mean_gpu_util": 0.9751,
+        "total_preemptions": 0
+      },
+      "autellix": {
+        "loss_L": 2.41232,
+        "norm_mean_wct": 1.099194,
+        "norm_p95_wct": 1.313125,
+        "throughput_avg": 0.4006,
+        "mean_gpu_util": 0.974,
+        "total_preemptions": 0
+      },
+      "heft": {
+        "loss_L": 3.369075,
+        "norm_mean_wct": 1.554789,
+        "norm_p95_wct": 1.814287,
+        "throughput_avg": 0.4049,
+        "mean_gpu_util": 0.9709,
+        "total_preemptions": 0
+      },
+      "s_min_partial_static": {
+        "loss_L": 1.708467,
+        "norm_mean_wct": 0.845718,
+        "norm_p95_wct": 0.862749,
+        "throughput_avg": 0.3984,
+        "mean_gpu_util": 0.9727,
+        "total_preemptions": 0
+      },
+      "proposed_adaptive": {
+        "loss_L": 1.702529,
+        "norm_mean_wct": 0.845915,
+        "norm_p95_wct": 0.856614,
+        "throughput_avg": 0.3981,
+        "mean_gpu_util": 0.9725,
+        "total_preemptions": 0
+      }
+    },
+    "2x_a100": {
+      "fifo": {
+        "loss_L": 2.0,
+        "norm_mean_wct": 1.0,
+        "norm_p95_wct": 1.0,
+        "throughput_avg": 0.7069,
+        "mean_gpu_util": 0.9128,
+        "total_preemptions": 0
+      },
+      "sjf": {
+        "loss_L": 2.106415,
+        "norm_mean_wct": 0.970722,
+        "norm_p95_wct": 1.135693,
+        "throughput_avg": 0.7018,
+        "mean_gpu_util": 0.9075,
+        "total_preemptions": 0
+      },
+      "req_priority": {
+        "loss_L": 2.075332,
+        "norm_mean_wct": 0.97099,
+        "norm_p95_wct": 1.104342,
+        "throughput_avg": 0.7019,
+        "mean_gpu_util": 0.9069,
+        "total_preemptions": 0
+      },
+      "autellix": {
+        "loss_L": 2.324909,
+        "norm_mean_wct": 1.089441,
+        "norm_p95_wct": 1.235468,
+        "throughput_avg": 0.7086,
+        "mean_gpu_util": 0.9101,
+        "total_preemptions": 0
+      },
+      "heft": {
+        "loss_L": 2.804912,
+        "norm_mean_wct": 1.355472,
+        "norm_p95_wct": 1.449441,
+        "throughput_avg": 0.7128,
+        "mean_gpu_util": 0.9093,
+        "total_preemptions": 0
+      },
+      "s_min_partial_static": {
+        "loss_L": 1.818671,
+        "norm_mean_wct": 0.90241,
+        "norm_p95_wct": 0.916261,
+        "throughput_avg": 0.7016,
+        "mean_gpu_util": 0.9076,
+        "total_preemptions": 0
+      },
+      "proposed_adaptive": {
+        "loss_L": 1.822019,
+        "norm_mean_wct": 0.902945,
+        "norm_p95_wct": 0.919074,
+        "throughput_avg": 0.7025,
+        "mean_gpu_util": 0.9068,
+        "total_preemptions": 0
+      }
+    },
+    "4x_a100": {
+      "fifo": {
+        "loss_L": 2.0,
+        "norm_mean_wct": 1.0,
+        "norm_p95_wct": 1.0,
+        "throughput_avg": 1.1279,
+        "mean_gpu_util": 0.7986,
+        "total_preemptions": 0
+      },
+      "sjf": {
+        "loss_L": 2.080615,
+        "norm_mean_wct": 1.002421,
+        "norm_p95_wct": 1.078194,
+        "throughput_avg": 1.1229,
+        "mean_gpu_util": 0.8001,
+        "total_preemptions": 0
+      },
+      "req_priority": {
+        "loss_L": 2.060726,
+        "norm_mean_wct": 0.997968,
+        "norm_p95_wct": 1.062758,
+        "throughput_avg": 1.1234,
+        "mean_gpu_util": 0.8002,
+        "total_preemptions": 0
+      },
+      "autellix": {
+        "loss_L": 2.175152,
+        "norm_mean_wct": 1.05785,
+        "norm_p95_wct": 1.117302,
+        "throughput_avg": 1.1245,
+        "mean_gpu_util": 0.7976,
+        "total_preemptions": 0
+      },
+      "heft": {
+        "loss_L": 2.374171,
+        "norm_mean_wct": 1.174901,
+        "norm_p95_wct": 1.19927,
+        "throughput_avg": 1.1346,
+        "mean_gpu_util": 0.8021,
+        "total_preemptions": 0
+      },
+      "s_min_partial_static": {
+        "loss_L": 1.913971,
+        "norm_mean_wct": 0.949886,
+        "norm_p95_wct": 0.964086,
+        "throughput_avg": 1.1205,
+        "mean_gpu_util": 0.7953,
+        "total_preemptions": 0
+      },
+      "proposed_adaptive": {
+        "loss_L": 1.912815,
+        "norm_mean_wct": 0.950272,
+        "norm_p95_wct": 0.962543,
+        "throughput_avg": 1.1227,
+        "mean_gpu_util": 0.7961,
+        "total_preemptions": 0
+      }
+    }
+  }
+}
