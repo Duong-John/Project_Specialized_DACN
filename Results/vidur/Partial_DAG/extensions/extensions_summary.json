@@ -1,0 +1,121 @@
+{
+  "load_multiplier": 14.0,
+  "batch_size_cap": 16,
+  "selected_features": [
+    "C",
+    "P",
+    "R",
+    "W"
+  ],
+  "pareto_objective_c": {
+    "mean_oriented_lam0": {
+      "lam_p95": 0.0,
+      "test_loss": 0.807541,
+      "test_norm_mean_wct": 0.807541,
+      "test_norm_p95_wct": 0.944085,
+      "policy": {
+        "policy_name": "family2",
+        "active_features": [
+          "C",
+          "P",
+          "R",
+          "W"
+        ],
+        "w_low": {
+          "C": 2.556017241518032,
+          "P": 1.6147259732118828,
+          "R": 0.4884309217354317
+        },
+        "w_high": {
+          "C": 1.8813492148798692,
+          "P": 1.5562991103383466,
+          "R": 2.76356243009802
+        },
+        "lambda_u": {
+          "C": 3.5364960279769444,
+          "R": 0.005492326549277893
+        },
+        "theta_w": 0.7648678694036727,
+        "theta_req": 0.5,
+        "autellix_beta": 2.0,
+        "use_u_gating": true,
+        "use_load_adaptation": true,
+        "use_p_eta_flip": true,
+        "c_variant": "canonical",
+        "w_variant": "wf_log",
+        "mlp_hidden_dim": 8,
+        "has_mlp_weights": false
+      }
+    },
+    "tail_oriented_lam3": {
+      "lam_p95": 3.0,
+      "test_loss": 3.424589,
+      "test_norm_mean_wct": 0.851929,
+      "test_norm_p95_wct": 0.857553,
+      "policy": {
+        "policy_name": "family2",
+        "active_features": [
+          "C",
+          "P",
+          "R",
+          "W"
+        ],
+        "w_low": {
+          "C": 2.08778014448761,
+          "P": 2.915766190545912,
+          "R": 0.872718025834043
+        },
+        "w_high": {
+          "C": 0.3490156892123679,
+          "P": 2.0776319715455474,
+          "R": 0.1395004036935114
+        },
+        "lambda_u": {
+          "C": 1.9449652314115915,
+          "R": 2.3933829951993912
+        },
+        "theta_w": 3.0221522571133095,
+        "theta_req": 0.5,
+        "autellix_beta": 2.0,
+        "use_u_gating": true,
+        "use_load_adaptation": true,
+        "use_p_eta_flip": true,
+        "c_variant": "canonical",
+        "w_variant": "wf_log",
+        "mlp_hidden_dim": 8,
+        "has_mlp_weights": false
+      }
+    }
+  },
+  "layer2_tiny_mlp": {
+    "mlp_s_min_partial": {
+      "features": [
+        "C",
+        "P",
+        "R",
+        "W"
+      ],
+      "hidden_dim": 4,
+      "max_evals": 150,
+      "calib_loss": 1.590871,
+      "test_loss": 1.704169,
+      "test_norm_mean_wct": 0.84086,
+      "test_norm_p95_wct": 0.86331
+    },
+    "mlp_full_5": {
+      "features": [
+        "C",
+        "D",
+        "P",
+        "R",
+        "W"
+      ],
+      "hidden_dim": 4,
+      "max_evals": 150,
+      "calib_loss": 1.589753,
+      "test_loss": 1.707291,
+      "test_norm_mean_wct": 0.850773,
+      "test_norm_p95_wct": 0.856518
+    }
+  }
+}

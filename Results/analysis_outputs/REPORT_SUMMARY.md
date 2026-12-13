@@ -1,6 +1,6 @@
 # Báo cáo Tổng hợp Phân tích Kết quả Thực nghiệm Toàn cảnh (`REPORT_SUMMARY`)
 
-- **Thời điểm tổng hợp (UTC):** `2026-12-11T18:16:05.584741+00:00`
+- **Thời điểm tổng hợp (UTC):** `2026-12-13T03:26:58.201705+00:00`
 - **Nguồn dữ liệu thô:** `/extend/Project_Specialized/Results/vidur` & `/extend/Project_Specialized/Dataset/processed`
 - **Thư mục hình & bảng:** `/extend/Project_Specialized/Results/analysis_outputs/figures` | `/extend/Project_Specialized/Results/analysis_outputs/tables`
 
@@ -19,7 +19,7 @@
 | `step4` | Bước 4 — Partial DAG Adaptive RART Ablation | **✅ DONE** | READY (partial curve k=[1, 4, 5]; optional k=2,3 supplement) |
 | `step4_1` | Bước 4.1 — 2x2 Factorial (U & ρ_t) | **✅ DONE** | READY |
 | `step4_5` | Bước 4.5 — HPC Multi-GPU Scalability | **✅ DONE** | READY |
-| `extensions` | Extensions — Pareto (c), Layer-2 Tiny MLP, 70B | **⏳ PENDING** | PENDING |
+| `extensions` | Extensions — Pareto (c), Layer-2 Tiny MLP, 70B | **✅ DONE** | READY |
 
 ---
 
@@ -134,7 +134,7 @@
 ## 9. Bước 4.5 (Đa GPU HPC) & Mở rộng (`Extensions`)
 
 - **Bước 4.5 (`1×/2×/4× A100`, features=`['C', 'P', 'R', 'W']`):** Đã xuất `fig7_1_multigpu_scalability.png` & `tab7_step4_5_scalability.csv`.
-- **Extensions:** ⏳ *PENDING*
+- **Extensions (Pareto c + Layer-2 Tiny MLP):** Đã xuất `fig8_1_pareto_and_mlp_crosscheck.png` & `tab8_extensions.csv`.
 
 ---
 
