@@ -1,6 +1,6 @@
 # Báo cáo Tổng hợp Phân tích Kết quả Thực nghiệm Toàn cảnh (`REPORT_SUMMARY`)
 
-- **Thời điểm tổng hợp (UTC):** `2026-12-13T03:26:58.201705+00:00`
+- **Thời điểm tổng hợp (UTC):** `2026-12-13T04:26:57.791066+00:00`
 - **Nguồn dữ liệu thô:** `/extend/Project_Specialized/Results/vidur` & `/extend/Project_Specialized/Dataset/processed`
 - **Thư mục hình & bảng:** `/extend/Project_Specialized/Results/analysis_outputs/figures` | `/extend/Project_Specialized/Results/analysis_outputs/tables`
 
@@ -14,7 +14,7 @@
 | `equivalence` | Chặng 1 — Equivalence & Load Probe | **✅ DONE** | READY |
 | `step1` | Bước 1 — 6 Baselines (Full DAG) | **✅ DONE** | READY |
 | `step1_5` | Bước 1.5 — Phase A Characterization | **✅ DONE** | READY |
-| `step2` | Bước 2 — Full DAG RART Ablation | **✅ DONE** | READY (partial curve k=[1, 4, 5]; missing k=2,3 supplement) |
+| `step2` | Bước 2 — Full DAG RART Ablation | **✅ DONE** | READY (k=[1, 2, 3, 4, 5]) |
 | `step3` | Bước 3 — Full Adaptive Partial Stress-Test | **✅ DONE** | READY |
 | `step4` | Bước 4 — Partial DAG Adaptive RART Ablation | **✅ DONE** | READY (partial curve k=[1, 4, 5]; optional k=2,3 supplement) |
 | `step4_1` | Bước 4.1 — 2x2 Factorial (U & ρ_t) | **✅ DONE** | READY |
@@ -67,7 +67,7 @@
 ## 5. Bước 2 — RART Ablation trên `Full DAG` & Phản biện Lớp 1
 
 - **$S_{\min}^{\mathrm{Full}}$ (dừng sớm 95%):** `['P']` | `full_5` Test Loss = `1.7040` | Biến thể tốt nhất trên Test = `swap_W_linear_add` (`1.6855`).
-- **Độ phủ đường cong $k$:** `available_k = [1, 4, 5]` *(chưa ghép bổ sung `k = 2, 3` — sẽ tự động vẽ đủ khi chạy `--merge-supplement`)*.
+- **Độ phủ đường cong $k$:** `available_k = [1, 2, 3, 4, 5]` (đủ `k = 1..5`)
 - **Hình:** `fig3_1_full_ablation_single_loo.png`, `fig3_2_full_pareto_k_curve.png`, `fig3_3_swap_test_layer1.png`, `fig3_4_step2_stratified_heatmap.png`
 
 ---
