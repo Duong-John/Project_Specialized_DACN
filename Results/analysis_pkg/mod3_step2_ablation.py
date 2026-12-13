@@ -104,61 +104,150 @@ def run_mod3_step2_ablation(bundle: ExperimentDataBundle) -> Dict[str, Any]:
         fig.tight_layout()
         out["figures"].extend(save_figure(fig, paths, "fig3_1_full_ablation_single_loo"))
 
-    # --- Figure 3.2: k=1..5 Pareto Curve (Performance vs Footprint & Overhead; handles missing k=2,3 cleanly) ---
-    fig, axes = plt.subplots(1, 2, figsize=(13.2, 4.8))
+    # --- Figure 3.2: k=1..5 Pareto Curve (Zoomed high-resolution Pareto band + Outlier note) ---
+    fig, axes = plt.subplots(1, 2, figsize=(13.6, 5.2))
     best_by_k = canon.loc[canon.groupby("k")["test_loss"].idxmin()].sort_values("k")
 
-    # Scatter all canonical subsets + connect best-per-k Pareto envelope
-    axes[0].scatter(canon["k"], canon["test_loss"], color="#888888", alpha=0.55, s=42, label="All evaluated subsets")
-    axes[0].plot(best_by_k["k"], best_by_k["test_loss"], color="#0072B2", marker="o", lw=2.2, markersize=7, label="Best-per-k envelope")
+    # Zoom Y-axis tightly around the competitive band so the U-shaped k=1..5 curve & Pareto frontier are crystal clear
+    y_lo = float(best_by_k["test_loss"].min()) - 0.0028
+    in_band = canon[canon["test_loss"] <= full_test + 0.015].copy()
+    outliers = canon[canon["test_loss"] > full_test + 0.015].sort_values("test_loss", ascending=False)
+    y_hi = max(float(in_band["test_loss"].max()) + 0.0040, full_test + 0.0125)
+
+    # Panel A: Performance vs. State Footprint (k = 1..5)
+    axes[0].scatter(
+        in_band["k"], in_band["test_loss"],
+        color="#888888", alpha=0.55, s=44, zorder=2, label="Other evaluated subsets (in zoom)",
+    )
+    axes[0].plot(
+        best_by_k["k"], best_by_k["test_loss"],
+        color="#0072B2", marker="o", lw=2.4, markersize=7.5, zorder=4, label="Best-per-k Pareto envelope",
+    )
+    best_labels = set(best_by_k["label"].tolist())
     for _, r in best_by_k.iterrows():
+        k_val = int(r["k"])
+        x_off = -8 if k_val == 5 else (6 if k_val == 1 else 0)
+        y_off = -23 if k_val in (2, 3, 4) else (10 if k_val == 1 else -23)
         axes[0].annotate(
-            f"{r['features']}\n({r['test_loss']:.3f})",
+            f"{r['features']}\n({r['test_loss']:.4f})",
             (r["k"], r["test_loss"]),
             textcoords="offset points",
-            xytext=(0, 9),
+            xytext=(x_off, y_off),
             ha="center",
-            fontsize=8,
+            fontsize=8.0,
             fontweight="bold",
+            color="#004C77",
         )
-    # Highlight extra subsets (e.g., extra_R_W, extra_C_R_W) if merged
-    extras = canon[canon["label"].str.startswith("extra_")]
+
+    # Highlight strategic extra subsets (e.g., extra_R_W, extra_C_R_W) without duplicating best-per-k labels
+    extras = in_band[in_band["label"].str.startswith("extra_")]
     if not extras.empty:
-        axes[0].scatter(extras["k"], extras["test_loss"], color="#D55E00", marker="*", s=130, zorder=5, label="Extra strategic subsets")
+        axes[0].scatter(
+            extras["k"], extras["test_loss"],
+            color="#D55E00", marker="*", s=155, zorder=5, label="Extra strategic subsets",
+        )
         for _, r in extras.iterrows():
+            if r["label"] in best_labels:
+                continue
             axes[0].annotate(
-                f"{r['features']} ({r['test_loss']:.3f})",
+                f"{r['features']} ({r['test_loss']:.4f})",
                 (r["k"], r["test_loss"]),
                 textcoords="offset points",
-                xytext=(6, -12),
+                xytext=(10, 8),
+                ha="left",
                 fontsize=7.8,
+                fontweight="bold",
                 color="#D55E00",
+                arrowprops={"arrowstyle": "-", "color": "#D55E00", "lw": 0.7, "alpha": 0.7},
             )
-    axes[0].axhline(full_test, color="#009E73", linestyle="--", lw=1.1, label=f"Full-5 Test L={full_test:.3f}")
+
+    axes[0].axhline(full_test, color="#009E73", linestyle="--", lw=1.2, zorder=3, label=f"Full-5 Test L={full_test:.4f}")
     axes[0].set_xticks([1, 2, 3, 4, 5])
+    axes[0].set_xlim(0.65, 5.45)
+    axes[0].set_ylim(y_lo, y_hi)
+    axes[0].yaxis.set_major_locator(plt.MultipleLocator(0.002))
+    axes[0].yaxis.set_major_formatter(plt.FormatStrFormatter("%.3f"))
+    axes[0].grid(True, linestyle=":", alpha=0.45)
     axes[0].set_xlabel("Number of Active Workflow State Features ($k$)")
-    axes[0].set_ylabel("Unseen Test RART Loss $\\mathcal{L}$ (lower = better)")
+    axes[0].set_ylabel("Unseen Test RART Loss $\\mathcal{L}$ (zoomed; lower = better)")
     status_note = "Complete k=1..5" if bundle.step2_has_k23 else "Current k={1,4,5} (k=2,3 supplement pending)"
     axes[0].set_title(f"Performance vs. State Footprint ({status_note})")
-    axes[0].legend(frameon=False, fontsize=8.2)
+    axes[0].legend(frameon=True, facecolor="white", framealpha=0.90, fontsize=8.0, loc="upper left")
 
-    # Panel B: Overhead vs Test Loss trade-off
-    for _, r in canon.iterrows():
+    # Panel B: RQ6 Pareto — Scheduling Quality vs. Decision Overhead (same fine-grained Y-zoom + Pareto frontier)
+    pareto_sorted = in_band.sort_values(["mean_decision_overhead_us", "test_loss"])
+    pareto_pts = []
+    min_l_seen = float("inf")
+    for _, r in pareto_sorted.iterrows():
+        if float(r["test_loss"]) < min_l_seen - 1e-9:
+            pareto_pts.append(r)
+            min_l_seen = float(r["test_loss"])
+    pareto_df = pd.DataFrame(pareto_pts)
+    pareto_labels = set(pareto_df["label"].tolist()) if not pareto_df.empty else set()
+
+    if len(pareto_df) >= 2:
+        axes[1].plot(
+            pareto_df["mean_decision_overhead_us"], pareto_df["test_loss"],
+            color="#222222", linestyle="--", lw=1.6, zorder=3, label="Pareto-optimal frontier",
+        )
+
+    for _, r in in_band.iterrows():
+        is_p = r["label"] in pareto_labels
         col = "#D55E00" if r["label"].startswith("extra_") else ("#0072B2" if r["k"] in (1, 5) else "#009E73")
-        axes[1].scatter(r["mean_decision_overhead_us"], r["test_loss"], color=col, s=55, alpha=0.85)
-        if r["label"] in ("full_5", "single_P", "single_W", "single_R", "loo_no_D") or r["label"].startswith(("fwd_", "extra_")):
-            axes[1].annotate(
-                r["features"],
-                (r["mean_decision_overhead_us"], r["test_loss"]),
-                textcoords="offset points",
-                xytext=(4, 4),
-                fontsize=7.8,
-            )
+        mk = "*" if is_p else "o"
+        sz = 145 if is_p else 52
+        axes[1].scatter(
+            r["mean_decision_overhead_us"], r["test_loss"],
+            color=col, marker=mk, s=sz, alpha=0.9, edgecolor="#222222" if is_p else "none", lw=0.6, zorder=4 if is_p else 2,
+        )
+
+    # Custom non-overlapping label offsets for zoomed points
+    offset_map = {
+        "single_W": (5, 4),
+        "extra_R_W": (6, -12),
+        "fwd_P_R_W": (-4, 7),
+        "fwd_P_W": (5, -10),
+        "single_P": (5, 4),
+        "fwd_D_P_W": (5, 4),
+        "loo_no_C": (5, 3),
+        "extra_C_R_W": (-42, -13),
+        "fwd_C_P_W": (5, -11),
+        "loo_no_D": (5, -10),
+        "loo_no_P": (-34, 6),
+        "full_5": (-32, -13),
+        "loo_no_R": (-32, 6),
+    }
+    for _, r in in_band.iterrows():
+        lbl = str(r["label"])
+        dx, dy = offset_map.get(lbl, (5, 4))
+        axes[1].annotate(
+            r["features"],
+            (r["mean_decision_overhead_us"], r["test_loss"]),
+            textcoords="offset points",
+            xytext=(dx, dy),
+            fontsize=7.6,
+            fontweight="bold" if lbl in pareto_labels or lbl == "full_5" else "normal",
+            color="#222222",
+        )
+
+    axes[1].axhline(full_test, color="#009E73", linestyle="--", lw=1.0, alpha=0.7)
+    axes[1].set_ylim(y_lo, y_hi)
+    axes[1].yaxis.set_major_locator(plt.MultipleLocator(0.002))
+    axes[1].yaxis.set_major_formatter(plt.FormatStrFormatter("%.3f"))
+    axes[1].grid(True, linestyle=":", alpha=0.45)
     axes[1].set_xlabel("Amortized Online Decision Overhead (µs / request)")
-    axes[1].set_ylabel("Unseen Test RART Loss $\\mathcal{L}$")
+    axes[1].set_ylabel("Unseen Test RART Loss $\\mathcal{L}$ (zoomed)")
     axes[1].set_title("RQ6 Pareto: Scheduling Quality vs. Decision Overhead")
-    fig.suptitle("Step 2 (Full DAG): State Footprint & Overhead Pareto Analysis", y=1.03, fontsize=13, fontweight="bold")
-    fig.tight_layout()
+    axes[1].legend(frameon=True, facecolor="white", framealpha=0.90, fontsize=8.0, loc="upper right")
+    fig.suptitle("Step 2 (Full DAG): State Footprint & Overhead Pareto Analysis (Zoomed Optimal Band)", y=0.99, fontsize=13, fontweight="bold")
+    if not outliers.empty:
+        out_txt = "Note — Poor/no-W outliers clipped above zoom (L > {:.2f}): ".format(full_test + 0.015) + ", ".join(
+            f"{r['features']} ({r['test_loss']:.2f})" for _, r in outliers.iterrows()
+        )
+        fig.text(0.50, 0.01, out_txt, ha="center", va="bottom", fontsize=7.8, color="#555555", style="italic")
+        fig.tight_layout(rect=[0.0, 0.04, 1.0, 0.95])
+    else:
+        fig.tight_layout(rect=[0.0, 0.0, 1.0, 0.95])
     out["figures"].extend(save_figure(fig, paths, "fig3_2_full_pareto_k_curve"))
 
     # --- Figure 3.3: Defense Layer 1 Swap Tests (C and W operationalization sensitivity) ---
