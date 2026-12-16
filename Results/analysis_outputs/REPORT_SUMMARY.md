@@ -1,6 +1,6 @@
 # Báo cáo Tổng hợp Phân tích Kết quả Thực nghiệm Toàn cảnh (`REPORT_SUMMARY`)
 
-- **Thời điểm tổng hợp (UTC):** `2026-12-13T04:26:57.791066+00:00`
+- **Thời điểm tổng hợp (UTC):** `2026-12-16T02:00:59.604118+00:00`
 - **Nguồn dữ liệu thô:** `/extend/Project_Specialized/Results/vidur` & `/extend/Project_Specialized/Dataset/processed`
 - **Thư mục hình & bảng:** `/extend/Project_Specialized/Results/analysis_outputs/figures` | `/extend/Project_Specialized/Results/analysis_outputs/tables`
 
@@ -16,7 +16,7 @@
 | `step1_5` | Bước 1.5 — Phase A Characterization | **✅ DONE** | READY |
 | `step2` | Bước 2 — Full DAG RART Ablation | **✅ DONE** | READY (k=[1, 2, 3, 4, 5]) |
 | `step3` | Bước 3 — Full Adaptive Partial Stress-Test | **✅ DONE** | READY |
-| `step4` | Bước 4 — Partial DAG Adaptive RART Ablation | **✅ DONE** | READY (partial curve k=[1, 4, 5]; optional k=2,3 supplement) |
+| `step4` | Bước 4 — Partial DAG Adaptive RART Ablation | **✅ DONE** | READY (k=[1, 2, 3, 4, 5]) |
 | `step4_1` | Bước 4.1 — 2x2 Factorial (U & ρ_t) | **✅ DONE** | READY |
 | `step4_5` | Bước 4.5 — HPC Multi-GPU Scalability | **✅ DONE** | READY |
 | `extensions` | Extensions — Pareto (c), Layer-2 Tiny MLP, 70B | **✅ DONE** | READY |
@@ -112,7 +112,7 @@
 
 ## 7. Bước 4 — Fresh Adaptive RART Ablation trên `Partial DAG`
 
-- **$S_{\min}^{\mathrm{Partial}}$:** `['P']` | `full_5_adaptive` (H1=`1.7131`, Frontier=`1.7277`) | Tốt nhất H1: `loo_no_D` (`1.7025`), Tốt nhất Frontier: `loo_no_C` (`1.7058`).
+- **$S_{\min}^{\mathrm{Partial}}$:** `['P']` | `full_5_adaptive` (H1=`1.7131`, Frontier=`1.7277`) | Tốt nhất H1: `loo_no_D` (`1.7025`), Tốt nhất Frontier: `extra_R_W` (`1.6988`).
 - **Hình:** `fig5_1_partial_ablation_h1_vs_frontier.png`, `fig5_2_partial_k_curve_and_weights.png`
 
 ---
