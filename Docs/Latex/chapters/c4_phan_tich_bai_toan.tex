@@ -1,0 +1,107 @@
+% =============================================================================
+% CHƯƠNG 4: PHÂN TÍCH BÀI TOÁN
+% =============================================================================
+\chapter{Phân tích bài toán}
+\label{chap:problem}
+
+Chương 2 và Chương 3 đã mô tả bằng lời workflow của tác nhân và các cách lập lịch hiện có. Để thiết kế được giải pháp và đánh giá nó một cách công bằng, bài toán cần được phát biểu chính xác hơn: workflow gồm những gì, bộ lập lịch được biết những gì, nó phải quyết định điều gì và kết quả được đo bằng đại lượng nào. Chương này trả lời lần lượt các câu hỏi đó. Sau khi phát biểu bài toán lập lịch, chương phân tích bài toán thứ hai của đề tài, tức tìm tập đặc trưng tối thiểu, và chỉ ra ba cái bẫy cần tránh. Cuối chương liệt kê các giả định mà mọi kết luận của đề tài dựa vào.
+
+\section{Mô hình workflow và ba chế độ quan sát}
+\label{sec:meth_system_model}
+
+Mục \ref{sec:c2_agent_dag} đã mô tả workflow như một DAG trong đó mỗi nút là một bước làm việc của tác nhân, tức một lần gọi LLM, và mỗi cạnh thể hiện việc bước sau cần kết quả của bước trước. Định nghĩa dưới đây viết lại mô tả đó bằng ký hiệu, để các chương sau có thể dùng các ký hiệu này trong công thức.
+
+\begin{definition}[Workflow]
+\label{def:workflow}
+Một workflow $w$ là bộ $(a_w, G_w)$, trong đó $a_w \ge 0$ là thời điểm workflow đến hệ thống và $G_w = (V_w, E_w)$ là một DAG.
+\begin{itemize}[leftmargin=1.6em]
+    \item \textbf{Nút.} Mỗi nút $v \in V_w$ là một lời gọi suy luận LLM, mang các thuộc tính: độ dài đầu vào $L_{\text{in}}(v)$ (biết khi nút sẵn sàng); độ dài đầu ra thực $L_{\text{out,true}}(v)$ (chỉ biết sau khi chạy xong); xác suất phải chạy lại $p_{\text{retry}}(v) \in [0, 1)$ với số lần chạy lại tối đa $m_v$; và ngữ nghĩa hội tụ $\text{join}(v) \in \{\texttt{AND}, \texttt{OR}\}$ \cite{pan2025kvflow}.
+    \item \textbf{Cạnh.} Mỗi cạnh $(u, v) \in E_w$ là một quan hệ phụ thuộc: $v$ dùng kết quả của $u$. Cạnh mang xác suất kích hoạt $P(u \to v) \in (0, 1]$, loại công cụ và thời gian chạy công cụ thực $T_{\text{tool,true}}(u, v) \ge 0$ (bằng $0$ nếu không có công cụ) \cite{guo2026saga,li2027continuum}.
+    \item \textbf{Cha và con.} Với mỗi nút $v$, tập cạnh vào là $\{(u, v) \in E_w\}$ và tập nút cha là $\text{Pa}(v) = \{u : (u, v) \in E_w\}$. Tập cạnh ra là $\{(v, u) \in E_w\}$ và tập nút con là $\text{Succ}(v) = \{u : (v, u) \in E_w\}$. Nút có $\text{Pa}(v) = \emptyset$ là nút nguồn, nút có $\text{Succ}(v) = \emptyset$ là nút đích.
+    \item \textbf{Nhóm cạnh ra.} Các cạnh ra của một nút chia thành nhóm \texttt{AND-fork} (mọi cạnh đều được kích hoạt, $P = 1$) và nhóm \texttt{OR-branch} (đúng một cạnh được chọn, $\sum_u P_{\text{OR}}(v \to u) = 1$).
+\end{itemize}
+\end{definition}
+
+Chỉ số "true" trong ký hiệu nhắc rằng đây là giá trị thật, chỉ lộ ra sau khi chạy; bộ lập lịch không được đọc trực tiếp các giá trị này. Để bảo đảm dữ liệu đúng với định nghĩa, nhóm kiểm tra ba tính chất cho mọi workflow trong bộ dữ liệu (Mục \ref{sec:data_three_tier_benchmark}): đồ thị không có chu trình (kiểm bằng thuật toán Kahn), quan hệ cha và con được khai báo khớp nhau ở cả hai chiều, và tổng xác suất của mỗi nhóm \texttt{OR} bằng $1$.
+
+Theo Tính chất 2 ở Mục \ref{sec:c2_dag_basics}, một bước chỉ chạy được khi các bước nó cần đã xong. Định nghĩa sau nói rõ "đã xong" nghĩa là gì, có tính cả thời gian chờ công cụ trên cạnh.
+
+\begin{definition}[Tính sẵn sàng]
+\label{def:ready}
+Gọi $\mathcal{C}_t$ là tập nút đã chạy xong (và không còn phải chạy lại) tại thời điểm $t$. Một nút $v \notin \mathcal{C}_t$ là sẵn sàng tại $t$ trong hai trường hợp sau.
+\begin{itemize}[leftmargin=1.6em]
+    \item \textbf{Nút \texttt{AND}.} Với $\text{join}(v) = \texttt{AND}$, mọi $u \in \text{Pa}(v)$ có cạnh được kích hoạt đều thuộc $\mathcal{C}_t$ và lời gọi công cụ trên cạnh $(u, v)$ đã kết thúc.
+    \item \textbf{Nút \texttt{OR}.} Với $\text{join}(v) = \texttt{OR}$, nút cha của nhánh được chọn đã thuộc $\mathcal{C}_t$ và lời gọi công cụ trên cạnh tương ứng đã kết thúc.
+\end{itemize}
+Tập yêu cầu sẵn sàng tại $t$ ký hiệu là $\mathcal{R}_t$. Mọi bộ lập lịch, kể cả FIFO, chỉ được chọn yêu cầu trong $\mathcal{R}_t$.
+\end{definition}
+
+Như đã phân tích ở Mục \ref{sec:c2_observation}, bộ lập lịch không phải lúc nào cũng biết toàn bộ đồ thị. Định nghĩa sau nêu chính xác ba mức thông tin mà đề tài thử nghiệm.
+
+\begin{definition}[Chế độ quan sát]
+\label{def:observation}
+Góc nhìn $\mathcal{I}_t$ là phần đồ thị bộ lập lịch được phép đọc tại $t$. Đồ án xét ba chế độ.
+\begin{enumerate}[leftmargin=1.6em]
+    \item \textbf{Chế độ 1:} $\mathcal{I}_t = \texttt{Full}$. Bộ lập lịch thấy toàn bộ $G_w$, trừ các nhánh \texttt{OR} đã bị loại sau khi nút rẽ nhánh chạy xong. Chế độ này ứng với workflow được khai báo đầy đủ trước khi chạy.
+    \item \textbf{Chế độ 2:} $\mathcal{I}_t = \texttt{Partial-}H$ với $H \in \{1, 2\}$. Bộ lập lịch thấy $\mathcal{C}_t$, $\mathcal{R}_t$ và các nút cách các nút sẵn sàng tối đa $H$ cạnh. Chế độ này lấy từ thiết lập nhìn trước ngắn của FATE \cite{huang2026fate} và ứng với trường hợp khung lập trình tác nhân báo trước một vài bước kế tiếp.
+    \item \textbf{Chế độ 3:} $\mathcal{I}_t = \texttt{Frontier-only}$. Bộ lập lịch chỉ thấy $\mathcal{C}_t$ và $\mathcal{R}_t$, không biết các nút con tương lai và tổng số nút $N$ của workflow. Chế độ này lấy từ mô hình lộ dần của HexAGenT \cite{peng2026hexagent} và ứng với trường hợp không có thông báo nào về cấu trúc.
+\end{enumerate}
+Trong mọi chế độ, bộ lập lịch không được đọc các giá trị thật (các thuộc tính có chỉ số $\text{true}$), các nhánh chưa được chọn và số lần chạy lại thực tế.
+\end{definition}
+
+Cần lưu ý rằng chế độ đồ thị đầy đủ chỉ là mốc có nhiều thông tin nhất, không phải lời giải tốt nhất có thể: một hàm ưu tiên có tham số cố định dù dùng thông tin đầy đủ vẫn không bảo đảm cho kết quả tối ưu. Ngoài ra, đề tài không xây dựng ba bộ lập lịch khác nhau cho ba chế độ. Cùng một hàm ưu tiên được dùng ở cả ba, chỉ khác ở chỗ các đặc trưng được tính trên phần đồ thị $\mathcal{I}_t$ mà bộ lập lịch thấy. Khi thấy ít hơn, các đặc trưng phải nhìn về tương lai như $C$, $D$, $R$ tự động thu hẹp theo phần đồ thị đã biết (Mục \ref{sec:meth_state_normalization}).
+
+\section{Phát biểu bài toán lập lịch}
+\label{sec:c4_problem}
+
+Với các định nghĩa trên, bài toán lập lịch có thể phát biểu như sau. Nhiều workflow cùng gửi yêu cầu tới một GPU. Tại mỗi thời điểm $t$ mà GPU có thể nhận thêm yêu cầu, bộ lập lịch phải sắp xếp lại các yêu cầu đang chờ, sao cho thời gian hoàn thành workflow (WCT) giảm cả về trung bình lẫn ở các workflow phải chờ lâu nhất, so với FIFO.
+
+Đầu vào của bộ lập lịch tại thời điểm $t$ gồm ba thứ: tập yêu cầu sẵn sàng $\mathcal{R}_t$ (Định nghĩa \ref{def:ready}), phần đồ thị quan sát được $\mathcal{I}_t$ (Định nghĩa \ref{def:observation}), và trạng thái tải của GPU, tức mức chiếm bộ nhớ đệm KV-cache và lượng token đang chờ xử lý. Đầu ra là một thứ tự của các yêu cầu trong $\mathcal{R}_t$. Bộ ghép mẻ của Sarathi-Serve sau đó lấy yêu cầu theo thứ tự này cho tới khi mẻ đầy.
+
+Bộ lập lịch phải tuân theo hai loại ràng buộc. Thứ nhất là ràng buộc phụ thuộc: chỉ được chọn yêu cầu trong $\mathcal{R}_t$, tức mọi bước cha và mọi lời gọi công cụ liên quan đã xong. Thứ hai là ràng buộc tài nguyên của bộ ghép mẻ và bộ quản lý bộ nhớ. Hai thành phần này được giữ nguyên cho mọi chính sách, để khác biệt về kết quả chỉ đến từ thứ tự hàng đợi. Vì không đọc được các giá trị thật, mọi quyết định của bộ lập lịch đều dựa trên ước lượng hoặc thống kê thu được trong lúc chạy.
+
+Kết quả của một chính sách được đo bằng hai chỉ số: WCT trung bình, phản ánh trải nghiệm chung, và WCT ở phân vị 95 (P95), phản ánh nhóm 5\% workflow chờ lâu nhất. Cần đo cả hai vì một chính sách ưu tiên việc ngắn có thể giảm trung bình nhưng lại làm các workflow dài chờ rất lâu. Để tối ưu tham số, hai chỉ số được gộp thành một điểm duy nhất $\mathcal{L}$, tính trên $M$ kịch bản thử nghiệm theo cách tổng hợp bằng trung bình hình học của FATE (Phụ lục C.2) \cite{huang2026fate}. Trước hết, WCT trung bình của chính sách dùng tập đặc trưng $S$ được chia cho giá trị của FIFO trên cùng kịch bản, rồi lấy trung bình hình học qua các kịch bản:
+\begin{equation}
+    \text{NormMeanWCT}(S) = \left(\prod_{m=1}^{M} \frac{\text{MeanWCT}_m(S)}{\text{MeanWCT}_m(\text{FIFO})}\right)^{1/M}.
+    \label{eq:aux_norm_mean_wct}
+\end{equation}
+Trong đó, $m$ là chỉ số kịch bản, $\text{MeanWCT}_m(S)$ là WCT trung bình của chính sách dùng tập $S$ trên kịch bản $m$, và $\text{MeanWCT}_m(\text{FIFO})$ là giá trị tương ứng của FIFO. Giá trị nhỏ hơn $1$ nghĩa là chính sách tốt hơn FIFO. Phân vị 95 được chuẩn hóa theo cùng cách:
+\begin{equation}
+    \text{NormP95WCT}(S) = \left(\prod_{m=1}^{M} \frac{\text{P95WCT}_m(S)}{\text{P95WCT}_m(\text{FIFO})}\right)^{1/M}.
+    \label{eq:aux_norm_p95_wct}
+\end{equation}
+Trong đó, $\text{P95WCT}_m$ là phân vị 95 của WCT trên kịch bản $m$. Điểm tổng hợp là tổng có trọng số của hai đại lượng trên:
+\begin{equation}
+    \mathcal{L}(S) = \text{NormMeanWCT}(S) + \lambda \cdot \text{NormP95WCT}(S).
+    \label{eq:rart_objective}
+\end{equation}
+Trong đó, $\lambda$ cân bằng giữa trung bình và đuôi, và được đặt bằng $1$. Do đó FIFO luôn có $\mathcal{L}(\text{FIFO}) = 2$, và chính sách nào có $\mathcal{L}$ nhỏ hơn $2$ là tốt hơn FIFO.
+
+Có ba lý do cho cách tổng hợp này. Thứ nhất, chia cho FIFO trên từng kịch bản biến mỗi kịch bản thành một tỷ số không có đơn vị, nên các kịch bản có thời gian rất dài (do tải cao hoặc workflow lớn) không lấn át các kịch bản ngắn. Thứ hai, trung bình hình học phù hợp với tỷ số, vì giảm một nửa và tăng gấp đôi được tính đối xứng nhau. Thứ ba, P95 được chọn thay cho P99 trong lúc tối ưu vì P95 ít dao động hơn khi số mẫu hạn chế; khi báo cáo kết quả, cả trung bình, P95 và P99 đều được đưa ra.
+
+\section{Ba vấn đề phương pháp luận khi xác định tập đặc trưng tối thiểu}
+\label{sec:meth_three_pitfalls}
+
+Bài toán thứ hai của đề tài là tìm tập đặc trưng nhỏ nhất mà vẫn giữ được phần lớn lợi ích của tập đủ năm đặc trưng. Cách làm có vẻ tự nhiên nhất là cộng các đặc trưng lại với trọng số cố định, gọi là Họ 1, rồi lần lượt bỏ từng đặc trưng xem kết quả thay đổi ra sao. Điểm của Họ 1 có dạng:
+\begin{equation}
+    \text{Score}_{\text{naive}}(r, t) = \alpha C + \beta D + \gamma P + \delta R + \varepsilon W + \zeta U.
+    \label{eq:aux_score_naive}
+\end{equation}
+Trong đó, $r$ là một yêu cầu đang chờ, $t$ là thời điểm quyết định, $C, D, P, R, W, U$ là các đặc trưng định nghĩa ở Mục \ref{sec:meth_state_normalization}, và $\alpha, \beta, \gamma, \delta, \varepsilon, \zeta$ là các trọng số cố định. Cách làm này có ba vấn đề, và mỗi vấn đề có thể dẫn tới kết luận sai về việc đặc trưng nào cần thiết.
+
+\paragraph{Vấn đề 1: Định nghĩa đại diện kém (\textit{operationalization bias}).} Kết luận "bỏ được $C$" chỉ đúng với công thức cụ thể đã dùng để tính $C$. Chẳng hạn, nếu $C$ được tính bằng điều kiện thời gian dự trữ bằng $0$ của CPM \cite{kelley1959cpm} hoặc bằng độ sâu không tính thời lượng của Helium \cite{wadlom2026helium}, thì kết quả "$C$ không có ích" có thể chỉ phản ánh công thức đó kém, chứ chưa cho biết thông tin về độ găng có ích hay không.
+
+\paragraph{Vấn đề 2: Nhiễu do giữ nguyên trọng số (\textit{weight-coupling confounding}).} Giả sử bỏ $R$ bằng cách đặt $\delta = 0$ nhưng giữ nguyên các trọng số khác. Khi kết quả xấu đi, ta không phân biệt được nguyên nhân là do thiếu thông tin về $R$, hay do các trọng số còn lại vốn được chọn cho tập có $R$ nên không còn phù hợp. ROAR \cite{hooker2019roar} đã chỉ ra hiện tượng tương tự bằng thực nghiệm, trong bài toán đánh giá phương pháp giải thích mô hình phân loại ảnh: đánh giá độ quan trọng của đặc trưng mà không huấn luyện lại có thể cho kết luận sai. Đề tài mượn nguyên lý này để thiết kế quy trình, chứ không coi đó là chứng minh cho bài toán lập lịch.
+
+\paragraph{Vấn đề 3: Không khớp cấu trúc (\textit{structural mismatch}).} Phép cộng đơn giản không phù hợp với vai trò của ba đặc trưng. Với $P$ và $R$, theo nguyên tắc ưu tiên phần việc còn lại ít nhất (\textit{Shortest Remaining Processing Time}, SRPT), workflow còn ít việc nên được ưu tiên, nên điểm phải giảm khi $R$ tăng; còn chiều ưu tiên của $P$ lại phụ thuộc vào dấu của $\eta$ (Mục \ref{sec:rw_eight_features}), nên không thể cố định một trọng số dương. Với $W$, TOPAS \cite{ni2026topas} nhân hệ số già hóa vào điểm ưu tiên; nếu thay bằng phép cộng $+\varepsilon W$, kết quả phụ thuộc nhiều vào việc chọn $\varepsilon$. Đây là lập luận về thiết kế: Bước 2 (Mục \ref{subsec:eval_step2_ablation}) cho thấy dạng cộng, sau khi được tối ưu lại, không kém dạng nhân trên đồ thị đầy đủ, nên đề tài không khẳng định dạng nhân tốt hơn. Lý do giữ dạng nhân là để kết hợp được với khóa dương ở Mục \ref{subsec:meth_positivity_guard}. Với $U$, cộng thêm $+\zeta U$ nghĩa là thưởng hoặc phạt như nhau mọi yêu cầu bất định, bất kể sự bất định ảnh hưởng tới đặc trưng nào; trong khi ý nghĩa thật của $U$ là cho biết các ước lượng về tương lai ($C$, $D$, $R$) đáng tin tới đâu.
+
+Từ ba vấn đề trên có ba yêu cầu đối với giải pháp. Thứ nhất, mỗi đặc trưng cần một định nghĩa chuẩn lấy từ công trình đã công bố, kèm các định nghĩa thay thế để kiểm tra kết luận có phụ thuộc vào cách định nghĩa hay không. Thứ hai, mỗi tập con đặc trưng cần được tối ưu lại tham số trước khi so sánh, để mức suy giảm chỉ phản ánh thông tin bị bỏ. Thứ ba, hàm ưu tiên cần có cấu trúc phù hợp với vai trò của từng đặc trưng: già hóa dạng nhân, chiều ưu tiên của $P$ và $R$ theo nguyên tắc SRPT, và độ bất định dùng để điều chỉnh trọng số thay vì cộng thẳng vào điểm. Chương \ref{chap:methodology} trình bày giải pháp đáp ứng ba yêu cầu này.
+
+\section{Giả định của mô hình}
+\label{sec:c4_assumptions}
+
+Mọi kết luận của đề tài chỉ đúng trong phạm vi các giả định sau. Về môi trường, kết quả đến từ bộ mô phỏng Vidur \cite{agrawal2024vidur} với một GPU A100 80GB và mô hình \texttt{Meta-Llama-3-8B}; Vidur được công bố có sai số ước lượng độ trễ dưới $9\%$, nhưng kết quả vẫn không suy được trực tiếp sang hệ thống thật. Về bộ nhớ, bộ mô phỏng không tái sử dụng bộ nhớ đệm giữa các lần gọi, và cách quản lý bộ nhớ đệm được giữ như nhau cho mọi chính sách (Mục \ref{sec:meth_state_normalization}), nên kết quả chỉ phản ánh tác động của thứ tự hàng đợi.
+
+Về thông tin cấu trúc, việc khung lập trình tác nhân báo trước các bước kế tiếp không được lấy từ một khung thật mà được giả lập bằng cách cho bộ lập lịch nhìn trước $H$ bước trong bộ mô phỏng (Định nghĩa \ref{def:observation}); thông báo thật có thể thiếu, sai hoặc đến muộn, và điều này chưa được xét.
+
+Về những gì chưa biết khi ra quyết định, có ba giả định. Thứ nhất, độ dài đầu ra thật không được biết; bộ lập lịch dùng một giá trị ước lượng có nhiễu (Mục \ref{sec:sim_latency_estimators}). Thứ hai, do không có số liệu đo từng lời gọi công cụ, thời gian công cụ được lấy mẫu từ phân phối log-chuẩn khớp với thống kê của Continuum \cite{li2027continuum} và bị cắt trần tại $60$\,s; bộ lập lịch chỉ ước lượng thời gian này từ các lời gọi đã kết thúc. Thứ ba, bộ lập lịch không biết nhánh \texttt{OR} nào sẽ được chọn và một bước sẽ phải chạy lại bao nhiêu lần (Định nghĩa \ref{def:observation}). Các giả định này cũng là cơ sở để đọc các giới hạn ở Chương \ref{chap:conclusion}.

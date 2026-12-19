@@ -1,0 +1,297 @@
+% =============================================================================
+% CHƯƠNG 6 (phần 1): ĐÁNH GIÁ VÀ KẾT QUẢ BAN ĐẦU, PHƯƠNG PHÁP ĐÁNH GIÁ
+% Phần kết quả nằm ở c6b_ket_qua.tex.
+% =============================================================================
+\chapter{Đánh giá và kết quả ban đầu}
+\label{chap:evaluation}
+
+Chương 5 đã đưa ra giải pháp; chương này kiểm tra giải pháp đó. Trước khi trình bày kết quả, chương nói rõ cách kiểm tra: cần chứng minh điều gì, dùng dữ liệu nào, chạy trên môi trường nào, so với những phương pháp nào và đo bằng chỉ số nào. Phần đầu chương (Mục \ref{sec:c6_goals} đến Mục \ref{sec:c6_setup}) trình bày các nội dung đó; phần sau trình bày kết quả và mức độ tin cậy của chúng.
+
+Về trạng thái số liệu, các thí nghiệm từ cổng kiểm định đến Bước 4 đã chạy xong, và mọi con số trong chương được lấy từ kết quả của các lần chạy đó. Bước 4.1, Bước 4.5 và lớp kiểm chứng thứ hai chưa có kết quả; báo cáo không ước đoán số liệu cho các bước này.
+
+\section{Mục tiêu đánh giá và nhận định cần kiểm chứng}
+\label{sec:c6_goals}
+
+Đánh giá nhằm trả lời sáu câu hỏi nghiên cứu (RQ1 đến RQ6) và kiểm tra năm giả thuyết (H1 đến H5) ở Chương \ref{chap:introduction}. Một giả thuyết chỉ có ý nghĩa nếu có kết quả nào đó có thể bác bỏ nó. Vì vậy, với mỗi nhận định, nhóm xác định trước thí nghiệm dùng để kiểm tra và kết quả nào sẽ cho thấy nhận định sai, như trong Bảng \ref{tab:c6_claim_map}. Làm như vậy giúp phân biệt một kết quả thật sự xác nhận giả thuyết với một kết quả chỉ không mâu thuẫn với nó, và giúp báo cáo không kết luận vượt quá những gì thí nghiệm kiểm tra được.
+
+Các bước thực nghiệm được sắp xếp để trả lời từng nhóm câu hỏi. Cổng kiểm định bảo đảm môi trường mô phỏng hoạt động đúng trước khi so sánh, đồng thời đo chi phí ra quyết định (RQ6). Bước 1 so sánh chính sách dùng đủ năm đặc trưng với các phương pháp đối chứng khi biết đầy đủ đồ thị (H1). Bước 1.5 đo mức tương quan giữa từng đặc trưng và thời gian hoàn thành workflow (RQ1). Bước 2 bỏ bớt đặc trưng bằng giao thức RART khi biết đầy đủ đồ thị (RQ2, RQ3, H2). Bước 3 so sánh các chính sách khi bộ lập lịch biết ít hơn và ước lượng có nhiễu (RQ4, H3). Bước 4 lặp lại việc bỏ bớt đặc trưng trong điều kiện đó (RQ3, H2, H5). Bước 4.1 tách riêng tác dụng của $U$ và $\rho_t$ (RQ5, H3, H4); bước này chưa có kết quả, nên RQ5, H3 và H4 chưa được trả lời đầy đủ.
+
+\begin{table}[H]
+\centering
+\caption{Ánh xạ nhận định cần kiểm chứng sang thí nghiệm và kết quả bác bỏ.}
+\label{tab:c6_claim_map}
+\footnotesize
+\begin{tabularx}{\textwidth}{P{2.4cm} P{3.4cm} Y}
+\toprule
+\textbf{Nhận định} & \textbf{Thí nghiệm} & \textbf{Kết quả sẽ bác bỏ nhận định} \\
+\midrule
+H1 & Bước 1 & Chính sách dùng đặc trưng cấp workflow không cho WCT tốt hơn các chính sách chỉ dùng thông tin cấp yêu cầu trên tải có cấu trúc phụ thuộc. \\
+\addlinespace[2pt]
+H2 & Bước 2 (đồ thị đầy đủ), Bước 4 (quan sát một phần) & Không có tập con nhỏ nào thu hồi được ít nhất $95\%$ mức cải thiện so với FIFO của chính sách dùng đủ năm đặc trưng. Ngưỡng $95\%$ là quy ước do nhóm chọn, không phải ngưỡng có căn cứ thống kê. \\
+\addlinespace[2pt]
+H3 & Bước 3 (ban đầu), Bước 4.1 ([Chờ bổ sung]) & Chính sách có điều biến theo $U$ và $\rho_t$ không giữ được hiệu năng tốt hơn chính sách trọng số tĩnh khi thông tin đồ thị thiếu hoặc lộ dần. \\
+\addlinespace[2pt]
+H4 & Bước 4.1 ([Chờ bổ sung]) & Lợi thế của cơ chế điều biến không lớn hơn ở tải cao, ở đồ thị rẽ nhánh động hay khi độ trễ công cụ biến thiên mạnh. \\
+\addlinespace[2pt]
+H5 & Bước 4 & Dưới quan sát một phần có nhiễu, bỏ bớt các đặc trưng dự phóng tương lai làm giảm hiệu năng so với dùng toàn bộ đặc trưng. \\
+\midrule
+RQ1 & Bước 1.5 & Không đặc trưng nào có tương quan hạng đáng kể với WCT; khi đó việc chọn đặc trưng không có căn cứ từ dữ liệu. \\
+\addlinespace[2pt]
+RQ2, RQ3 & Bước 1, Bước 2 & Chính sách không dùng đủ thông tin đồ thị không đạt hiệu năng sát chính sách tham chiếu. \\
+\addlinespace[2pt]
+RQ4 & Bước 3 & Hiệu năng không thay đổi có hệ thống theo chế độ quan sát hay mức nhiễu, khiến việc phân biệt các chế độ này không cần thiết. \\
+\addlinespace[2pt]
+RQ6 & Cổng kiểm định & Chi phí ra quyết định tăng nhanh theo lượng thông tin trạng thái đến mức không thể chấp nhận so với thời gian thực thi của mẻ. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Cần nói trước ba giới hạn của mọi kết quả trong chương. Thứ nhất, các kết quả đến từ mô phỏng trên một GPU, nên không suy ra được hành vi trên hệ thống thật. Thứ hai, mỗi cấu hình chỉ được tối ưu tham số một lần, nên chưa biết kết quả thay đổi bao nhiêu nếu tối ưu lại. Thứ ba, các kiểm định thống kê chỉ phản ánh sự khác nhau giữa các kịch bản thử nghiệm. Vì vậy báo cáo gọi các kết quả là bằng chứng ban đầu, chưa phải bằng chứng khẳng định.
+
+\paragraph{Luồng thí nghiệm.} Bảng \ref{tab:c6_flow} tóm tắt toàn bộ quá trình thí nghiệm theo dạng đầu vào, các bước, đầu ra và kết luận rút ra. Các giai đoạn nối tiếp nhau: dữ liệu được dùng để kiểm tra môi trường; môi trường đã kiểm tra được dùng cho các thí nghiệm khi biết đầy đủ đồ thị; và các tập đặc trưng cùng tham số tìm được ở đó được đánh giá lại khi bộ lập lịch biết ít hơn.
+
+\begin{table}[H]
+\centering
+\caption{Luồng thí nghiệm: đầu vào, các bước, đầu ra và kết luận rút ra.}
+\label{tab:c6_flow}
+\footnotesize
+{\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{P{2.0cm} P{2.8cm} P{3.0cm} P{2.6cm} P{3.0cm}}
+\toprule
+\textbf{Giai đoạn} & \textbf{Đầu vào} & \textbf{Các bước} & \textbf{Đầu ra} & \textbf{Kết luận rút ra} \\
+\midrule
+1. Xây dựng dữ liệu & Đồ thị khoa học WfInstances, lưu lượng BurstGPT, thống kê thời gian công cụ của Continuum, mẫu workflow tác nhân & Lọc ngoại lai, gán độ dài token, sinh ba tầng dữ liệu, tách tập hiệu chuẩn và tập kiểm thử & 116 kịch bản, 23{,}200 workflow & Có workload dạng DAG để đánh giá, không rò rỉ giữa hai tập \\
+\addlinespace[2pt]
+2. Kiểm tra môi trường & Bộ mô phỏng Vidur và phần mở rộng của nhóm & So sánh với Vidur gốc, hiệu chuẩn hệ số tải, đo chi phí ra quyết định & Kết quả kiểm tra tương đương, hệ số tải, chi phí theo kích thước đồ thị & Môi trường dùng được cho so sánh; trả lời RQ6 \\
+\addlinespace[2pt]
+3. Đồ thị đầy đủ (Bước 1, 1.5, 2) & Tập kiểm thử, năm phương pháp đối chứng, hàm Họ 2 & So sánh với đối chứng, tính tương quan hạng, lược bỏ đặc trưng bằng RART & $\mathcal{L}$ của từng chính sách và từng tập đặc trưng & Trả lời RQ1 đến RQ3, kiểm tra H1, H2 \\
+\addlinespace[2pt]
+4. Quan sát một phần (Bước 3, 4) & Như giai đoạn 3, thêm sáu chế độ quan sát và nhiễu & So sánh bản điều biến với bản tĩnh, lược bỏ đặc trưng có $U$ và $\rho_t$ & $\mathcal{L}$ theo chế độ quan sát & Trả lời RQ4, kiểm tra H3, H5 \\
+\addlinespace[2pt]
+5. Thí nghiệm còn lại (Bước 4.1, 4.5) & Tập $\{C, P, R, W\}$, cấu hình nhiều GPU & Thí nghiệm $2 \times 2$ tách $U$ và $\rho_t$; mở rộng số GPU & [Chờ bổ sung] & Trả lời RQ5, kiểm tra H4: [Chờ bổ sung] \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Dữ liệu}
+\label{sec:c6_data}
+
+\subsection{Hiện trạng dữ liệu mở và biểu diễn trung gian}
+\label{sec:data_open_repos_ir}
+
+Để thử bộ lập lịch, cần dữ liệu có đủ bốn thành phần: cấu trúc workflow nhiều nhánh, thời điểm các workflow đến, độ dài token của từng lời gọi LLM, và thời gian chờ công cụ. Nhóm đã kiểm tra trực tiếp bốn kho dữ liệu công khai liên quan: WfInstances \cite{coleman2022wfcommons}, BurstGPT bản v2.0 \cite{wang2024burstgpt}, kho mẫu của Helium \cite{wadlom2026helium} và kho của Continuum \cite{li2027continuum}. Như Bảng \ref{tab:dataset_coverage} cho thấy, không kho nào có đủ cả bốn. WfInstances có đồ thị thật nhưng thời lượng là của tác vụ CPU chứ không phải số token; BurstGPT có lưu lượng thật nhưng không có cấu trúc đồ thị; kho của Continuum chỉ lưu kết quả tổng hợp, không lưu từng lời gọi. Vì vậy nhóm phải tự xây dựng bộ dữ liệu bằng cách ghép các nguồn này.
+
+\begin{table}[H]
+\centering
+\caption{Độ phủ thành phần dữ liệu của bốn nguồn mở đã kiểm tra.}
+\label{tab:dataset_coverage}
+\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Nguồn} & \textbf{Đồ thị nhiều nhánh} & \textbf{Lưu lượng đến thực} & \textbf{Token LLM} & \textbf{$T_{\text{tool}}$} & \textbf{Nhánh động / chạy lại} \\
+\midrule
+WfInstances \cite{coleman2022wfcommons}    & Có (nhiều họ) & Không & Không & Không & Không \\
+BurstGPT v2.0 \cite{wang2024burstgpt}      & Không & Có & Có & Không & Không \\
+Helium (kho mẫu) \cite{wadlom2026helium}   & Có (5 mẫu) & Không & Gián tiếp & Không & Không \\
+Continuum \cite{li2027continuum}           & Chỉ chuỗi & Không có vết thô & Không có vết thô & Thống kê trong bài báo & Có (khi chạy) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Một quyết định quan trọng là không ghi sẵn các đặc trưng trạng thái vào dữ liệu. Lý do là các đặc trưng này thay đổi trong lúc chạy: thời gian chờ $W$ và tiến độ $P$ phụ thuộc vào chính các quyết định lập lịch trước đó, còn $C$, $D$, $R$, $U$ phụ thuộc vào mức thông tin và vào những lời gọi công cụ đã xảy ra. Do đó dữ liệu được chia thành hai phần. Phần thứ nhất là một biểu diễn trung gian của workflow, chỉ chứa các thuộc tính cố định theo Định nghĩa \ref{def:workflow}: thời điểm đến, các nút với số token và xác suất chạy lại, và các cạnh với xác suất nhánh, loại công cụ và thời gian công cụ thật. Phần thứ hai là một lớp quan sát nằm trong bộ mô phỏng, đứng giữa dữ liệu và bộ lập lịch. Lớp này chỉ cho bộ lập lịch đọc những gì mức thông tin hiện tại cho phép, và chặn mọi giá trị thật, nhánh chưa được chọn và số lần chạy lại thực tế. Đây là biện pháp chống rò rỉ thông tin tương lai ngay từ cấu trúc của hệ thống.
+
+\subsection{Bộ dữ liệu ba tầng và biện pháp chống rò rỉ}
+\label{sec:data_three_tier_benchmark}
+
+Bộ dữ liệu gồm ba tầng, mỗi kịch bản mặc định có 200 workflow. Mỗi tầng phục vụ một mục đích riêng: Tầng 1 gồm các đồ thị sinh theo tham số để kiểm soát từng yếu tố; Tầng 2 gồm các đồ thị lấy từ ứng dụng khoa học thật để kiểm tra trên cấu trúc có thật; Tầng 3 gồm các mẫu workflow tác nhân để kiểm tra các dạng rẽ nhánh và chạy lại.
+
+\subsubsection{Tiền xử lý lưu lượng và chuẩn hóa thời điểm đến}
+
+\paragraph{Lọc và chia theo thời gian.} Độ dài token của các lời gọi được lấy từ tệp lưu lượng thứ ba của BurstGPT, gồm 5{,}344{,}021 dòng. Nhóm chỉ giữ các dòng có $L_{\text{in}} \ge 16$, $L_{\text{out}} \ge 8$ và $L_{\text{in}} + L_{\text{out}} \le 4096$, tức vừa với cửa sổ ngữ cảnh của Meta-Llama-3-8B trong Vidur; sau khi lọc còn 3{,}416{,}086 dòng (loại $36.08\%$). Sau đó trục thời gian được cắt làm đôi: nửa đầu chỉ dùng cho tập hiệu chuẩn, nửa sau chỉ dùng cho tập kiểm thử. Nhờ vậy, dữ liệu dùng để chọn tham số không xuất hiện lại trong dữ liệu dùng để đánh giá.
+
+\paragraph{Chuẩn hóa khoảng cách đến.} Để kiểm soát mức tải, khoảng cách giữa hai workflow liên tiếp được tính từ mức tải mục tiêu $\rho \in \{0.4, 0.7, 0.9\}$. Trước hết nhóm tính khối lượng GPU kỳ vọng của một workflow, ký hiệu $\bar{W}_{\text{gpu}}$, bằng tổng thời lượng ước lượng của các nút, có tính xác suất nhánh (với nhóm OR chỉ tính kỳ vọng của một nhánh) và số lần chạy kỳ vọng của từng nút. Số lần chạy kỳ vọng của một nút là:
+\begin{equation}
+    \mathbb{E}[\text{runs}(v)] = \sum_{j=0}^{m_v} p_{\text{retry}}(v)^j.
+    \label{eq:aux_expected_runs}
+\end{equation}
+Trong đó, $m_v$ là số lần chạy lại tối đa và $p_{\text{retry}}(v)$ là xác suất chạy lại của nút $v$. Khoảng cách đến trung bình khi đó là:
+\begin{equation}
+    \Delta t_{\text{target}} = \frac{\bar{W}_{\text{gpu}}}{\rho}.
+    \label{eq:aux_arrival_gap}
+\end{equation}
+Trong đó, $\Delta t_{\text{target}}$ là khoảng cách đến trung bình (giây) và $\rho$ là mức tải mục tiêu: tải càng cao thì workflow đến càng dày. Ở chế độ đến dồn cụm, chuỗi khoảng cách được lấy từ thời điểm thật trong BurstGPT, cắt bỏ các khoảng trống bất thường ở phân vị $99.5$, rồi co giãn để có trung bình đúng bằng $\Delta t_{\text{target}}$. Cần lưu ý rằng $\rho$ ở đây được tính như thể GPU phục vụ từng yêu cầu một; mức tải thực tế khi ghép mẻ khác đi, như phân tích ở Mục \ref{sec:sim_calibration_optimizations}.
+
+\subsubsection{Ba tầng dữ liệu}
+
+\paragraph{Tầng 1: đồ thị tham số hóa.} Tầng này dùng bộ sinh đồ thị một nguồn một đích của HEFT (§5.2.1) \cite{topcuoglu2002heft}, mở rộng thêm các trục liên quan tới tác nhân. Các trục gồm: số nút $\{4, 8, 16, 32\}$; hệ số hình dạng $\alpha \in \{0.5, 1.0, 2.0\}$, tương ứng đồ thị sâu, cân bằng và rộng; bậc ra trung bình $\{1, 2, 3, 5\}$; tỷ số giữa thời gian công cụ và thời gian LLM $\text{CCR}_{\text{tool}} = \bar{T}_{\text{tool}}/\bar{T}_{\text{LLM}} \in \{0.1, 0.5, 1.0, 3.0\}$; hệ số biến thiên của thời gian công cụ $\text{CV} \in \{0.5, 1.0, 2.0, 3.0\}$; xác suất chạy lại $\{0, 0.15, 0.30\}$; chế độ đến (mặc định hoặc dồn cụm); và mức tải $\rho \in \{0.4, 0.7, 0.9\}$. Thời gian công cụ được lấy mẫu từ phân phối log-chuẩn, một phân phối thường dùng cho thời gian có đuôi dài. Để phân phối có đúng trung bình $\mu_{\text{tool}}$ và hệ số biến thiên $\text{CV}$ mong muốn, hai tham số của nó được chọn như sau:
+\begin{equation}
+    \sigma_{\ln} = \sqrt{\ln(1 + \text{CV}^2)}, \qquad \mu_{\ln} = \ln(\mu_{\text{tool}}) - \tfrac{1}{2}\sigma_{\ln}^2.
+    \label{eq:lognormal_params}
+\end{equation}
+Trong đó, $\sigma_{\ln}$ và $\mu_{\ln}$ là độ lệch chuẩn và kỳ vọng của logarit thời gian công cụ. Giá trị lấy mẫu được cắt trần tại $60$\,s. Trên tập kiểm thử, Tầng 1 có 30 kịch bản: 12 kịch bản lưới lõi và 18 kịch bản trong đó mỗi kịch bản chỉ thay đổi đúng một trục so với cấu hình gốc (\textit{one-factor-at-a-time}), để thấy riêng ảnh hưởng của từng trục.
+
+\paragraph{Tầng 2: đồ thị thực nâng cấp.} Tầng này gồm sáu họ đồ thị từ các ứng dụng khoa học trong WfInstances \cite{coleman2022wfcommons}, chia thành ba nhóm hình dạng: sâu (\textit{montage}, \textit{soykb}), rộng (\textit{blast}, \textit{bwa}) và hỗn hợp (\textit{1000genome}, \textit{cycles}). Mỗi họ được chạy ở 3 mức tải, nên mỗi phân vùng có 18 kịch bản. Để dùng được các đồ thị này, nhóm áp dụng bốn bước. Bước thứ nhất chia các tệp của mỗi họ xen kẽ vào hai phân vùng hiệu chuẩn và kiểm thử, và kiểm tra tự động rằng không có tệp nào dùng chung. Bước thứ hai rút gọn các đồ thị lớn hơn 64 nút (họ \textit{soykb}, \textit{bwa}, \textit{cycles}) mà vẫn giữ hình dạng chính: giữ đường dài nhất (luôn giữ nút nguồn và nút đích, lấy mẫu đều nếu dài hơn 64 nút), giữ các tầng hẹp có không quá 4 nút, lấy mẫu đều theo thời lượng trên các tầng rộng, rồi nối lại các cạnh bằng phép rút gọn bắc cầu (\textit{transitive reduction}) để đồ thị không có chu trình hay nút cô lập. Bước thứ ba gán độ dài token: các nút được xếp theo thời lượng gốc và ghép lần lượt với các cặp $(L_{\text{in}}, L_{\text{out}})$ của BurstGPT đã xếp theo thời lượng ước lượng, để nút nặng trong đồ thị gốc vẫn là nút nặng. Bước thứ tư gán hồ sơ công cụ: mọi cạnh ra của cùng một nút nhận chung một trong hai hồ sơ đo của Continuum (Bảng 2) \cite{li2027continuum}, là SWE-bench ($\mu = 0.925$\,s, $\text{CV} = 3.84$) hoặc BFCL v4 ($\mu = 1.923$\,s, $\text{CV} = 1.11$).
+
+\paragraph{Tầng 3: mẫu tác nhân động.} Tầng này có tám họ, mỗi họ ở 3 mức tải (24 kịch bản trên tập kiểm thử), chia làm ba nhóm. Nhóm thứ nhất là năm mẫu của Helium \cite{wadlom2026helium}: chuỗi, chia để trị, tranh luận, tự kiểm tra (có chạy lại với xác suất $0.30$) và nhiều chuỗi song song. Nhóm thứ hai là hai họ chuỗi kiểu ReAct \cite{yao2023react}, được thiết kế để có $\eta$ trái dấu \cite{li2027continuum}. Họ "có nhớ" có số lượt $N$ theo phân phối chuẩn cắt cụt (trung bình 10, độ lệch chuẩn 2, trong khoảng $[5, 16]$), nên chạy lâu là dấu hiệu sắp xong. Họ "không nhớ" trộn ba nhóm độ dài ($89\%$ có $N \in [4, 6]$, $6\%$ có $N \in [10, 13]$, $5\%$ có $N \in [54, 60]$), nên chạy lâu lại báo hiệu còn lâu, tức $\eta < -0.05$. Nhóm thứ ba là cây tìm kiếm mô phỏng LATS \cite{zhou2024lats}: tầng đầu tách thành nhiều nhánh chạy song song, tầng sau chọn một trong nhiều nhánh ($\sum P_{\text{OR}} = 1$), với xác suất chạy lại $0.15$ và thời gian công cụ đuôi dài.
+
+\paragraph{Liên hệ với các loại DAG.} Ba tầng dữ liệu bao phủ các loại DAG ở Mục \ref{sec:c2_agent_workflows}. Tầng 1 và Tầng 2 là các đồ thị phân nhánh và hội tụ tổng quát, với số nút và hình dạng rất khác nhau. Tầng 3 chứa các dạng đặc thù của tác nhân: chuỗi ReAct đã trải theo số lượt, các mẫu phân nhánh và hội tụ của Helium, mẫu có chạy lại, và cây có rẽ nhánh loại trừ kiểu LATS. Ba mức thông tin được áp dụng trên cùng dữ liệu, nên cùng một workflow có thể được xét như đồ thị khai báo đầy đủ hoặc như đồ thị khám phá dần.
+
+\paragraph{Kết quả sinh dữ liệu và kiểm tra chống rò rỉ.} Bộ dữ liệu có tổng cộng 116 kịch bản (23{,}200 workflow), gồm 44 kịch bản hiệu chuẩn và 72 kịch bản kiểm thử (14{,}400 workflow; 30 thuộc Tầng 1, 18 thuộc Tầng 2, 24 thuộc Tầng 3). Mọi workflow đều qua bước kiểm tra tính hợp lệ: không có chu trình (kiểm bằng thuật toán Kahn), quan hệ cha và con khớp nhau, tổng xác suất mỗi nhóm OR bằng $1$, tổng số token không quá $4096$ và thời gian công cụ không quá $60$\,s. Nhật ký kiểm tra của bộ dữ liệu được ghi theo cách làm của FATE (Phụ lục C.4) \cite{huang2026fate}. Trên dữ liệu đã sinh, $H_{\text{age}} = 16.0269$\,s; họ ReAct có nhớ có $\hat{\eta}_{\text{emp}} \in [0.759, 0.803]$, còn mọi kịch bản của họ không nhớ có $\hat{\eta}_{\text{emp}} \in [-0.193, -0.083]$, tức dưới ngưỡng $-0.05$. Vì hai họ này được thiết kế có chủ đích để có $\eta$ trái dấu, kết quả trên chỉ cho thấy bộ sinh dữ liệu và cơ chế đảo chiều hoạt động đúng. Nó không phải bằng chứng rằng $\eta < -0.05$ có xuất hiện trong tải thực tế; Continuum cũng báo cáo không gặp trường hợp này \cite{li2027continuum}.
+
+\section{Môi trường mô phỏng và hiệu chuẩn tải}
+\label{sec:c6_sim_env}
+
+\subsection{Lựa chọn bộ mô phỏng và tích hợp vào Vidur}
+\label{sec:sim_vidur_architecture}
+
+\subsubsection{So sánh các phương án mô phỏng}
+
+Giao thức RART cần chạy mô phỏng hàng nghìn lần cho mỗi bước thực nghiệm. Vì vậy bộ mô phỏng phải thỏa hai yêu cầu cùng lúc: mô tả đúng các cơ chế ghép mẻ và bộ nhớ của GPU (Mục \ref{sec:rw_llm_serving_hpc}), và chạy đủ nhanh. Bảng \ref{tab:simulator_comparison} so sánh các phương án nhóm đã xem xét; thông tin trong bảng lấy từ bài báo của từng công cụ.
+
+\begin{table}[H]
+\centering
+\caption{So sánh các phương án mô phỏng hệ thống phục vụ LLM.}
+\label{tab:simulator_comparison}
+\footnotesize
+\begin{tabularx}{\textwidth}{P{3.0cm} Y Y}
+\toprule
+\textbf{Phương án} & \textbf{Đặc điểm (theo bài báo gốc)} & \textbf{Đánh giá cho mục đích của đồ án} \\
+\midrule
+LLMServingSim 2.0 \cite{cho2026llmservingsim2} & Mô phỏng hạ tầng dị chủng và tách Prefill--Decode; sai số trung bình $0.95\%$ so với hệ thống thật; thời gian mô phỏng khoảng 10 phút cho cấu hình phức tạp; bài báo ghi nhận chi phí mô phỏng cao hơn Vidur. & Độ chi tiết phần cứng cao, nhưng thời gian mỗi lượt quá lớn cho vòng tối ưu RART. \\
+\addlinespace[3pt]
+\textbf{Vidur} \cite{agrawal2024vidur} \textbf{(đã chọn)} & Mô phỏng hướng sự kiện viết bằng Python; dự đoán thời gian thực thi từ dữ liệu đo trên A100/H100; sai số dưới $9\%$; có sẵn nhiều chính sách ghép mẻ (gồm Sarathi), cấp phát KV-cache theo khối và thu hồi bộ nhớ. & Đủ cơ chế cần thiết, chạy nhanh, dễ mở rộng bằng cách kế thừa các thành phần Python. \\
+\addlinespace[3pt]
+Splitwise \cite{patel2024splitwise} & Bộ mô phỏng hướng sự kiện phục vụ nghiên cứu tách pha Prefill--Decode trên cụm. & Tập trung vào kiến trúc tách pha, ngoài phạm vi của đồ án. \\
+\addlinespace[3pt]
+GenZ \cite{bambhaniya2024genz} & Công cụ phân tích yêu cầu nền tảng dựa trên mô hình roofline. & Không mô phỏng hàng đợi và bộ nhớ theo thời gian, không dùng được để đánh giá lập lịch. \\
+\addlinespace[3pt]
+Tự viết mô phỏng & Linh hoạt, nhanh. & Phải tự cài đặt ghép mẻ và cấp phát bộ nhớ; khó bảo đảm độ chính xác. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Từ bảng so sánh, nhóm chọn Vidur, bộ mô phỏng được công bố tại hội nghị MLSys 2024 \cite{agrawal2024vidur}. Nhóm giữ nguyên các thành phần gốc của Vidur: bảng đo thời gian thực thi trên NVIDIA A100 80GB cho Meta-Llama-3-8B, bộ ghép mẻ của Sarathi-Serve, bộ quản lý bộ nhớ đệm và bộ phân phối yêu cầu giữa các GPU; mã lõi của Vidur không bị sửa. Một hạn chế cần biết là Vidur cấp phát bộ nhớ đệm theo khối nhưng không mô phỏng việc tái sử dụng bộ nhớ đệm giữa các lần gọi (giới hạn L2, Mục \ref{sec:conc_limitations}).
+
+\subsubsection{Ba điểm can thiệp tích hợp}
+
+Vidur vốn mô phỏng các yêu cầu độc lập, nên cần bổ sung khái niệm workflow. Nhóm làm việc này qua ba điểm can thiệp, cả ba đều nằm ngoài lõi của Vidur, để việc thay đổi chính sách lập lịch không làm thay đổi cơ chế ghép mẻ và bộ nhớ gốc.
+
+Điểm can thiệp thứ nhất quản lý workflow và lớp quan sát. Khi một kịch bản bắt đầu, chỉ các nút nguồn được gửi vào bộ mô phỏng, các nút khác chờ được mở khóa. Các yếu tố ngẫu nhiên được sinh từ hai nguồn tách biệt: một nguồn quyết định nhánh nào được chọn và bước nào phải chạy lại, nguồn kia chỉ sinh nhiễu cho độ dài đầu ra ước lượng. Nhờ tách như vậy, cùng một workflow luôn có cùng diễn biến rẽ nhánh và chạy lại ở mọi mức nhiễu, và mọi chính sách được so sánh trên cùng một kịch bản thực thi. Lớp quan sát lọc thông tin theo mức thông tin như đã mô tả ở Mục \ref{sec:data_open_repos_ir}.
+
+Điểm can thiệp thứ hai xử lý thời gian chờ công cụ trên từng cạnh. Mỗi khi một mẻ chạy xong, bộ điều phối đọc thời gian thực thi của các yêu cầu vừa hoàn thành. Nếu một bước không phải chạy lại, các nhánh OR không được chọn bị loại, và với mỗi cạnh ra được kích hoạt, một sự kiện "công cụ xong" được đặt tại thời điểm hiện tại cộng thời gian công cụ thật trên cạnh đó. Khi sự kiện này xảy ra, thời gian công cụ vừa đo được đưa vào thống kê mà bộ lập lịch dùng, và cạnh được đánh dấu là đã đến. Một nút chờ kiểu AND chỉ sẵn sàng khi mọi cạnh vào đã đến; một nút chờ kiểu OR sẵn sàng khi cạnh được chọn đến. Với nút chờ kiểu AND, thời điểm sẵn sàng là:
+\begin{equation}
+    t_{\text{ready}}(v) = \max_{u \in \text{Pa}(v)}\big(t_{\text{finish}}(u) + T_{\text{tool}}(u, v)\big).
+    \label{eq:aux_and_join_ready}
+\end{equation}
+Trong đó, $t_{\text{ready}}(v)$ là thời điểm nút $v$ sẵn sàng, $t_{\text{finish}}(u)$ là thời điểm nút cha $u$ chạy xong và $T_{\text{tool}}(u, v)$ là thời gian công cụ trên cạnh $(u, v)$. Công thức cho thấy nút chỉ sẵn sàng khi nhánh cha chậm nhất (kể cả thời gian công cụ) đã xong, đúng như ví dụ ở Hình \ref{fig:c2_planner_dag}.
+
+Điểm can thiệp thứ ba thay thứ tự hàng đợi. Bộ lập lịch của nhóm dùng lại bộ ghép mẻ của Sarathi-Serve, giữ nguyên cách chia khúc tiền nạp, cấp phát bộ nhớ và thu hồi bộ nhớ, và chỉ thay thứ tự hàng đợi theo Thuật toán \ref{alg:family2_scheduler} hoặc theo phương pháp đối chứng. Khi có nhiều GPU, bộ phân phối gốc của Vidur (gửi yêu cầu tới GPU có ít việc chưa xong nhất) được giữ nguyên, và mỗi GPU tự tính $\rho_t$ từ bộ nhớ của nó.
+
+\subsection{Hiệu chuẩn tải và tối ưu tốc độ mô phỏng}
+\label{sec:sim_calibration_optimizations}
+
+\subsubsection{Hệ số nhân tải cho ghép mẻ liên tục}
+
+Khoảng cách đến ở Mục \ref{sec:data_three_tier_benchmark} được tính như thể GPU phục vụ từng yêu cầu một. Thực tế, nhờ ghép mẻ, GPU xử lý cùng lúc nhiều chuỗi giải mã, nên phục vụ được nhiều hơn. Nếu giữ nguyên khoảng cách đến, GPU sẽ gần như rảnh và hàng đợi không hình thành, khiến thứ tự hàng đợi không còn quan trọng. Vì vậy tốc độ đến cần được nhân lên theo mức tăng thông lượng do ghép mẻ:
+\begin{equation}
+    M_{\text{batch}} \approx \frac{B}{\gamma(B)}.
+    \label{eq:aux_batch_throughput_gain}
+\end{equation}
+Trong đó, $M_{\text{batch}}$ là số lần thông lượng tăng so với phục vụ từng yêu cầu, $B$ là số chuỗi giải mã trong một mẻ và $\gamma(B) \ge 1$ cho biết mỗi bước lặp chậm đi bao nhiêu khi mẻ lớn hơn. Nhóm đặt trần kích thước mẻ là 16 yêu cầu và nhân tốc độ đến với hệ số $14.0$ (tương ứng $\gamma \approx 1.14$). Giá trị $14.0$ được chọn bằng cách thử nhiều hệ số trên tập hiệu chuẩn (Mục \ref{sec:eval_stage1_equivalence}), không dùng tập kiểm thử. Khi có nhiều GPU, hệ số này được nhân thêm với số GPU để tải trên mỗi GPU không đổi.
+
+Hệ quả là ba mức $\rho \in \{0.4, 0.7, 0.9\}$ chỉ là nhãn tải danh nghĩa. Trên tập kiểm thử, với chính sách FIFO ở Bước 1, mức sử dụng GPU đo được lần lượt là $0.93$, $0.99$, $0.99$ và kích thước mẻ trung bình là $7.25$, $12.60$, $14.29$. Nghĩa là ở cả ba mức GPU đều khá bận; ba mức khác nhau chủ yếu ở độ đầy của mẻ và độ dài hàng đợi. Mọi so sánh theo $\rho$ trong chương này cần được hiểu theo nghĩa đó.
+
+\subsubsection{Tối ưu tốc độ mô phỏng không làm thay đổi quyết định}
+
+Vì bộ ghép mẻ được gọi ở mỗi bước lặp mô phỏng, nhóm dùng ba kỹ thuật để mô phỏng chạy nhanh hơn mà không làm thay đổi bất kỳ quyết định lập lịch nào. Kỹ thuật thứ nhất là ghi nhớ các đặc trưng cấu trúc của mỗi workflow và chỉ tính lại khi workflow đó có thay đổi, trong khi các đại lượng thay đổi theo thời gian như thời gian chờ luôn được tính lại. Kỹ thuật thứ hai là bỏ qua việc sắp xếp hàng đợi khi chắc chắn mẻ không thể nhận thêm yêu cầu nào và không có nguy cơ thu hồi bộ nhớ. Kỹ thuật thứ ba phục vụ việc đo chi phí ra quyết định (RQ6): chi phí được đo theo hai cách, một là chi phí thực tế trong lúc mô phỏng (có ghi nhớ), hai là chi phí khi tắt ghi nhớ và tính lại từ đầu, trên các đồ thị có số nút $v \in \{4, 8, 16, 32, 64\}$ và hàng đợi có $|\mathcal{R}_t| \in \{4, 16, 32\}$ yêu cầu. Cách thứ hai cho biết chi phí trong trường hợp xấu nhất.
+
+\section{Cấu hình, phương pháp đối chứng, chỉ số và kiểm định}
+\label{sec:c6_setup}
+
+\subsection{Cấu hình thực nghiệm}
+\label{sec:eval_setup_matrix}
+
+Bảng \ref{tab:experimental_config} tóm tắt máy chạy, mô hình, bộ ghép mẻ, dữ liệu và số lượt tối ưu dùng cho mọi bước thực nghiệm. Các hằng số dùng chung khi sinh dữ liệu và chạy mô phỏng được tập hợp ở Phụ lục \ref{app:schema_constants}, còn trình tự lệnh để chạy lại toàn bộ thực nghiệm nằm ở Phụ lục \ref{app:reproducibility_cli}.
+
+\begin{table}[H]
+\centering
+\caption{Cấu hình thực nghiệm.}
+\label{tab:experimental_config}
+\footnotesize
+\begin{tabularx}{\textwidth}{P{4.0cm} Y}
+\toprule
+\textbf{Hạng mục} & \textbf{Thông số} \\
+\midrule
+Máy chạy mô phỏng & Ubuntu Linux; AMD Ryzen 7 9800X3D (8 nhân/16 luồng); 64\,GB DDR5; chạy song song 14 tiến trình. \\
+\addlinespace[2pt]
+GPU mô phỏng (Bước 1--4) & $1\times$ NVIDIA A100 80GB (bảng đo của Vidur); Meta-Llama-3-8B, song song tensor bậc 1, cửa sổ ngữ cảnh 4096 token. \\
+\addlinespace[2pt]
+Ghép mẻ và bộ nhớ & Bộ ghép mẻ của Sarathi-Serve (ghép mẻ liên tục, chia khúc tiền nạp với kích thước khúc 512 token); trần kích thước mẻ: 16 yêu cầu; hệ số nhân tải: 14.0. \\
+\addlinespace[2pt]
+Dữ liệu & 116 kịch bản, 200 workflow/kịch bản; tập hiệu chuẩn 44 kịch bản (8{,}800 workflow); tập kiểm thử 72 kịch bản (14{,}400 workflow: 30 Tầng 1, 18 Tầng 2, 24 Tầng 3; 18 kịch bản $\rho = 0.4$, 36 kịch bản $\rho = 0.7$, 18 kịch bản $\rho = 0.9$). \\
+\addlinespace[2pt]
+Ngân sách tối ưu RART & Optuna TPE trên 18 kịch bản đại diện của tập hiệu chuẩn (6 Tầng 1, 6 Tầng 2 với mỗi họ một mức tải, 6 Tầng 3), $\lambda = 1$. Số lượt: 1 lượt cho tập đơn không có điều biến $U$ (5 tập đơn ở chế độ tĩnh; $\{P\}$, $\{W\}$ ở Bước 4); 15 lượt cho $\{C\}$, $\{D\}$, $\{R\}$ có điều biến $U$ (Bước 4); 40 lượt cho mọi cấu hình nhiều đặc trưng (5 tham số ở chế độ tĩnh 5 đặc trưng; 9--12 tham số ở chế độ thích nghi). Mỗi cấu hình được tối ưu một lần (một hạt giống của bộ tối ưu). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Phương pháp đối chứng}
+\label{sec:eval_baselines}
+
+Để biết giải pháp tốt đến đâu, cần so sánh nó với các cách lập lịch khác trong cùng điều kiện. Mọi chính sách dưới đây dùng chung bộ ghép mẻ, bộ nhớ và cùng giá trị độ dài đầu ra ước lượng; chúng chỉ khác nhau ở thứ tự hàng đợi. Năm phương pháp đối chứng được chọn để đại diện cho các cách tiếp cận ở Chương 2 và Chương 3, kèm một chính sách tham chiếu.
+\begin{enumerate}[leftmargin=1.8em]
+    \item \textbf{FIFO:} phục vụ theo thứ tự vào hàng đợi; là mốc so sánh, với $\mathcal{L}(\text{FIFO}) = 2$.
+    \item \textbf{SJF} (mức yêu cầu): ưu tiên yêu cầu có thời gian chạy ước lượng $\hat{w}_v$ nhỏ nhất, không quan tâm yêu cầu thuộc workflow nào.
+    \item \textbf{Req-Priority} (mức yêu cầu, có già hóa): đại diện cho cách lập lịch theo từng yêu cầu có chống bỏ đói; điểm được tính theo công thức (\ref{eq:aux_req_priority_score}) dưới đây.
+    \item \textbf{Autellix (PLAS)} \cite{luo2025autellix}: ưu tiên workflow đã dùng ít tài nguyên nhất, kèm cơ chế chống bỏ đói khi thời gian chờ vượt quá $2.0$ lần lượng tài nguyên đã dùng; không dùng thông tin về tương lai.
+    \item \textbf{HEFT (chỉ pha xếp hạng)} \cite{topcuoglu2002heft}: xếp hạng giảm dần theo độ găng $C$ (công thức (\ref{eq:feat_C})).
+    \item \textbf{Full-State RART} (chính sách tham chiếu): Họ 2 với đủ 5 đặc trưng $\{C, D, P, R, W\}$, trọng số cố định, tối ưu bằng RART.
+\end{enumerate}
+
+Điểm của Req-Priority kết hợp thời gian chờ của chính yêu cầu với thời gian chạy ước lượng:
+\begin{equation}
+\text{Score} = \frac{1 + \theta_{\text{req}}\ln\big(1 + \Delta t_{\text{call}}/H_{\text{age}}\big)}{\max(\hat{w}_v, 10^{-6})}.
+\label{eq:aux_req_priority_score}
+\end{equation}
+Trong đó, $\Delta t_{\text{call}}$ là thời gian chờ của yêu cầu, $H_{\text{age}}$ là hằng số thời gian ở (\ref{eq:feat_W}), $\hat{w}_v$ là thời gian chạy ước lượng của nút $v$, và $\theta_{\text{req}}$ là hệ số già hóa được tối ưu bằng RART (40 lượt). Giá trị $10^{-6}$ ở mẫu số chỉ để tránh chia cho $0$. Yêu cầu càng ngắn và chờ càng lâu thì điểm càng cao.
+
+Bản cài đặt HEFT của nhóm đã được điều chỉnh so với bản gốc ở ba điểm, vì bài toán khác nhau như đã phân tích ở Mục \ref{sec:c2_heft}. Thứ nhất, nhóm chỉ giữ pha xếp hạng và bỏ pha chọn bộ xử lý, vì chỉ có một GPU. Thứ hai, thứ hạng hướng lên được tính lại liên tục trên phần đồ thị quan sát được. Thứ ba, các nút của nhiều workflow được xếp hạng chung trong một hàng đợi. Vì vậy kết quả của HEFT trong chương là kết quả của biến thể đã điều chỉnh, không phải của HEFT nguyên bản.
+
+Ở Bước 3, chính sách tham chiếu có hai biến thể trọng số cố định để so sánh với bản có điều chỉnh theo $U$ và $\rho_t$: một biến thể được tối ưu khi biết đầy đủ đồ thị, biến thể kia được tối ưu khi chỉ nhìn trước một bước và có nhiễu $\pm 30\%$.
+
+\subsection{Chỉ số và kiểm định thống kê}
+\label{sec:eval_metrics}
+
+Kết quả được đo bằng bốn nhóm chỉ số, tính trên tập kiểm thử.
+
+\paragraph{Thời gian hoàn thành.} Đây là nhóm chỉ số chính, gồm giá trị trung bình, P95 và P99 của thời gian hoàn thành workflow (giây), cùng điểm tổng hợp $\mathcal{L}$ (công thức (\ref{eq:rart_objective})). Vì workflow lớn tự nhiên chạy lâu hơn workflow nhỏ, nhóm dùng thêm hai chỉ số so sánh với thời gian khi workflow chạy một mình. Chỉ số thứ nhất là tỷ số độ dài lịch trung bình (\textit{schedule length ratio}, SLR) theo HEFT \cite{topcuoglu2002heft}:
+\begin{equation}
+\text{SLR} = \frac{\text{WCT}_w}{\text{WCT}_w^{\text{isolated}}}.
+\label{eq:aux_slr}
+\end{equation}
+Trong đó, $\text{WCT}_w$ là thời gian hoàn thành của workflow $w$, và $\text{WCT}_w^{\text{isolated}}$ là thời gian hoàn thành khi workflow đó chạy một mình. Tỷ số bằng $1$ nghĩa là workflow không phải chờ chút nào. Chỉ số thứ hai, Req95 theo HexAGenT \cite{peng2026hexagent}, lấy phân vị thứ 95 của cùng tỷ số để xem các workflow bị chậm nhiều nhất:
+\begin{equation}
+\text{Req95} = \text{P95}_w\!\left(\frac{\text{WCT}_w}{\text{WCT}_w^{\text{isolated}}}\right).
+\label{eq:aux_req95}
+\end{equation}
+Trong đó, $\text{P95}_w(\cdot)$ là phân vị thứ 95 lấy qua các workflow.
+
+\paragraph{Hạ tầng.} Nhóm này cho biết GPU hoạt động thế nào: mức sử dụng GPU, kích thước mẻ trung bình, mức chiếm bộ nhớ đệm trung bình và cao nhất, số lần thu hồi bộ nhớ, và thời gian xếp hàng trung bình và P95.
+
+\paragraph{Công bằng.} Một chính sách có thể giảm thời gian trung bình bằng cách hy sinh một số workflow. Để phát hiện điều này, nhóm tính hệ số chậm của từng workflow:
+\begin{equation}
+s_w = \frac{\text{WCT}_w}{\text{WCT}_w^{\text{isolated}}}.
+\label{eq:aux_slowdown}
+\end{equation}
+Trong đó, $s_w$ là hệ số chậm của workflow $w$. Từ đó, chỉ số Jain đo mức đồng đều của các hệ số chậm:
+\begin{equation}
+\mathcal{J} = \frac{\big(\sum_{w} s_w\big)^2}{K \sum_{w} s_w^2} \in (0, 1].
+\label{eq:aux_jain}
+\end{equation}
+Trong đó, $K$ là số workflow trong một kịch bản; $\mathcal{J}$ được tính cho từng kịch bản rồi lấy trung bình. $\mathcal{J}$ càng gần $1$ thì các workflow bị chậm càng đồng đều. Báo cáo cũng nêu hệ số chậm lớn nhất.
+
+\paragraph{Chi phí ra quyết định.} Nhóm này đo thời gian bộ lập lịch cần để sắp xếp hàng đợi, tính trên mỗi yêu cầu ($\mu$s/yêu cầu), theo hai cách đã nêu ở mục trước.
+
+\paragraph{Kiểm định thống kê.} Chênh lệch giữa hai chính sách có thể do ngẫu nhiên. Vì vậy, với mỗi cặp chính sách, báo cáo nêu ba kết quả. Thứ nhất là khoảng tin cậy $95\%$ của $\mathcal{L}$, tính bằng phương pháp lấy mẫu lại (\textit{bootstrap}) 5{,}000 lần ở cấp kịch bản. Thứ hai là kiểm định Wilcoxon theo cặp, hai phía, trên $\ln(\mathcal{L}_m(A)/\mathcal{L}_m(B))$ qua 72 kịch bản; kiểm định này không giả định phân phối chuẩn, và giá trị $p$ nhỏ cho biết chênh lệch khó xảy ra do ngẫu nhiên. Thứ ba là số kịch bản mà chính sách thắng, hòa và thua (W/T/L), với chênh lệch trong khoảng $\pm 0.5\%$ được coi là hòa. Các kiểm định này chỉ phản ánh sự khác nhau giữa các kịch bản; sự khác nhau do bộ tối ưu (mỗi cấu hình chỉ tối ưu một lần) chưa được ước lượng.

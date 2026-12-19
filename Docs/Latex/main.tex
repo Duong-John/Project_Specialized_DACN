@@ -1,104 +1,138 @@
 % =============================================================================
-% BÁO CÁO ĐỒ ÁN CHUYÊN NGÀNH (SPECIALIZED PROJECT REPORT)
-% Trường Đại học Bách Khoa - ĐHQG-HCM (HCMUT)
-% Khoa Khoa học và Kỹ thuật Máy tính
+% BÁO CÁO ĐỒ ÁN CHUYÊN NGÀNH
+% Trường Đại học Bách Khoa - ĐHQG-HCM, Khoa Khoa học và Kỹ thuật Máy tính
+% Định dạng theo mẫu bkthesis (lớp book, trang bìa có logo BK, font Times)
 % =============================================================================
-\documentclass[12pt,a4paper,oneside]{report}
+\documentclass[12pt,a4paper,oneside]{book}
 
-% --- Hỗ trợ tiếng Việt chuẩn (tương thích cả pdflatex và Overleaf) ---
-\usepackage[utf8]{inputenc}
-\usepackage[T5]{fontenc}
-\usepackage[vietnamese]{babel}
+% --- Tiếng Việt và font (theo mẫu) ---
+\usepackage[utf8]{vietnam}
+\usepackage{mathptmx}       % Times New Roman
+\usepackage{url}
 
-% --- Căn lề chuẩn luận văn/đồ án HCMUT ---
-\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=3.0cm,right=2.0cm,headheight=15pt]{geometry}
-\usepackage{setspace}
-\onehalfspacing
-\setlength{\parindent}{0pt}
-\setlength{\parskip}{6pt}
-
-% --- Toán học và Định lý ---
+% --- Toán học ---
 \usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\theoremstyle{definition}
+\newtheorem{definition}{Định nghĩa}[chapter]
+\newtheorem{remark}{Nhận xét}[chapter]
 
-% --- Bảng biểu, Danh sách và Đa cột ---
+% --- Bảng biểu, danh sách ---
+\usepackage{makecell}
 \usepackage{booktabs}
 \usepackage{longtable}
-\usepackage{tabularx}
-\usepackage{array}
+\usepackage{array,tabularx}
 \usepackage{multirow}
+\usepackage{adjustbox}
 \usepackage{enumitem}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
 
-% --- Đồ họa, Sơ đồ TikZ và Màu sắc ---
+% --- Hình vẽ ---
 \usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{float}  % cho phép đặt hình/bảng đúng vị trí bằng [H]
 \usepackage{xcolor}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds,calc}
 
-% --- Mã giả thuật toán và Khối mã nguồn ---
+% --- Mã giả và khối mã ---
 \usepackage{algorithm}
 \usepackage{algpseudocode}
-\usepackage{listings}
-
-% --- Tiêu đề đầu trang / chân trang ---
-\usepackage{fancyhdr}
-\pagestyle{fancy}
-\fancyhf{}
-\fancyhead[L]{\small\textit{Đồ án Chuyên ngành --- Khoa KH\&KT Máy tính, ĐHBK ĐHQG-HCM}}
-\fancyhead[R]{\small\thepage}
-\renewcommand{\headrulewidth}{0.4pt}
-
-% --- Liên kết siêu văn bản ---
-\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=teal!70!black,urlcolor=blue!70!black]{hyperref}
-
-% --- Việt hóa nhãn thuật toán và mã nguồn ---
 \makeatletter
 \renewcommand{\ALG@name}{Thuật toán}
 \makeatother
 \algrenewcommand\algorithmicrequire{\textbf{Đầu vào:}}
 \algrenewcommand\algorithmicensure{\textbf{Đầu ra:}}
-
-% --- Cấu hình hiển thị mã JSON / Bash ---
-\definecolor{codebg}{RGB}{247,248,250}
-\definecolor{codeframe}{RGB}{210,215,222}
+\usepackage{listings}
 \lstset{
-    backgroundcolor=\color{codebg},
     basicstyle=\ttfamily\footnotesize,
     breaklines=true,
     frame=single,
-    rulecolor=\color{codeframe},
     showstringspaces=false,
     tabsize=2,
     keepspaces=true
 }
 
-% --- Cột bảng căn trái tự xuống dòng ---
-\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
-\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+% --- Giãn dòng 1.5 như mẫu báo cáo của khoa ---
+\usepackage{setspace}
+\onehalfspacing
 
-% =============================================================================
+% --- Ngắt dòng cho đoạn có tên dài ---
+\setlength{\emergencystretch}{3em}
+\usepackage[htt]{hyphenat}
+
+% --- Tiêu đề trang ---
+\usepackage{fancyhdr}
+
+% --- Liên kết (màu đen theo mẫu) ---
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks,
+    citecolor=black,
+    filecolor=black,
+    linkcolor=black,
+    urlcolor=black
+}
+
+% --- Mẫu trang bìa và bố cục HCMUT ---
+\usepackage{bkthesis}
+% Chỉ đánh số tới mục cấp 3 (x.y.z); \paragraph là tiêu đề chạy không đánh số
+\setcounter{secnumdepth}{2}
+\setcounter{tocdepth}{2}
+
+\crname{BÁO CÁO\\ ĐỒ ÁN CHUYÊN NGÀNH}
+\ctname{Nghiên cứu và phát triển giải thuật lập lịch dựa trên đặc điểm thực thi của workflow AI agent trên hạ tầng tính toán hiệu năng cao}
+\cstuname{
+    Sinh viên thực hiện:\\
+    \begin{tabular}{ l c }
+        Nguyễn Ánh Dương & MSSV: 2310596 \\
+        Hồ Thị Minh Thu & MSSV: 2313342 \\
+    \end{tabular}
+}
+\csCouncil{Hệ thống và Mạng máy tính}
+\csSupervise{ThS. Hoàng Lê Hải Thanh\\PGS. TS. Thoại Nam}
+\csReviewer{TS. Phan Trọng Nhân}
+\csReviewerAssistant{ThS. Nguyễn Hữu Hiếu}
+\csReviewerMember{CN. Trần Nguyễn Minh Duy}
+\cttime{12/2026}
+
+\thesislayout
+
 \begin{document}
 
-% --- Phần đầu báo cáo (Trang bìa, Tóm tắt, Ký hiệu, Mục lục) ---
-\pagenumbering{roman}
+\coverpage
+
+\frontmatter
+
 \input{chapters/frontmatter}
 
-% --- Nội dung chính (6 Chương) ---
-\clearpage
-\pagenumbering{arabic}
-\input{chapters/chapter1_introduction}
-\input{chapters/chapter2_related_work}
-\input{chapters/chapter3_methodology}
-\input{chapters/chapter4_dataset_simulator}
-\input{chapters/chapter5_evaluation}
-\input{chapters/chapter6_conclusion}
+\mainmatter
 
-% --- Tài liệu tham khảo ---
-\clearpage
-\bibliographystyle{plain}
+\fancypagestyle{plain}{%
+\fancyhf{}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.0pt}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyfoot[C]{\thepage}
+\renewcommand{\footrulewidth}{0pt}
+
+\input{chapters/c1_gioi_thieu}
+\input{chapters/c2_co_so_ly_thuyet}
+\input{chapters/c3_nghien_cuu_lien_quan}
+\input{chapters/c4_phan_tich_bai_toan}
+\input{chapters/c5_giai_phap}
+\input{chapters/c6a_danh_gia_thiet_lap}
+\input{chapters/c6b_ket_qua}
+\input{chapters/c7_ke_hoach}
+\input{chapters/c8_ket_luan}
+
+\bibliographystyle{IEEEtran}
 \bibliography{references}
 
-% --- Phụ lục ---
-\clearpage
 \appendix
 \input{chapters/appendix}
 
