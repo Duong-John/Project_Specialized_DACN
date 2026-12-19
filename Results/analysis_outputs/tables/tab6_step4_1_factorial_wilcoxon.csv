@@ -1,0 +1,10 @@
+obs_regime,policy_a,policy_b,n,wins,ties,losses,median_rel_reduction_pct,mean_rel_reduction_pct,median_mean_wct_red_pct,median_p95_wct_red_pct,wilcoxon_p,sig_0p05,sig_0p01
+full_clean,only_u,static,72,18,35,19,0.004,0.059,-0.082,0.0,0.8618949350279004,False,False
+full_clean,only_rho,static,72,22,36,14,0.04,0.216,-0.189,0.218,0.13115942480025805,False,False
+full_clean,both_u_rho,static,72,20,35,17,0.012,0.166,-0.023,0.095,0.2863234069128857,False,False
+partial_h1_n30,only_u,static,72,23,31,18,0.007,0.183,0.006,-0.002,0.3544826583655818,False,False
+partial_h1_n30,only_rho,static,72,22,32,18,-0.0,0.214,-0.125,0.057,0.4703194911812233,False,False
+partial_h1_n30,both_u_rho,static,72,31,26,15,0.184,0.346,-0.008,0.279,0.01487225340160618,True,False
+frontier_n30,only_u,static,72,21,38,13,0.05,0.411,0.167,0.169,0.05495913233093146,False,False
+frontier_n30,only_rho,static,72,21,33,18,-0.001,-0.002,-0.02,-0.0,0.9224030197869304,False,False
+frontier_n30,both_u_rho,static,72,18,43,11,-0.0,0.213,0.011,0.0,0.6466745251345046,False,False

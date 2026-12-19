@@ -1,0 +1,5 @@
+section,label,lam_p95,test_loss,test_norm_mean_wct,test_norm_p95_wct,features,calib_loss
+pareto_objective_c,mean_oriented_lam0,0.0,0.807541,0.807541,0.944085,,
+pareto_objective_c,tail_oriented_lam3,3.0,3.424589,0.851929,0.857553,,
+layer2_tiny_mlp,mlp_s_min_partial,,1.704169,0.84086,0.86331,"C,P,R,W",1.590871
+layer2_tiny_mlp,mlp_full_5,,1.707291,0.850773,0.856518,"C,D,P,R,W",1.589753

@@ -772,6 +772,390 @@
         "mlp_hidden_dim": 8,
         "has_mlp_weights": false
       }
+    },
+    {
+      "label": "fwd_C_P",
+      "features": [
+        "C",
+        "P"
+      ],
+      "c_variant": "canonical",
+      "w_variant": "wf_log",
+      "calib_loss": 1.978006,
+      "test_loss": 2.016804,
+      "test_norm_mean_wct": 0.912164,
+      "test_norm_p95_wct": 1.10464,
+      "mean_decision_overhead_us": 20.2078,
+      "p95_decision_overhead_us": 39.4877,
+      "observability_footprint": 2,
+      "best_policy_cfg": {
+        "policy_name": "family2",
+        "active_features": [
+          "C",
+          "P"
+        ],
+        "w_low": {
+          "C": 1.6781925646402032,
+          "P": 2.9261683450206357
+        },
+        "w_high": {
+          "C": 1.6781925646402032,
+          "P": 2.9261683450206357
+        },
+        "lambda_u": {},
+        "theta_w": 0.0,
+        "theta_req": 0.5,
+        "autellix_beta": 2.0,
+        "use_u_gating": false,
+        "use_load_adaptation": false,
+        "use_p_eta_flip": true,
+        "c_variant": "canonical",
+        "w_variant": "wf_log",
+        "mlp_hidden_dim": 8,
+        "has_mlp_weights": false
+      }
+    },
+    {
+      "label": "fwd_D_P",
+      "features": [
+        "D",
+        "P"
+      ],
+      "c_variant": "canonical",
+      "w_variant": "wf_log",
+      "calib_loss": 1.746773,
+      "test_loss": 1.812445,
+      "test_norm_mean_wct": 0.847091,
+      "test_norm_p95_wct": 0.965354,
+      "mean_decision_overhead_us": 12.3955,
+      "p95_decision_overhead_us": 23.4452,
+      "observability_footprint": 2,
+      "best_policy_cfg": {
+        "policy_name": "family2",
+        "active_features": [
+          "D",
+          "P"
+        ],
+        "w_low": {
+          "D": 0.5454749016213019,
+          "P": 0.5502135295603015
+        },
+        "w_high": {
+          "D": 0.5454749016213019,
+          "P": 0.5502135295603015
+        },
+        "lambda_u": {},
+        "theta_w": 0.0,
+        "theta_req": 0.5,
+        "autellix_beta": 2.0,
+        "use_u_gating": false,
+        "use_load_adaptation": false,
+        "use_p_eta_flip": true,
+        "c_variant": "canonical",
+        "w_variant": "wf_log",
+        "mlp_hidden_dim": 8,
+        "has_mlp_weights": false
+      }
+    },
+    {
+      "label": "fwd_P_R",
+      "features": [
+        "P",
+        "R"
+      ],
+      "c_variant": "canonical",
+      "w_variant": "wf_log",
+      "calib_loss": 1.710551,
+      "test_loss": 1.802482,
+      "test_norm_mean_wct": 0.788687,
+      "test_norm_p95_wct": 1.013795,
+      "mean_decision_overhead_us": 12.8073,
+      "p95_decision_overhead_us": 19.7141,
+      "observability_footprint": 2,
+      "best_policy_cfg": {
+        "policy_name": "family2",
+        "active_features": [
+          "P",
+          "R"
+        ],
+        "w_low": {
+          "P": 2.1959818254342154,
+          "R": 1.7959754525911098
+        },
+        "w_high": {
+          "P": 2.1959818254342154,
+          "R": 1.7959754525911098
+        },
+        "lambda_u": {},
+        "theta_w": 0.0,
+        "theta_req": 0.5,
+        "autellix_beta": 2.0,
+        "use_u_gating": false,
+        "use_load_adaptation": false,
+        "use_p_eta_flip": true,
+        "c_variant": "canonical",
+        "w_variant": "wf_log",
+        "mlp_hidden_dim": 8,
+        "has_mlp_weights": false
+      }
+    },
+    {
+      "label": "fwd_P_W",
+      "features": [
+        "P",
+        "W"
+      ],
+      "c_variant": "canonical",
+      "w_variant": "wf_log",
+      "calib_loss": 1.585448,
+      "test_loss": 1.704269,
+      "test_norm_mean_wct": 0.844856,
+      "test_norm_p95_wct": 0.859412,
+      "mean_decision_overhead_us": 11.1927,
+      "p95_decision_overhead_us": 19.0833,
+      "observability_footprint": 2,
+      "best_policy_cfg": {
+        "policy_name": "family2",
+        "active_features": [
+          "P",
+          "W"
+        ],
+        "w_low": {
+          "P": 0.6818170992341126
+        },
+        "w_high": {
+          "P": 0.6818170992341126
+        },
+        "lambda_u": {},
+        "theta_w": 4.812265579446862,
+        "theta_req": 0.5,
+        "autellix_beta": 2.0,
+        "use_u_gating": false,
+        "use_load_adaptation": false,
+        "use_p_eta_flip": true,
+        "c_variant": "canonical",
+        "w_variant": "wf_log",
+        "mlp_hidden_dim": 8,
+        "has_mlp_weights": false
+      }
+    },
+    {
+      "label": "fwd_C_P_W",
+      "features": [
+        "C",
+        "P",
+        "W"
+      ],
+      "c_variant": "canonical",
+      "w_variant": "wf_log",
+      "calib_loss": 1.587071,
+      "test_loss": 1.700442,
+      "test_norm_mean_wct": 0.845418,
+      "test_norm_p95_wct": 0.855023,
+      "mean_decision_overhead_us": 20.4409,
+      "p95_decision_overhead_us": 39.8378,
+      "observability_footprint": 3,
+      "best_policy_cfg": {
+        "policy_name": "family2",
+        "active_features": [
+          "C",
+          "P",
+          "W"
+        ],
+        "w_low": {
+          "C": 0.021371733794558603,
+          "P": 1.8418946943680572
+        },
+        "w_high": {
+          "C": 0.021371733794558603,
+          "P": 1.8418946943680572
+        },
+        "lambda_u": {},
+        "theta_w": 4.399546860788755,
+        "theta_req": 0.5,
+        "autellix_beta": 2.0,
+        "use_u_gating": false,
+        "use_load_adaptation": false,
+        "use_p_eta_flip": true,
+        "c_variant": "canonical",
+        "w_variant": "wf_log",
+        "mlp_hidden_dim": 8,
+        "has_mlp_weights": false
+      }
+    },
+    {
+      "label": "fwd_D_P_W",
+      "features": [
+        "D",
+        "P",
+        "W"
+      ],
+      "c_variant": "canonical",
+      "w_variant": "wf_log",
+      "calib_loss": 1.585455,
+      "test_loss": 1.705625,
+      "test_norm_mean_wct": 0.843411,
+      "test_norm_p95_wct": 0.862214,
+      "mean_decision_overhead_us": 13.0583,
+      "p95_decision_overhead_us": 24.4383,
+      "observability_footprint": 3,
+      "best_policy_cfg": {
+        "policy_name": "family2",
+        "active_features": [
+          "D",
+          "P",
+          "W"
+        ],
+        "w_low": {
+          "D": 0.004528988046193776,
+          "P": 2.0642994562600725
+        },
+        "w_high": {
+          "D": 0.004528988046193776,
+          "P": 2.0642994562600725
+        },
+        "lambda_u": {},
+        "theta_w": 1.918730878146747,
+        "theta_req": 0.5,
+        "autellix_beta": 2.0,
+        "use_u_gating": false,
+        "use_load_adaptation": false,
+        "use_p_eta_flip": true,
+        "c_variant": "canonical",
+        "w_variant": "wf_log",
+        "mlp_hidden_dim": 8,
+        "has_mlp_weights": false
+      }
+    },
+    {
+      "label": "fwd_P_R_W",
+      "features": [
+        "P",
+        "R",
+        "W"
+      ],
+      "c_variant": "canonical",
+      "w_variant": "wf_log",
+      "calib_loss": 1.582636,
+      "test_loss": 1.704694,
+      "test_norm_mean_wct": 0.840612,
+      "test_norm_p95_wct": 0.864082,
+      "mean_decision_overhead_us": 10.6601,
+      "p95_decision_overhead_us": 18.7397,
+      "observability_footprint": 3,
+      "best_policy_cfg": {
+        "policy_name": "family2",
+        "active_features": [
+          "P",
+          "R",
+          "W"
+        ],
+        "w_low": {
+          "P": 2.1963412386690484,
+          "R": 0.0061405736206645994
+        },
+        "w_high": {
+          "P": 2.1963412386690484,
+          "R": 0.0061405736206645994
+        },
+        "lambda_u": {},
+        "theta_w": 2.9604642654705287,
+        "theta_req": 0.5,
+        "autellix_beta": 2.0,
+        "use_u_gating": false,
+        "use_load_adaptation": false,
+        "use_p_eta_flip": true,
+        "c_variant": "canonical",
+        "w_variant": "wf_log",
+        "mlp_hidden_dim": 8,
+        "has_mlp_weights": false
+      }
+    },
+    {
+      "label": "extra_R_W",
+      "features": [
+        "R",
+        "W"
+      ],
+      "c_variant": "canonical",
+      "w_variant": "wf_log",
+      "calib_loss": 1.585461,
+      "test_loss": 1.70243,
+      "test_norm_mean_wct": 0.840027,
+      "test_norm_p95_wct": 0.862403,
+      "mean_decision_overhead_us": 9.9647,
+      "p95_decision_overhead_us": 17.7233,
+      "observability_footprint": 2,
+      "best_policy_cfg": {
+        "policy_name": "family2",
+        "active_features": [
+          "R",
+          "W"
+        ],
+        "w_low": {
+          "R": 0.00487383735742938
+        },
+        "w_high": {
+          "R": 0.00487383735742938
+        },
+        "lambda_u": {},
+        "theta_w": 3.3086721397282983,
+        "theta_req": 0.5,
+        "autellix_beta": 2.0,
+        "use_u_gating": false,
+        "use_load_adaptation": false,
+        "use_p_eta_flip": true,
+        "c_variant": "canonical",
+        "w_variant": "wf_log",
+        "mlp_hidden_dim": 8,
+        "has_mlp_weights": false
+      }
+    },
+    {
+      "label": "extra_C_R_W",
+      "features": [
+        "C",
+        "R",
+        "W"
+      ],
+      "c_variant": "canonical",
+      "w_variant": "wf_log",
+      "calib_loss": 1.593264,
+      "test_loss": 1.700724,
+      "test_norm_mean_wct": 0.818946,
+      "test_norm_p95_wct": 0.881778,
+      "mean_decision_overhead_us": 19.159,
+      "p95_decision_overhead_us": 36.3619,
+      "observability_footprint": 3,
+      "best_policy_cfg": {
+        "policy_name": "family2",
+        "active_features": [
+          "C",
+          "R",
+          "W"
+        ],
+        "w_low": {
+          "C": 1.5162778497798828,
+          "R": 1.8325830902623945
+        },
+        "w_high": {
+          "C": 1.5162778497798828,
+          "R": 1.8325830902623945
+        },
+        "lambda_u": {},
+        "theta_w": 3.9968508109412944,
+        "theta_req": 0.5,
+        "autellix_beta": 2.0,
+        "use_u_gating": false,
+        "use_load_adaptation": false,
+        "use_p_eta_flip": true,
+        "c_variant": "canonical",
+        "w_variant": "wf_log",
+        "mlp_hidden_dim": 8,
+        "has_mlp_weights": false
+      }
     }
-  ]
+  ],
+  "supplement_merged_at_utc": "2026-12-13T04:06:36.862811+00:00",
+  "supplement_overhead_cpu_reevaluated": true
 }

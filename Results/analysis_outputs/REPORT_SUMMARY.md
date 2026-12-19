@@ -1,6 +1,6 @@
 # Báo cáo Tổng hợp Phân tích Kết quả Thực nghiệm Toàn cảnh (`REPORT_SUMMARY`)
 
-- **Thời điểm tổng hợp (UTC):** `2026-12-11T06:23:44.850528+00:00`
+- **Thời điểm tổng hợp (UTC):** `2026-12-16T02:00:59.604118+00:00`
 - **Nguồn dữ liệu thô:** `/extend/Project_Specialized/Results/vidur` & `/extend/Project_Specialized/Dataset/processed`
 - **Thư mục hình & bảng:** `/extend/Project_Specialized/Results/analysis_outputs/figures` | `/extend/Project_Specialized/Results/analysis_outputs/tables`
 
@@ -14,12 +14,12 @@
 | `equivalence` | Chặng 1 — Equivalence & Load Probe | **✅ DONE** | READY |
 | `step1` | Bước 1 — 6 Baselines (Full DAG) | **✅ DONE** | READY |
 | `step1_5` | Bước 1.5 — Phase A Characterization | **✅ DONE** | READY |
-| `step2` | Bước 2 — Full DAG RART Ablation | **✅ DONE** | READY (partial curve k=[1, 4, 5]; missing k=2,3 supplement) |
+| `step2` | Bước 2 — Full DAG RART Ablation | **✅ DONE** | READY (k=[1, 2, 3, 4, 5]) |
 | `step3` | Bước 3 — Full Adaptive Partial Stress-Test | **✅ DONE** | READY |
-| `step4` | Bước 4 — Partial DAG Adaptive RART Ablation | **✅ DONE** | READY (partial curve k=[1, 4, 5]; optional k=2,3 supplement) |
-| `step4_1` | Bước 4.1 — 2x2 Factorial (U & ρ_t) | **⏳ PENDING** | PENDING |
-| `step4_5` | Bước 4.5 — HPC Multi-GPU Scalability | **⏳ PENDING** | PENDING |
-| `extensions` | Extensions — Pareto (c), Layer-2 Tiny MLP, 70B | **⏳ PENDING** | PENDING |
+| `step4` | Bước 4 — Partial DAG Adaptive RART Ablation | **✅ DONE** | READY (k=[1, 2, 3, 4, 5]) |
+| `step4_1` | Bước 4.1 — 2x2 Factorial (U & ρ_t) | **✅ DONE** | READY |
+| `step4_5` | Bước 4.5 — HPC Multi-GPU Scalability | **✅ DONE** | READY |
+| `extensions` | Extensions — Pareto (c), Layer-2 Tiny MLP, 70B | **✅ DONE** | READY |
 
 ---
 
@@ -67,7 +67,7 @@
 ## 5. Bước 2 — RART Ablation trên `Full DAG` & Phản biện Lớp 1
 
 - **$S_{\min}^{\mathrm{Full}}$ (dừng sớm 95%):** `['P']` | `full_5` Test Loss = `1.7040` | Biến thể tốt nhất trên Test = `swap_W_linear_add` (`1.6855`).
-- **Độ phủ đường cong $k$:** `available_k = [1, 4, 5]` *(chưa ghép bổ sung `k = 2, 3` — sẽ tự động vẽ đủ khi chạy `--merge-supplement`)*.
+- **Độ phủ đường cong $k$:** `available_k = [1, 2, 3, 4, 5]` (đủ `k = 1..5`)
 - **Hình:** `fig3_1_full_ablation_single_loo.png`, `fig3_2_full_pareto_k_curve.png`, `fig3_3_swap_test_layer1.png`, `fig3_4_step2_stratified_heatmap.png`
 
 ---
@@ -112,21 +112,29 @@
 
 ## 7. Bước 4 — Fresh Adaptive RART Ablation trên `Partial DAG`
 
-- **$S_{\min}^{\mathrm{Partial}}$:** `['P']` | `full_5_adaptive` (H1=`1.7131`, Frontier=`1.7277`) | Tốt nhất H1: `loo_no_D` (`1.7025`), Tốt nhất Frontier: `loo_no_C` (`1.7058`).
+- **$S_{\min}^{\mathrm{Partial}}$:** `['P']` | `full_5_adaptive` (H1=`1.7131`, Frontier=`1.7277`) | Tốt nhất H1: `loo_no_D` (`1.7025`), Tốt nhất Frontier: `extra_R_W` (`1.6988`).
 - **Hình:** `fig5_1_partial_ablation_h1_vs_frontier.png`, `fig5_2_partial_k_curve_and_weights.png`
 
 ---
 
 ## 8. Bước 4.1 — Ma trận Kiểm chứng `2 × 2` Tách riêng `U` và `ρ_t`
 
-- ⏳ *PENDING — Chạy lại `python Results/analyze_results.py` sau khi Bước 4.1 hoàn tất.*
+- **Tập biến kiểm chứng (`--features`):** `['C', 'P', 'R', 'W']`
+
+| Chế độ | `+U Only` vs Static | `+ρ_t Only` vs Static | `+U + ρ_t` vs Static |
+| :--- | :---: | :---: | :---: |
+| `full_clean` | +0.06% | +0.21% | +0.17% |
+| `partial_h1_n30` | +0.19% | +0.21% | +0.35% |
+| `frontier_n30` | +0.42% | +0.00% | +0.21% |
+
+- **Hình:** `fig6_1_factorial_2x2_regimes.png`, `fig6_2_factorial_2x2_stratified_heatmap.png`
 
 ---
 
 ## 9. Bước 4.5 (Đa GPU HPC) & Mở rộng (`Extensions`)
 
-- **Bước 4.5:** ⏳ *PENDING*
-- **Extensions:** ⏳ *PENDING*
+- **Bước 4.5 (`1×/2×/4× A100`, features=`['C', 'P', 'R', 'W']`):** Đã xuất `fig7_1_multigpu_scalability.png` & `tab7_step4_5_scalability.csv`.
+- **Extensions (Pareto c + Layer-2 Tiny MLP):** Đã xuất `fig8_1_pareto_and_mlp_crosscheck.png` & `tab8_extensions.csv`.
 
 ---
 
@@ -137,6 +145,6 @@
 | **RQ1 / H1** (Workflow vs. Request) | `Step 1` (`fig1_1`–`fig1_4`, `tab1_wilcoxon_tests.csv`) + `Step 1.5` (`fig2_1`, `fig2_2`) | ✅ Đủ dữ liệu |
 | **RQ2 / H2** (Minimal Sufficient State) | `Step 2` (`fig3_1`–`fig3_4`) cho Full DAG + `Step 4` (`fig5_1`, `fig5_2`) cho Partial DAG | ✅ Đủ cả 2 nhánh |
 | **RQ3 / H3** (Partial Info & Noise Fragility) | `Step 3` (`fig4_1`–`fig4_3`, `tab4_step3_wilcoxon.csv`) qua 6 chế độ | ✅ Đủ dữ liệu |
-| **RQ4 / H4** (Adaptive `U` & `ρ_t` Isolation) | `Step 3` (`fig4_3`) + `Step 4.1` (`fig6_1`, `fig6_2`, `tab6_step4_1_factorial_wilcoxon.csv`) | 🔄 Có Step 3, chờ Step 4.1 |
-| **RQ5 / D9** (HPC Multi-GPU Scalability) | `Step 4.5` (`fig7_1_multigpu_scalability.png`, `tab7_step4_5_scalability.csv`) | ⏳ Chờ |
+| **RQ4 / H4** (Adaptive `U` & `ρ_t` Isolation) | `Step 3` (`fig4_3`) + `Step 4.1` (`fig6_1`, `fig6_2`, `tab6_step4_1_factorial_wilcoxon.csv`) | ✅ Đủ dữ liệu |
+| **RQ5 / D9** (HPC Multi-GPU Scalability) | `Step 4.5` (`fig7_1_multigpu_scalability.png`, `tab7_step4_5_scalability.csv`) | ✅ Đủ dữ liệu |
 | **RQ6 / H5** (3-Dim Overhead & Uncached Cost) | `Module 0` (`fig0_2_rq6_uncached_overhead.png`) + `Step 2` (`fig3_2_full_pareto_k_curve.png`) | ✅ Đủ dữ liệu |
