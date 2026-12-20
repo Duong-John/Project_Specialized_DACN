@@ -1,26 +1,27 @@
 \addvspace {10\p@ }
 \addvspace {10\p@ }
-\contentsline {figure}{\numberline {2.1}{\ignorespaces Workflow ví dụ: Planner, ba agent và nút Tổng hợp.}}{12}{figure.caption.7}%
-\contentsline {figure}{\numberline {2.2}{\ignorespaces Ví dụ minh họa bốn loại DG thường gặp: chuỗi, fork-join, rẽ nhánh OR và chạy lại.}}{14}{figure.caption.9}%
+\contentsline {figure}{\numberline {2.1}{\ignorespaces Workflow ví dụ: Planner, ba agent và nút Tổng hợp.}}{11}{figure.caption.7}%
+\contentsline {figure}{\numberline {2.2}{\ignorespaces Ví dụ minh họa bốn loại DG thường gặp: chuỗi, fork-join, rẽ nhánh OR và chạy lại.}}{13}{figure.caption.9}%
 \addvspace {10\p@ }
 \addvspace {10\p@ }
 \addvspace {10\p@ }
 \addvspace {10\p@ }
-\contentsline {figure}{\numberline {6.1}{\ignorespaces Kết quả quét hệ số nhân tải $M$ trên tập hiệu chuẩn ($\rho = 0.9$).}}{58}{figure.caption.18}%
-\contentsline {figure}{\numberline {6.2}{\ignorespaces Chi phí ra quyết định không đệm theo số nút $v$ ở hai chế độ \texttt {Full} và \texttt {Partial-H1} (cố định $|\mathcal {R}_t| = 16$ yêu cầu, vùng tô mờ thể hiện dải từ trung bình đến phân vị 95).}}{59}{figure.caption.20}%
-\contentsline {figure}{\numberline {6.3}{\ignorespaces Bước 1: $\mathcal {L}$ (kèm khoảng tin cậy 95\% bootstrap), NormMeanWCT và NormP95WCT của các chính sách trên 72 kịch bản kiểm thử.}}{61}{figure.caption.23}%
-\contentsline {figure}{\numberline {6.4}{\ignorespaces Bước 1: kết quả theo tầng dữ liệu và theo mức tải.}}{62}{figure.caption.24}%
-\contentsline {figure}{\numberline {6.5}{\ignorespaces Bước 1: quan hệ giữa thời gian hoàn thành, độ trễ xếp hàng, chỉ số Jain và Req95.}}{62}{figure.caption.25}%
-\contentsline {figure}{\numberline {6.6}{\ignorespaces Bước 1.5: tương quan Spearman và Kendall trên toàn tập và theo tầng.}}{64}{figure.caption.27}%
-\contentsline {figure}{\numberline {6.7}{\ignorespaces Bước 2: tập đơn ($k = 1$), tập bỏ một ($k = 4$) và tập đủ ($k = 5$) dưới \texttt {Full}.}}{66}{figure.caption.29}%
-\contentsline {figure}{\numberline {6.8}{\ignorespaces Bước 2: đường cong hiệu năng theo số lượng đặc trưng $k = 1$ đến $5$ (trái) và đường biên Pareto giữa chất lượng lập lịch với chi phí ra quyết định (phải) dưới \texttt {Full}.}}{67}{figure.caption.30}%
-\contentsline {figure}{\numberline {6.9}{\ignorespaces Bước 2: kết quả hoán đổi định nghĩa của $C$ và $W$.}}{67}{figure.caption.31}%
-\contentsline {figure}{\numberline {6.10}{\ignorespaces Bước 3: điểm tổn thất tổng hợp $\mathcal {L}_{\text {test}}$ của các chính sách qua 6 chế độ quan sát và nhiễu.}}{69}{figure.caption.34}%
-\contentsline {figure}{\numberline {6.11}{\ignorespaces Bước 3: trọng số tải thấp/tải cao và hệ số chiết khấu $\lambda _k$ của \texttt {Adaptive}.}}{69}{figure.caption.35}%
-\contentsline {figure}{\numberline {6.12}{\ignorespaces Bước 4: $\mathcal {L}_{\text {test}}$ của các tập đơn, tập bỏ một và tập đầy đủ dưới \texttt {Partial-H1} và \texttt {Frontier}.}}{70}{figure.caption.37}%
-\contentsline {figure}{\numberline {6.13}{\ignorespaces Bước 4: đường cong hiệu năng theo số lượng đặc trưng $k = 1$ đến $5$ ở hai chế độ \texttt {Partial-H1} và \texttt {Frontier} (trái) và đường biên Pareto giữa chất lượng với chi phí ra quyết định trên \texttt {Partial-H1} (phải).}}{71}{figure.caption.38}%
-\contentsline {figure}{\numberline {6.14}{\ignorespaces Bước 4.1: điểm $\mathcal {L}_{\text {test}}$ kèm khoảng tin cậy 95\% (trái) và tỷ lệ giảm so với bản tĩnh của từng cơ chế $U$, $\rho _t$ qua ba chế độ quan sát (phải).}}{73}{figure.caption.40}%
-\contentsline {figure}{\numberline {6.15}{\ignorespaces Bước 4.1: tỷ lệ giảm $\mathcal {L}_{\text {test}}$ so với bản tĩnh phân tách theo tầng dữ liệu và mức tải $\rho $ ở hai chế độ \texttt {Partial-H1} và \texttt {Frontier} (màu xanh là tốt hơn bản tĩnh).}}{73}{figure.caption.41}%
+\contentsline {figure}{\numberline {6.1}{\ignorespaces Kết quả quét hệ số nhân tải $M$ trên tập hiệu chuẩn ($\rho = 0.9$).}}{57}{figure.caption.18}%
+\contentsline {figure}{\numberline {6.2}{\ignorespaces Chi phí ra quyết định không đệm theo số nút $v$ ở hai chế độ \texttt {Full} và \texttt {Partial-H1} (cố định $|\mathcal {R}_t| = 16$ yêu cầu, vùng tô mờ thể hiện dải từ trung bình đến phân vị 95).}}{58}{figure.caption.20}%
+\contentsline {figure}{\numberline {6.3}{\ignorespaces Bước 1: $\mathcal {L}$ (kèm khoảng tin cậy 95\% bootstrap), NormMeanWCT và NormP95WCT của các chính sách trên 72 kịch bản kiểm thử.}}{60}{figure.caption.23}%
+\contentsline {figure}{\numberline {6.4}{\ignorespaces Bước 1: kết quả theo tầng dữ liệu và theo mức tải.}}{61}{figure.caption.24}%
+\contentsline {figure}{\numberline {6.5}{\ignorespaces Bước 1: quan hệ giữa thời gian hoàn thành, độ trễ xếp hàng, chỉ số Jain và Req95.}}{61}{figure.caption.25}%
+\contentsline {figure}{\numberline {6.6}{\ignorespaces Bước 1.5: tương quan Spearman và Kendall trên toàn tập và theo tầng.}}{63}{figure.caption.27}%
+\contentsline {figure}{\numberline {6.7}{\ignorespaces Bước 2: tập đơn ($k = 1$), tập bỏ một ($k = 4$) và tập đủ ($k = 5$) dưới \texttt {Full}.}}{65}{figure.caption.29}%
+\contentsline {figure}{\numberline {6.8}{\ignorespaces Bước 2: đường cong hiệu năng theo số lượng đặc trưng $k = 1$ đến $5$ (trái) và đường biên Pareto giữa chất lượng lập lịch với chi phí ra quyết định (phải) dưới \texttt {Full}.}}{66}{figure.caption.30}%
+\contentsline {figure}{\numberline {6.9}{\ignorespaces Bước 2: kết quả hoán đổi định nghĩa của $C$ và $W$.}}{66}{figure.caption.31}%
+\contentsline {figure}{\numberline {6.10}{\ignorespaces Bước 3: điểm tổn thất tổng hợp $\mathcal {L}_{\text {test}}$ của các chính sách qua 6 chế độ quan sát và nhiễu.}}{68}{figure.caption.34}%
+\contentsline {figure}{\numberline {6.11}{\ignorespaces Bước 3: trọng số tải thấp/tải cao và hệ số chiết khấu $\lambda _k$ của \texttt {Adaptive}.}}{68}{figure.caption.35}%
+\contentsline {figure}{\numberline {6.12}{\ignorespaces Bước 4: $\mathcal {L}_{\text {test}}$ của các tập đơn, tập bỏ một và tập đầy đủ dưới \texttt {Partial-H1} và \texttt {Frontier}.}}{69}{figure.caption.37}%
+\contentsline {figure}{\numberline {6.13}{\ignorespaces Bước 4: đường cong hiệu năng theo số lượng đặc trưng $k = 1$ đến $5$ ở hai chế độ \texttt {Partial-H1} và \texttt {Frontier} (trái) và đường biên Pareto giữa chất lượng với chi phí ra quyết định trên \texttt {Partial-H1} (phải).}}{70}{figure.caption.38}%
+\contentsline {figure}{\numberline {6.14}{\ignorespaces Bước 4.1: điểm $\mathcal {L}_{\text {test}}$ kèm khoảng tin cậy 95\% (trái) và tỷ lệ giảm so với bản tĩnh của từng cơ chế $U$, $\rho _t$ qua ba chế độ quan sát (phải).}}{72}{figure.caption.40}%
+\contentsline {figure}{\numberline {6.15}{\ignorespaces Bước 4.1: tỷ lệ giảm $\mathcal {L}_{\text {test}}$ so với bản tĩnh phân tách theo tầng dữ liệu và mức tải $\rho $ ở hai chế độ \texttt {Partial-H1} và \texttt {Frontier} (màu xanh là tốt hơn bản tĩnh).}}{72}{figure.caption.41}%
+\addvspace {10\p@ }
 \addvspace {10\p@ }
 \addvspace {10\p@ }
 \addvspace {10\p@ }

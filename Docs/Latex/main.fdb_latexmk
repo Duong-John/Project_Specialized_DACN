@@ -1,13 +1,13 @@
 # Fdb version 4
-["bibtex main"] 1797756252.4622 "main.aux" "main.bbl" "main" 1797756346.73027 0
+["bibtex main"] 1797757802.03906 "main.aux" "main.bbl" "main" 1797757809.42246 0
   "./references.bib" 1797756155.57393 13259 2a315d1bf0101ab9b020dd8836c1bd3e ""
   "D:/Visual_Studio_Code_New/Latex (do not delete)/bibtex/bst/ieeetran/IEEEtran.bst" 1440622569 57748 7c8250ecf02814ce6ddc0cdbb63df1dd ""
-  "main.aux" 1797756344.88511 63573 2af073598a1841820b0a6367cc395ac6 "pdflatex"
+  "main.aux" 1797757808.47188 63809 b0ea6a28277dfe5a7aaa9b494266ac2f "pdflatex"
   (generated)
   "main.bbl"
   "main.blg"
   (rewritten before read)
-["pdflatex"] 1797756337.57229 "d:/Visual_Studio_Code_New/BTL/Project_Specialized_DACN/Docs/Latex/main.tex" "main.pdf" "main" 1797756346.73431 0
+["pdflatex"] 1797757802.33973 "d:/Visual_Studio_Code_New/BTL/Project_Specialized_DACN/Docs/Latex/main.tex" "main.pdf" "main" 1797757809.42374 0
   "C:/Users/asus/AppData/Local/MiKTeX/fonts/map/pdftex/pdftex.map" 1797664930.15807 89997 008b71c0c00a33f5fc03307b772025e5 ""
   "C:/Users/asus/AppData/Local/MiKTeX/fonts/tfm/public/rsfs/rsfs10.tfm" 1797664919.79854 688 37338d6ab346c2f1466b29e195316aa4 ""
   "C:/Users/asus/AppData/Local/MiKTeX/miktex/data/le/pdftex/pdflatex.fmt" 1778642066.37276 13334961 f7621fc9fcc57f4cc9f87954da3ed9d2 ""
@@ -246,7 +246,7 @@
   "D:/Visual_Studio_Code_New/Latex (do not delete)/tex/latex/xkeyval/xkeyval.sty" 1656236919 4937 4ce600ce9bd4ec84d0250eb6892fcf4f ""
   "LogoBK.png" 1797752329.88158 111831 243d0fbdc8e50c8e2734c22d4851fc1e ""
   "bkthesis.sty" 1797750419.61562 6297 48733d11d4228fef055ac9ea060dd78f ""
-  "chapters/appendix.tex" 1797756240.5738 8212 fcaffcb4233dd95f53ed635dd184df7e ""
+  "chapters/appendix.tex" 1797757794.32099 10096 a9c84806eb9a12236d66dffd71ae0f2d ""
   "chapters/c1_gioi_thieu.tex" 1797756155.6074 25520 c38c6ce45943aa255e3ddfd3645a672f ""
   "chapters/c2_co_so_ly_thuyet.tex" 1797756155.62448 38870 2141449b5661ca8ee9dbacee3d4416c3 ""
   "chapters/c3_nghien_cuu_lien_quan.tex" 1797756155.64017 31373 55dbb54e9c7a8029e325905092c5fe43 ""
@@ -256,7 +256,7 @@
   "chapters/c6b_ket_qua.tex" 1797756240.51028 65501 2fe82e2d32bbe60a41d6c4ca4dce33ea ""
   "chapters/c7_ke_hoach.tex" 1797756323.83722 11877 90b5028cdc8179da52c808c93387e75f ""
   "chapters/c8_ket_luan.tex" 1797756240.55818 20729 f952d74e81197c22ddf80e1aa82c6e59 ""
-  "chapters/frontmatter.tex" 1797756155.5828 20351 49d4404012d3915fa2101ccef4c1f488 ""
+  "chapters/frontmatter.tex" 1797757794.32099 20367 e0e8c947e25ac135628a3fd19a21e69f ""
   "d:/Visual_Studio_Code_New/BTL/Project_Specialized_DACN/Docs/Latex/main.tex" 1797756336.98277 3846 2a3bdf4b8347d8f4242306bb616d713b ""
   "figures/fig0_1_load_calibration_probe.png" 1797755443.72883 353949 86de95ff391a1718dbfc216106b8df99 ""
   "figures/fig0_2_rq6_uncached_overhead.png" 1797755437.58353 243454 18472b6b4502f3e2cab653bee169e720 ""
@@ -273,12 +273,12 @@
   "figures/fig5_2_partial_k_curve_and_weights.png" 1797755570.66355 463401 58619a6a42fc8780623f7e6010589f05 ""
   "figures/fig6_1_factorial_2x2_regimes.png" 1797755576.39354 298548 33e1c805ca5e25b75ce5a8df84c50342 ""
   "figures/fig6_2_factorial_2x2_stratified_heatmap.png" 1797755581.54699 288379 5e4e81f4efd9cbfe005c667d169dcfff ""
-  "main.aux" 1797756344.88511 63573 2af073598a1841820b0a6367cc395ac6 "pdflatex"
-  "main.bbl" 1797756252.78217 9966 86867a6168d05412196f018195a4dfc2 "bibtex main"
-  "main.lof" 1797756344.89862 4050 67ccb30dcd5e1c4c328b8996d8145060 "pdflatex"
-  "main.lot" 1797756344.89862 5519 e607b41f97be156e3f36f0e05980d89a "pdflatex"
-  "main.out" 1797756344.89411 24914 df6e6723c6711ab37864ac9b98913349 "pdflatex"
-  "main.toc" 1797756344.89761 16299 c13a20c116a83446fa1ffc27c654e362 "pdflatex"
+  "main.aux" 1797757808.47188 63809 b0ea6a28277dfe5a7aaa9b494266ac2f "pdflatex"
+  "main.bbl" 1797757802.26131 9966 86867a6168d05412196f018195a4dfc2 "bibtex main"
+  "main.lof" 1797757808.47977 4070 7ae3dd1a2663118fe791bc57e8abcb7f "pdflatex"
+  "main.lot" 1797757808.47977 5539 d9edbfb4fe46d5e5f84c775f50e1ab58 "pdflatex"
+  "main.out" 1797757808.47777 25272 c80352dcc830d1f02163a7c8a0cc31a4 "pdflatex"
+  "main.toc" 1797757808.47977 16420 bf47f65e9f3b7a7b6260f853bf3571af "pdflatex"
   (generated)
   "main.aux"
   "main.lof"

@@ -584,11 +584,6 @@ INPUT D:\Visual_Studio_Code_New\Latex (do not delete)\fonts\tfm\public\amsfonts\
 INPUT D:\Visual_Studio_Code_New\Latex (do not delete)\fonts\tfm\public\amsfonts\symbols\msbm10.tfm
 INPUT D:\Visual_Studio_Code_New\Latex (do not delete)\fonts\tfm\vntex\urwvn\utmb8v.tfm
 INPUT D:\Visual_Studio_Code_New\Latex (do not delete)\fonts\vf\adobe\times\ptmr8c.vf
-INPUT .\chapters\c2_co_so_ly_thuyet.tex
-INPUT .\chapters\c2_co_so_ly_thuyet.tex
-INPUT .\chapters\c2_co_so_ly_thuyet.tex
-INPUT .\chapters\c2_co_so_ly_thuyet.tex
-INPUT chapters\c2_co_so_ly_thuyet.tex
 INPUT D:\Visual_Studio_Code_New\Latex (do not delete)\fonts\vf\adobe\times\zptmcm7t.vf
 INPUT D:\Visual_Studio_Code_New\Latex (do not delete)\fonts\tfm\adobe\symbol\psyr.tfm
 INPUT D:\Visual_Studio_Code_New\Latex (do not delete)\fonts\tfm\adobe\times\ptmr8r.tfm
@@ -601,6 +596,11 @@ INPUT D:\Visual_Studio_Code_New\Latex (do not delete)\fonts\vf\adobe\times\zptmc
 INPUT D:\Visual_Studio_Code_New\Latex (do not delete)\fonts\tfm\adobe\times\psyro.tfm
 INPUT D:\Visual_Studio_Code_New\Latex (do not delete)\fonts\tfm\public\cm\cmmi10.tfm
 INPUT D:\Visual_Studio_Code_New\Latex (do not delete)\fonts\tfm\adobe\times\ptmri8r.tfm
+INPUT .\chapters\c2_co_so_ly_thuyet.tex
+INPUT .\chapters\c2_co_so_ly_thuyet.tex
+INPUT .\chapters\c2_co_so_ly_thuyet.tex
+INPUT .\chapters\c2_co_so_ly_thuyet.tex
+INPUT chapters\c2_co_so_ly_thuyet.tex
 INPUT D:\Visual_Studio_Code_New\Latex (do not delete)\fonts\tfm\vntex\urwvn\utmri8v.tfm
 INPUT .\chapters\c3_nghien_cuu_lien_quan.tex
 INPUT .\chapters\c3_nghien_cuu_lien_quan.tex
