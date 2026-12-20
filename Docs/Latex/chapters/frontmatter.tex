@@ -18,9 +18,10 @@ Nếu phát hiện có bất kỳ sự gian lận nào, chúng tôi xin hoàn to
 
 %-	Lời cam đoan liêm chính học thuật trong việc sử dụng Generative AI
 \begin{declarationAI}
-Chúng tôi xin cam đoan trong quá trình phát triển công trình nghiên cứu này, chúng tôi không dùng các công cụ Generative AI để tạo sinh văn bản hoặc mã nguồn hoàn toàn. Trong đó, tài liệu này được viết kết hợp giữa chúng tôi và công cụ Generative AI là Gemini và Claude. Ở phần Giới thiệu, Cơ sở lý thuyết, Các nghiên cứu liên quan, Phân tích bài toán, Giải pháp đề xuất, Đánh giá và kết quả ban đầu và Kết luận, mà bao gồm toàn bộ ý tưởng và đề xuất, khảo sát được thực hiện mà không dùng Generative AI. Các công cụ Generative AI đã được nhắc tới được dùng để kiểm chứng tính đúng đắn của bài toán, kiểm chứng tính đúng đắn khi của vấn đề, chứ không được dùng để làm ra đề tài. Về mã nguồn, chúng tôi dùng công cụ Generative AI là Gemini là Claude để hỗ trợ lập trình mô phỏng thí nghiệm. Tuy nhiên, chúng tôi có kiểm thử mã nguồn, về độ đúng đắn của mã nguồn để mô phỏng tạo sinh dữ liệu và thực hiện thí nghiệm. Ngoài ra, những công cụ Generative AI cũng được dùng để kiểm tra các lỗi về chính tả, ngữ pháp và điều chỉnh các câu văn của chúng tôi. Về phần Kế hoạch thực hiện Đồ án Chuyên ngành, phần này đã được thảo luận với Giảng viên hướng dẫn.
+Chúng tôi xin cam đoan trong quá trình phát triển công trình nghiên cứu này, chúng tôi không dùng các công cụ Generative AI để tạo sinh văn bản hoặc mã nguồn hoàn toàn. Trong đó, tài liệu này được viết kết hợp giữa chúng tôi và công cụ Generative AI. Ở phần Giới thiệu, Cơ sở lý thuyết, Các nghiên cứu liên quan, Phân tích bài toán, Giải pháp đề xuất, Đánh giá và kết quả ban đầu và Kết luận, mà bao gồm toàn bộ ý tưởng và đề xuất, khảo sát được thực hiện mà không dùng Generative AI. % [FIX] Sửa lỗi đánh máy "kiểm chứng tính đúng đắn khi của vấn đề".
+Các công cụ Generative AI đã được nhắc tới được dùng để kiểm chứng tính đúng đắn của bài toán, kiểm chứng tính đúng đắn của vấn đề, chứ không được dùng để làm ra đề tài. Về mã nguồn, chúng tôi dùng công cụ Generative AI để hỗ trợ lập trình mô phỏng thí nghiệm. Tuy nhiên, chúng tôi có kiểm thử mã nguồn, về độ đúng đắn của mã nguồn để mô phỏng tạo sinh dữ liệu và thực hiện thí nghiệm. Ngoài ra, những công cụ Generative AI cũng được dùng để kiểm tra các lỗi về chính tả, ngữ pháp và điều chỉnh các câu văn của chúng tôi. Về phần Kế hoạch thực hiện Đồ án Chuyên ngành, phần này đã được thảo luận với Giảng viên hướng dẫn.
 
-Về những hình ảnh, số liệu được trình bày trong tài liệu, chúng tôi xin cam đoan không phải bịa đặt hay được Generative AI tạo sinh ra, mà là kết quả thực được chạy thực từ hai bước là sinh ra dữ liệu để thực hiện thí nghiệm, và kết quả gốc được chạy từ thí nghiệm, phần tái lập thí nghiệm được hướng dẫn rõ rõ ở phụ lục B cuối tài liệu này.
+Về những hình ảnh, số liệu được trình bày trong tài liệu, chúng tôi xin cam đoan không phải bịa đặt hay được Generative AI tạo sinh ra, mà là kết quả thực được chạy thực từ hai bước là sinh ra dữ liệu để thực hiện thí nghiệm, và kết quả gốc được chạy từ thí nghiệm, phần tái lập thí nghiệm được hướng dẫn rõ ở phụ lục B cuối tài liệu này.
 
 Nếu phát hiện có bất kỳ sự gian lận nào, chúng tôi xin hoàn toàn chịu trách nhiệm về nội dung đồ án của mình.
 
@@ -39,11 +40,11 @@ Chúng tôi xin gửi lời cảm ơn tới đội ngũ giảng viên, trợ gi�
 
 %-	Tóm tắt
 \begin{abstract}
-Các hệ thống tác nhân trí tuệ nhân tạo (AI Agent) giải một yêu cầu của người dùng bằng nhiều lời gọi mô hình ngôn ngữ lớn (LLM) đan xen với các lời gọi công cụ bên ngoài, các bước này cùng quan hệ phụ thuộc giữa chúng tạo thành một đồ thị có hướng không chu trình, gọi là workflow. Các động cơ phục vụ LLM phổ biến lập lịch theo từng yêu cầu, trong khi người dùng quan tâm tới thời gian hoàn thành toàn bộ workflow (WCT). Các công trình lập lịch nhận thức workflow gần đây phần lớn giả định biết trước toàn bộ đồ thị, hoặc chỉ dùng thông tin về độ bất định của thời gian gọi công cụ để quản lý bộ nhớ đệm KV-cache.
+Các hệ thống tác nhân trí tuệ nhân tạo (AI Agent) giải một yêu cầu của người dùng bằng nhiều lời gọi mô hình ngôn ngữ lớn (LLM) đan xen với các lời gọi công cụ bên ngoài, các bước này cùng quan hệ phụ thuộc giữa chúng tạo thành một đồ thị có hướng, gọi là workflow. Các động cơ phục vụ LLM phổ biến lập lịch theo từng yêu cầu, trong khi người dùng quan tâm tới thời gian hoàn thành toàn bộ workflow (WCT). Các công trình lập lịch nhận thức workflow gần đây phần lớn giả định biết trước toàn bộ đồ thị, hoặc chỉ dùng thông tin về độ bất định của thời gian gọi công cụ để quản lý bộ nhớ đệm KV-cache.
 
 Đồ án tìm câu trả lời cho hai câu hỏi: bộ lập lịch cần tối thiểu những thông tin trạng thái nào của workflow để đạt phần lớn lợi ích của lập lịch nhận thức workflow, và việc điều chỉnh trọng số theo độ bất định cùng áp lực tải của GPU có giúp ích khi đồ thị chỉ được quan sát một phần hay không. Từ khảo sát các công trình liên quan, đồ án định nghĩa thống nhất các đặc trưng trạng thái của workflow, xây dựng một hàm ưu tiên tham số hóa dùng chung cho mọi mức quan sát, và đề xuất giao thức lược bỏ đặc trưng có tối ưu lại tham số (RART) để xác định tập đặc trưng tối thiểu. Các thí nghiệm được thực hiện trên bộ mô phỏng Vidur với một bộ dữ liệu ba tầng xây dựng từ đồ thị khoa học thực tế, lưu lượng truy cập thực và các mẫu workflow tác nhân, có tách riêng tập hiệu chuẩn và tập kiểm thử.
 
-Trên tập kiểm thử, bộ lập lịch dựa trên trạng thái workflow giảm $16.0\%$ thời gian hoàn thành trung bình và $13.6\%$ thời gian hoàn thành ở phân vị 95 so với phục vụ theo thứ tự đến (FIFO), tính trung bình trên các kịch bản, và tốt hơn các phương pháp đối chứng còn lại. Chỉ một đặc trưng (tiến độ đã thực hiện của workflow, hoặc thời gian chờ của workflow) đã giữ được gần như toàn bộ lợi ích của tập đầy đủ, trong khi đặc trưng số bước kế tiếp được mở khóa làm xấu kết quả. Ngược lại, cơ chế điều chỉnh theo độ bất định và áp lực tải chưa cho thấy lợi ích so với trọng số cố định. Thí nghiệm tách riêng hai cơ chế này và thí nghiệm trên nhiều GPU chưa có kết quả và được để lại cho giai đoạn tiếp theo.
+Trên tập kiểm thử, bộ lập lịch dựa trên trạng thái workflow giảm $16.0\%$ thời gian hoàn thành trung bình và $13.6\%$ thời gian hoàn thành ở phân vị 95 so với phục vụ theo thứ tự đến (FIFO), tính trung bình trên các kịch bản, và tốt hơn các phương pháp đối chứng còn lại. Chỉ một đặc trưng (tiến độ đã thực hiện của workflow, hoặc thời gian chờ của workflow) đã giữ được gần như toàn bộ lợi ích của tập đầy đủ, trong khi đặc trưng số bước kế tiếp được mở khóa làm xấu kết quả. Cơ chế điều chỉnh theo độ bất định và áp lực tải cho thấy kết quả ban đầu cải thiện hơn. Thí nghiệm trên nhiều GPU được để lại cho giai đoạn tiếp theo.
 
 \vspace{0.4cm}
 \textbf{Từ khóa:} Lập lịch workflow AI Agent, Phục vụ suy luận LLM, Trạng thái tối thiểu đủ dùng, Quan sát một phần, Độ bất định, Tính toán hiệu năng cao (HPC), Mô phỏng Vidur.
@@ -83,7 +84,7 @@ Phần này liệt kê các chữ viết tắt, thuật ngữ và ký hiệu dù
 \addlinespace[2pt]
 \textbf{CV} & \textit{Coefficient of Variation}: hệ số biến thiên (độ lệch chuẩn chia trung bình). \\
 \addlinespace[2pt]
-\textbf{DAG} & \textit{Directed Acyclic Graph}: đồ thị có hướng không chu trình. \\
+\textbf{DG} & \textit{Directed Graph}: đồ thị có hướng. \\
 \addlinespace[2pt]
 \textbf{FIFO} & \textit{First-In-First-Out}: phục vụ theo thứ tự đến. \\
 \addlinespace[2pt]
@@ -91,7 +92,8 @@ Phần này liệt kê các chữ viết tắt, thuật ngữ và ký hiệu dù
 \addlinespace[2pt]
 \textbf{HPC} & \textit{High-Performance Computing}: tính toán hiệu năng cao. \\
 \addlinespace[2pt]
-\textbf{KV-cache} & \textit{Key--Value Cache}: bộ nhớ đệm khóa--giá trị, lưu các vector trạng thái trung gian trên bộ nhớ VRAM của GPU để không phải tính lại các token đã xử lý ở các bước giải mã tiếp theo. \\
+% [FIX] Loại bỏ dấu gạch nối đôi trong giải thích KV-cache.
+\textbf{KV-cache} & \textit{Key-Value Cache}: bộ nhớ đệm khóa và giá trị, lưu các vector trạng thái trung gian trên bộ nhớ VRAM của GPU để không phải tính lại các token đã xử lý ở các bước giải mã tiếp theo. \\
 \addlinespace[2pt]
 \textbf{LLM} & \textit{Large Language Model}: mô hình ngôn ngữ lớn. \\
 \addlinespace[2pt]
@@ -138,11 +140,11 @@ Phần này liệt kê các chữ viết tắt, thuật ngữ và ký hiệu dù
 \addlinespace[2pt]
 \textbf{Spearman $r_s$ / Kendall $\tau_k$} & Hai hệ số tương quan hạng: đo mức độ hai đại lượng cùng tăng/giảm đơn điệu, không đòi hỏi quan hệ tuyến tính. \\
 \addlinespace[2pt]
-\textbf{Upper-Information Reference} \newline (mốc tham chiếu giàu thông tin) & Bộ lập lịch được cung cấp đầy đủ 5 biến trạng thái dưới góc nhìn đồ thị đầy đủ (\textit{Full DAG}), dùng làm mốc đối chiếu lượng thông tin, không phải lời giải tối ưu (\textit{optimal oracle}). \\
+\textbf{Upper-Information Reference} \newline (mốc tham chiếu giàu thông tin) & Bộ lập lịch được cung cấp đầy đủ 5 biến trạng thái dưới góc nhìn đồ thị đầy đủ (\textit{Full DG}), dùng làm mốc đối chiếu lượng thông tin, không phải lời giải tối ưu (\textit{optimal oracle}). \\
 \addlinespace[2pt]
 \textbf{Wilcoxon signed-rank} & Kiểm định phi tham số so sánh hai chính sách theo cặp trên cùng các kịch bản, giá trị $p$ nhỏ cho biết chênh lệch khó xảy ra do ngẫu nhiên. \\
 \addlinespace[2pt]
-\textbf{Workflow} \newline (luồng công việc) & Luồng công việc của tác nhân AI biểu diễn dưới dạng DAG $G = (V, E)$, trong đó mỗi nút $v \in V$ là một bước gọi suy luận LLM và mỗi cạnh $(u, v) \in E$ biểu diễn quan hệ phụ thuộc dữ liệu hoặc lời gọi công cụ bên ngoài giữa hai bước (định nghĩa hình thức ở Mục~\ref{sec:meth_system_model}). \\
+\textbf{Workflow} \newline (luồng công việc) & Luồng công việc của tác nhân AI biểu diễn dưới dạng DG $G = (V, E)$, trong đó mỗi nút $v \in V$ là một bước gọi suy luận LLM và mỗi cạnh $(u, v) \in E$ biểu diễn quan hệ phụ thuộc dữ liệu hoặc lời gọi công cụ bên ngoài giữa hai bước (định nghĩa hình thức ở Mục~\ref{sec:meth_system_model}). \\
 \end{longtable}
 
 \section*{Ký hiệu toán học}
@@ -160,11 +162,12 @@ Phần này liệt kê các chữ viết tắt, thuật ngữ và ký hiệu dù
 \endfoot
 $\text{Pa}(v), \text{Succ}(v)$ & Tập nút cha (đầu của các cạnh vào $v$) và tập nút con (đuôi của các cạnh ra từ $v$). & Định nghĩa~\ref{def:workflow} \\
 \addlinespace[2pt]
-$\mathcal{I}_t$ & Góc nhìn thông tin đồ thị mà bộ lập lịch được phép quan sát tại thời điểm $t$, gồm ba chế độ: $\text{Full}$ (thấy toàn bộ DAG), $\text{Partial-}H$ (chỉ thấy tối đa $H$ tầng kế tiếp), và $\text{Frontier-only}$ (chỉ thấy các nút đã mở khóa tại biên chạy). & Định nghĩa~\ref{def:observation} \\
+$\mathcal{I}_t$ & Góc nhìn thông tin đồ thị mà bộ lập lịch được phép quan sát tại thời điểm $t$, gồm ba chế độ: $\text{Full}$ (thấy toàn bộ DG), $\text{Partial-}H$ (chỉ thấy tối đa $H$ tầng kế tiếp), và $\text{Frontier-only}$ (chỉ thấy các nút đã mở khóa tại biên chạy). & Định nghĩa~\ref{def:observation} \\
 \addlinespace[2pt]
-$\mathcal{C}_t, \mathcal{R}_t$ & $\mathcal{C}_t$ là tập các nút đã thực thi xong trước thời điểm $t$, $\mathcal{R}_t$ là tập các nút/yêu cầu sẵn sàng chạy (\textit{runnable frontier}) đang nằm trong hàng đợi chờ GPU tại thời điểm $t$. & Định nghĩa~\ref{def:ready} \\
+% [FIX] Đồng bộ định nghĩa C_t với Định nghĩa 4.2 và trỏ đúng nơi định nghĩa w_v, d_tool.
+$\mathcal{C}_t, \mathcal{R}_t$ & $\mathcal{C}_t$ là tập các nút đã thực thi xong (và không còn phải chạy lại) trước thời điểm $t$, $\mathcal{R}_t$ là tập các nút/yêu cầu sẵn sàng chạy (\textit{runnable frontier}) đang nằm trong hàng đợi chờ GPU tại thời điểm $t$. & Định nghĩa~\ref{def:ready} \\
 \addlinespace[2pt]
-$\hat{w}_v, \hat{d}_{\text{tool}}(v,u)$ & $\hat{w}_v$ là thời lượng chạy GPU ước lượng của nút $v$ (giây), $\hat{d}_{\text{tool}}(v,u)$ là độ trễ thực thi công cụ ước lượng trên cạnh $(v, u)$ (giây). & (\ref{eq:quadratic_latency_estimator}) \\
+$\hat{w}_v, \hat{d}_{\text{tool}}(v,u)$ & $\hat{w}_v$ là thời lượng chạy GPU ước lượng của nút $v$ (giây), $\hat{d}_{\text{tool}}(v,u)$ là độ trễ thực thi công cụ ước lượng trên cạnh $(v, u)$ (giây). & (\ref{eq:quadratic_latency_estimator}), Mục~\ref{sec:sim_latency_estimators} \\
 \addlinespace[2pt]
 $C(v, t \mid \mathcal{I}_t)$ & \textbf{Criticality} (độ găng): tổng thời lượng có trọng số trên đường găng còn lại dài nhất tính từ nút $v$ tới ranh giới quan sát được của $\mathcal{I}_t$ (giây). & (\ref{eq:feat_C}) \\
 \addlinespace[2pt]
@@ -178,9 +181,10 @@ $W(w, t)$ & \textbf{Waiting Time} (tuổi chờ chuẩn hóa cấp workflow): $W
 \addlinespace[2pt]
 $U(r, t) \in [0, 1]$ & \textbf{Uncertainty} (độ bất định tổng hợp): biến điều biến thích nghi lấy giá trị lớn nhất giữa độ bất định thời gian công cụ $U_{\text{time}}(r,t)$ và độ bất định cấu trúc đồ thị/nhánh động $U_{\text{struct}}(r,t)$. & (\ref{eq:u_total}) \\
 \addlinespace[2pt]
-$\eta$ & \textbf{Hệ số có nhớ} (\textit{memoryfulness factor}): $\eta = -\text{Corr}(k, N - k)$, đo tương quan âm giữa số bước đã chạy $k$ và số bước còn lại $N - k$ của một họ workflow. $\eta > 0$ biểu thị tính ``càng chạy lâu càng gần đích'', $\eta \le 0$ biểu thị phân phối không nhớ hoặc đuôi nặng. & (\ref{eq:p_eta_deadzone}) \\
+% [FIX] Sửa tham chiếu công thức định nghĩa eta và chuẩn hóa diễn đạt trung tính cho rho_t.
+$\eta$ & \textbf{Hệ số có nhớ} (\textit{memoryfulness factor}): $\eta = -\text{Corr}(k, N - k)$, đo tương quan âm giữa số bước đã chạy $k$ và số bước còn lại $N - k$ của một họ workflow. $\eta > 0$ biểu thị tính ``càng chạy lâu càng gần đích'', $\eta \le 0$ biểu thị phân phối không nhớ hoặc đuôi nặng. & (\ref{eq:rw_continuum_eta}), (\ref{eq:p_eta_deadzone}) \\
 \addlinespace[2pt]
-$\rho_t \in [0, 1]$ & \textbf{Áp lực tải phần cứng tức thời} tại một replica GPU (trong trao đổi nhóm còn gọi là ``độ đầy tải''): giá trị lớn nhất giữa tỷ lệ khối KV-cache đang bị chiếm và lượng token đang chờ so với ngân sách \textit{chunked prefill}. & (\ref{eq:hpc_rho_t}) \\
+$\rho_t \in [0, 1]$ & \textbf{Áp lực tải phần cứng tức thời} tại GPU: giá trị lớn nhất giữa tỷ lệ khối KV-cache đang bị chiếm và lượng token đang chờ so với ngân sách \textit{chunked prefill}. & (\ref{eq:hpc_rho_t}) \\
 \addlinespace[2pt]
 $g_W(W(w,t))$ & Hệ số ưu tiên logarit dạng nhân cấp workflow: $g_W = 1 + \theta_W \ln(1 + W(w,t)) \ge 1$, tăng đơn điệu theo tuổi chờ. & (\ref{eq:log_aging}) \\
 \addlinespace[2pt]

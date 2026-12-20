@@ -5,7 +5,8 @@
 \chapter{Hằng số hệ thống}
 \label{app:schema_constants}
 
-Các hằng số dưới đây được dùng thống nhất khi sinh dữ liệu và chạy mô phỏng; chúng đã được nêu rải rác ở Chương \ref{chap:methodology} và Chương \ref{chap:evaluation}, và được tập hợp lại ở đây để tiện tra cứu. Bảng \ref{tab:system_constants} chia chúng thành hai loại. Loại thứ nhất là giới hạn lấy từ dữ liệu hoặc từ cấu hình của bộ mô phỏng, như độ dài ngữ cảnh hay trần kích thước mẻ. Loại thứ hai là các hằng số do nhóm tự chọn, như $\kappa_{\text{ref}}$, $\epsilon_0$, khoảng an toàn khi đảo chiều $P$ và các ngưỡng số mẫu; đây là lựa chọn heuristic, chưa có cơ sở lý thuyết.
+% [FIX] Loại bỏ dấu chấm phẩy trong văn xuôi Phụ lục A.
+Các hằng số dưới đây được dùng thống nhất khi sinh dữ liệu và chạy mô phỏng. Chúng đã được nêu rải rác ở Chương \ref{chap:methodology} và Chương \ref{chap:evaluation}, và được tập hợp lại ở đây để tiện tra cứu. Bảng \ref{tab:system_constants} chia chúng thành hai loại. Loại thứ nhất là giới hạn lấy từ dữ liệu hoặc từ cấu hình của bộ mô phỏng, như độ dài ngữ cảnh hay trần kích thước mẻ. Loại thứ hai là các hằng số do nhóm tự chọn, như $\kappa_{\text{ref}}$, $\epsilon_0$, khoảng an toàn khi đảo chiều $P$ và các ngưỡng số mẫu. Đây là lựa chọn heuristic, chưa có cơ sở lý thuyết.
 
 {\footnotesize
 \begin{longtable}{P{3.8cm} P{2.3cm} P{8.6cm}}
@@ -28,7 +29,7 @@ Trần thời gian công cụ & $60.0$\,s & Giá trị lớn nhất của một 
 Số khúc tiền nạp tham chiếu ($\kappa_{\text{ref}}$) & $4$ & Lượng token chờ được so với $\kappa_{\text{ref}}$ khúc tiền nạp đầy khi tính $\rho_t$ (do nhóm chọn). \\
 Sàn của khóa dương ($\epsilon_0$) & $0.05$ & Giá trị nhỏ nhất của điểm lõi $\Phi_+$, bảo đảm ưu tiên luôn làm điểm tăng (do nhóm chọn). \\
 Khoảng an toàn khi đảo chiều $P$ & $-0.05$ & Chỉ đảo chiều ưu tiên của $P$ khi $\hat{\eta}_{\text{emp}}$ nhỏ hơn giá trị này, để tránh đảo chiều vì nhiễu (do nhóm chọn). \\
-Số mẫu tối thiểu để đảo chiều $P$ và để dùng thống kê riêng của một loại công cụ & $30$ mẫu & Dưới ngưỡng này, $P$ không đảo chiều và thời gian công cụ dùng thống kê gộp; theo ngưỡng khởi động lạnh của SAGA. \\
+Số mẫu tối thiểu để đảo chiều $P$ và để dùng thống kê riêng của một loại công cụ & $30$ mẫu & Dưới ngưỡng này, $P$ không đảo chiều và thời gian công cụ dùng thống kê gộp, theo ngưỡng khởi động lạnh của SAGA. \\
 Số mẫu tối thiểu khi chỉ thấy các bước đang chờ & $5$ mẫu & Nếu có ít hơn 5 workflow đã kết thúc đủ dài để thống kê, đặt $U_{\text{struct}} = 1.0$, tránh ước lượng từ quá ít dữ liệu (do nhóm chọn). \\
 Trần kích thước mẻ & $16$ yêu cầu & Số yêu cầu tối đa trong một mẻ của bộ ghép mẻ Sarathi-Serve, nhằm giữ độ trễ giữa hai token liên tiếp ở mức thấp. \\
 Hệ số nhân tải & $14.0\times$ & Hệ số nhân tốc độ đến để bù cho việc ghép mẻ trên một A100 (chọn trên tập hiệu chuẩn). \\
@@ -40,7 +41,8 @@ Bốn hệ số của hàm ước lượng thời gian GPU $(c_0, c_1, c_2, c_3)
 \chapter{Quy trình thiết lập môi trường và lệnh tái lập}
 \label{app:reproducibility_cli}
 
-Phụ lục này trình bày trình tự lệnh để tái lập bộ dữ liệu và các bước thực nghiệm trên máy Ubuntu, chạy tại thư mục gốc của dự án. Các bản vá từ kiểm toán tĩnh mã nguồn ở mức ưu tiên cao đã được tích hợp vào mã hiện tại của kho lưu trữ. Các bản vá này gồm đồng bộ sự kiện công cụ theo từng cạnh cho nút nối theo điều kiện VÀ, dùng thuộc tính công khai của Vidur để đọc độ trễ lập lịch và thời gian thực thi của yêu cầu, tách luồng ngẫu nhiên của nhiễu ước lượng và cắt tỉa nút. Trên máy chủ Ubuntu, cần đồng bộ nhánh mã nguồn mới nhất trước khi thực thi.
+% [FIX] Đồng bộ thuật ngữ nút nối AND với Chương 4 và bổ sung lệnh tái lập đầy đủ cho tổ hợp k=2,3 và Bước 4.1.
+Phụ lục này trình bày trình tự lệnh để tái lập bộ dữ liệu và các bước thực nghiệm trên máy Ubuntu, chạy tại thư mục gốc của dự án. Các bản vá từ kiểm toán tĩnh mã nguồn ở mức ưu tiên cao đã được tích hợp vào mã hiện tại của kho lưu trữ. Các bản vá này gồm đồng bộ sự kiện công cụ theo từng cạnh cho nút nối theo điều kiện \texttt{AND}, dùng thuộc tính công khai của Vidur để đọc độ trễ lập lịch và thời gian thực thi của yêu cầu, tách luồng ngẫu nhiên của nhiễu ước lượng và cắt tỉa nút. Trên máy chủ Ubuntu, cần đồng bộ nhánh mã nguồn mới nhất trước khi thực thi.
 
 \section{Thiết lập môi trường dữ liệu và sinh bộ dữ liệu chuẩn hóa}
 \begin{lstlisting}
@@ -70,21 +72,22 @@ pip install -e Simulator/vidur --no-deps
 # 2. Stage 1 (MANDATORY): 100.00% bit-exact equivalence gate, load probe & RQ6 microbenchmark
 python Simulator/run_vidur_experiments.py --stage equivalence --workers 14
 
-# 3. Stage 2 (Full DAG): Baselines, Phase A characterization, RART ablation & Layer-1 swap tests
+# 3. Stage 2 (Full DG): Baselines, Phase A characterization, RART ablation (k=1..5) & Layer-1 swap tests
 python Simulator/run_vidur_experiments.py --stage step1 --workers 14 --rart-trials 40
 python Simulator/run_vidur_experiments.py --stage step1_5 --workers 14
 python Simulator/run_vidur_experiments.py --stage step2 --workers 14 --rart-trials 40
+python Simulator/run_vidur_experiments.py --stage step2 --supplement-k23 --workers 14 --rart-trials 40
+python Simulator/run_vidur_experiments.py --stage step2 --reeval-supplement-test --workers 14
+python Simulator/run_vidur_experiments.py --stage step2 --merge-supplement
 
-# 4. Stage 2-3 (Partial Observability): 6-regime stress test & fresh Adaptive RART ablation
+# 4. Stage 2-3 (Partial Observability): 6-regime stress test, Adaptive RART (k=1..5) & Step 4.1 2x2 factorial
 python Simulator/run_vidur_experiments.py --stage step3 --workers 14 --rart-trials 40
 python Simulator/run_vidur_experiments.py --stage step4 --workers 14 --rart-trials 40
-
-# 5. Ongoing expansion stages: 2x2 factorial on S_4*, Multi-GPU HPC sweep, k={2,3} & Layer-2 MLP
-python Simulator/run_vidur_experiments.py --stage step4_1 --features C P R W --workers 14 --rart-trials 60
-python Simulator/run_vidur_experiments.py --stage step4_5 --workers 14
-python Simulator/run_vidur_experiments.py --stage extensions --workers 14 --rart-trials 40
-python Simulator/run_vidur_experiments.py --stage step2 --supplement-k23 --workers 14 --rart-trials 40
 python Simulator/run_vidur_experiments.py --stage step4 --supplement-k23 --workers 14 --rart-trials 40
+python Simulator/run_vidur_experiments.py --stage step4 --reeval-supplement-test --workers 14
+python Simulator/run_vidur_experiments.py --stage step4 --merge-supplement
+python Simulator/run_vidur_experiments.py --stage step4_1 --features C P R W --workers 14 --rart-trials 40
+
 deactivate
 \end{lstlisting}
 

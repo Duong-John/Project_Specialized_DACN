@@ -20,7 +20,8 @@ Khi ghi nhận hạn chế của một công trình, nhóm phân biệt ba trư�
 \section{Các hướng tiếp cận}
 \label{sec:rw_genealogy}
 
-Theo mục tiêu và bối cảnh, các công trình chia thành bốn nhóm: lập lịch đồ thị kinh điển, quản lý KV-Cache KV-cache cho tác nhân, lập lịch workflow tác nhân, và lập lịch không dùng thông tin cấu trúc. Bảng \ref{tab:c3_per_paper} tóm tắt từng công trình theo các tiêu chí ở mục trước, để người đọc có cái nhìn chung trước khi đi vào từng nhóm.
+% [FIX] Chuẩn hóa cách viết KV-cache.
+Theo mục tiêu và bối cảnh, các công trình chia thành bốn nhóm: lập lịch đồ thị kinh điển, quản lý KV-cache cho tác nhân, lập lịch workflow tác nhân, và lập lịch không dùng thông tin cấu trúc. Bảng \ref{tab:c3_per_paper} tóm tắt từng công trình theo các tiêu chí ở mục trước, để người đọc có cái nhìn chung trước khi đi vào từng nhóm.
 
 {\renewcommand{\arraystretch}{1.2}
 \footnotesize
@@ -45,7 +46,8 @@ CPM \cite{kelley1959cpm} & Lập kế hoạch và lập lịch dự án công ng
 \addlinespace[2pt]
 HEFT \cite{topcuoglu2002heft} & Lập lịch DG trên bộ xử lý dị chủng. & DG tĩnh, biết đầy đủ trước khi chạy. & Đồ thị ứng dụng thật (khử Gauss, FFT, động lực học phân tử) và bộ sinh đồ thị ngẫu nhiên. & Thứ hạng hướng lên, thời điểm kết thúc sớm nhất. & Một DG ngoại tuyến, không có hàng đợi trực tuyến hay độ trễ công cụ. \\
 \addlinespace[2pt]
-KVFlow \cite{pan2025kvflow} & Giữ và nạp trước KV-cache giữa các bước tác nhân. & Đồ thị bước tác nhân AND/OR, biết trước. & Chuỗi tuần tự 10 tác nhân. & Khoảng cách bước đến lần chạy kế tiếp, trạng thái KV-cache. & Không xếp hạng hàng đợi theo WCT, không mô hình hóa $T_{\text{tool}}$. \\
+% [FIX] Bổ sung bộ đánh giá PEER Financial QA cho KVFlow theo bài báo gốc.
+KVFlow \cite{pan2025kvflow} & Giữ và nạp trước KV-cache giữa các bước tác nhân. & Đồ thị bước tác nhân AND/OR, biết trước. & Chuỗi tuần tự 10 tác nhân, PEER Financial QA và các cấu trúc phân nhánh. & Khoảng cách bước đến lần chạy kế tiếp, trạng thái KV-cache. & Không xếp hạng hàng đợi theo WCT, không mô hình hóa $T_{\text{tool}}$. \\
 \addlinespace[2pt]
 Continuum \cite{li2027continuum} & Giữ KV-cache với TTL trong chuỗi tác nhân. & Chuỗi ReAct tuần tự, số bước chưa biết trước. & Vết SWE-Bench, BFCL V4, OpenHands. & Phân phối $T_{\text{tool}}$, hệ số $\eta$. & Chỉ xét chuỗi tuần tự, độ bất định chỉ dùng cho KV-cache. \\
 \addlinespace[2pt]
@@ -59,7 +61,8 @@ SAGA \cite{guo2026saga} & Lập lịch cấp phiên trên cụm nhiều nút. & 
 \addlinespace[2pt]
 TOPAS \cite{ni2026topas} & Lưu trú tiền tố và thứ tự nhận yêu cầu trên một GPU. & DG mẫu tĩnh, có vòng ReAct trong mỗi bước. & MetaGPT (hai biến thể) và ba DG tổng hợp. & Đường dịch vụ còn lại, bộ đếm mở khóa, hệ số ưu tiên logarit. & DG tĩnh, không đưa thời gian chờ công cụ vào thời lượng. \\
 \addlinespace[2pt]
-Autellix \cite{luo2025autellix} & Lập lịch chương trình tác nhân không biết trước thông tin. & Chương trình dạng DG, không dùng cấu trúc đồ thị. & Dùng làm phương pháp đối chứng của đồ án. & Dịch vụ đã nhận ở cấp chương trình. & Không dùng cấu trúc đồ thị ngay cả khi quan sát được. \\
+% [FIX] Bổ sung đúng các bộ dữ liệu đánh giá của Autellix (ShareGPT, BFCL, LATS, Mixed) theo bài báo gốc.
+Autellix \cite{luo2025autellix} & Lập lịch chương trình tác nhân không biết trước thông tin. & Chương trình dạng DG, không dùng cấu trúc đồ thị. & ShareGPT, BFCL, LATS và tải hỗn hợp (dùng làm phương pháp đối chứng của đồ án). & Dịch vụ đã nhận ở cấp chương trình. & Không dùng cấu trúc đồ thị ngay cả khi quan sát được. \\
 \addlinespace[2pt]
 \end{longtable}
 }
@@ -91,13 +94,14 @@ Năm công trình năm 2026 trực tiếp lập lịch cho workflow tác nhân. 
 
 Helium \cite{wadlom2026helium} biên dịch workflow thành một kế hoạch truy vấn tĩnh, rồi ưu tiên các bước theo độ sâu của chúng trong đồ thị, có dẫn CPM. Độ sâu ở đây là số bước, không tính thời lượng của từng bước, nên một bước rất dài và một bước rất ngắn được coi như nhau. Chính Helium, ở Mục 9 của bài, thừa nhận phương pháp gặp khó khăn với rẽ nhánh động và thời gian công cụ bất định. Đề tài dùng lại năm mẫu workflow mà Helium cung cấp.
 
-FATE \cite{huang2026fate} giải bài toán phân bổ các bước của một đồ thị tĩnh lên nhiều mô hình LLM bằng quy hoạch ràng buộc, trong đó bộ lập lịch chỉ nhìn trước $H$ tầng kể từ các bước đang chờ. Hai kết quả của FATE có ích cho đề tài. Thứ nhất, nhìn trước một hoặc hai tầng ($H \in \{1, 2\}$) đã cho kết quả gần với nhìn trước bốn tầng. Thứ hai, bỏ phần thông tin về KV-Cache chỉ làm kết quả thay đổi $+1.41\%$. Kết quả thứ nhất là căn cứ để đề tài thử hai giá trị $H$ nhỏ. Tuy vậy, FATE dùng các đồ thị mẫu cố định và không xét thời gian công cụ hay rẽ nhánh động.
+% [FIX] Làm rõ ý nghĩa +1.41% của FATE và chuẩn hóa KV-cache trong Mục 3.2.3.
+FATE \cite{huang2026fate} giải bài toán phân bổ các bước của một đồ thị tĩnh lên nhiều mô hình LLM bằng quy hoạch ràng buộc, trong đó bộ lập lịch chỉ nhìn trước $H$ tầng kể từ các bước đang chờ. Hai kết quả của FATE có ích cho đề tài. Thứ nhất, nhìn trước một hoặc hai tầng ($H \in \{1, 2\}$) đã cho kết quả gần với nhìn trước bốn tầng. Thứ hai, bỏ phần thông tin về KV-cache chỉ làm độ dài lịch tăng thêm $1.41\%$. Kết quả thứ nhất là căn cứ để đề tài thử hai giá trị $H$ nhỏ. Tuy vậy, FATE dùng các đồ thị mẫu cố định và không xét thời gian công cụ hay rẽ nhánh động.
 
 HexAGenT \cite{peng2026hexagent} là công trình duy nhất trong nhóm giả định đồ thị lộ dần trong lúc chạy. Công trình chạy trên kiến trúc tách hai pha xử lý của LLM ra các GPU khác nhau, và ưu tiên các lời gọi theo nguy cơ workflow không kịp mốc hoàn thành cam kết, chính sách ưu tiên theo thời gian dư nhỏ nhất (\textit{Least Laxity First}) chỉ được dùng làm phương pháp đối chứng trong bài. HexAGenT không tính tới thời gian công cụ và không có biến bất định, nên đây là những điểm chưa được khảo sát. Cách mô hình hóa đồ thị lộ dần của HexAGenT là cơ sở cho mức thông tin thấp nhất trong đề tài, nhưng đề tài không phụ thuộc vào kiến trúc tách pha.
 
-SAGA \cite{guo2026saga} lập lịch theo phiên làm việc trên cụm nhiều máy, kết hợp gắn phiên với máy, chuyển việc giữa các máy, quản lý KV-Cache và chia tài nguyên công bằng theo khối lượng còn lại. SAGA không kiểm tra đặc trưng nào là cần thiết, nên câu hỏi này vẫn còn mở chứ không có nghĩa là mọi đặc trưng đều cần. Đề tài kế thừa từ SAGA cách chuẩn hóa đặc trưng có chặn và ngưỡng khởi động lạnh $K = 30$.
+SAGA \cite{guo2026saga} lập lịch theo phiên làm việc trên cụm nhiều máy, kết hợp gắn phiên với máy, chuyển việc giữa các máy, quản lý KV-cache và chia tài nguyên công bằng theo khối lượng còn lại. SAGA không kiểm tra đặc trưng nào là cần thiết, nên câu hỏi này vẫn còn mở chứ không có nghĩa là mọi đặc trưng đều cần. Đề tài kế thừa từ SAGA cách chuẩn hóa đặc trưng có chặn và ngưỡng khởi động lạnh $K = 30$.
 
-TOPAS \cite{ni2026topas} cùng lúc quyết định giữ KV-Cache nào và nhận yêu cầu nào vào GPU. Công trình định nghĩa ba đại lượng mà đề tài dùng lại: đường dịch vụ còn lại dài nhất, số bước sẽ được mở khóa ngay khi một bước xong (có phân biệt trường hợp tách nhánh và hội tụ), và hệ số ưu tiên tăng theo logarit thời gian chờ. TOPAS giả định đồ thị mẫu cố định và không tính thời gian chờ công cụ vào thời lượng, việc tìm tập đặc trưng tối thiểu cũng không nằm trong phạm vi của công trình.
+TOPAS \cite{ni2026topas} cùng lúc quyết định giữ KV-cache nào và nhận yêu cầu nào vào GPU. Công trình định nghĩa ba đại lượng mà đề tài dùng lại: đường dịch vụ còn lại dài nhất, số bước sẽ được mở khóa ngay khi một bước xong (có phân biệt trường hợp tách nhánh và hội tụ), và hệ số ưu tiên tăng theo logarit thời gian chờ. TOPAS giả định đồ thị mẫu cố định và không tính thời gian chờ công cụ vào thời lượng, việc tìm tập đặc trưng tối thiểu cũng không nằm trong phạm vi của công trình.
 
 \subsection{Phương pháp không biết trước thông tin cấu trúc}
 
@@ -106,7 +110,8 @@ TOPAS \cite{ni2026topas} cùng lúc quyết định giữ KV-Cache nào và nh�
 \section{Tổng hợp tám đặc trưng trạng thái}
 \label{sec:rw_eight_features}
 
-Đọc chung các công trình trên, nhóm nhận thấy thông tin mà chúng dùng để ra quyết định có thể quy về tám loại đặc trưng của một yêu cầu đang chờ. Đó là: yêu cầu đã sẵn sàng chạy hay chưa (\textit{Readiness}), độ găng $C$, tức yêu cầu nằm trên đường dài cỡ nào, số bước được mở khóa khi yêu cầu xong $D$, tiến độ của workflow $P$, khối lượng còn lại của workflow $R$, thời gian workflow đã chờ $W$, độ bất định $U$, và trạng thái KV-Cache. Bảng \ref{tab:discrete_analogy} cho biết mỗi công trình dùng từng loại đặc trưng tới mức nào.
+% [FIX] Chuẩn hóa KV-cache ở đoạn tổng hợp tám đặc trưng và Điểm 4.
+Đọc chung các công trình trên, nhóm nhận thấy thông tin mà chúng dùng để ra quyết định có thể quy về tám loại đặc trưng của một yêu cầu đang chờ. Đó là: yêu cầu đã sẵn sàng chạy hay chưa (\textit{Readiness}), độ găng $C$, tức yêu cầu nằm trên đường dài cỡ nào, số bước được mở khóa khi yêu cầu xong $D$, tiến độ của workflow $P$, khối lượng còn lại của workflow $R$, thời gian workflow đã chờ $W$, độ bất định $U$, và trạng thái KV-cache. Bảng \ref{tab:discrete_analogy} cho biết mỗi công trình dùng từng loại đặc trưng tới mức nào.
 
 \begin{table}[H]
 \centering
@@ -145,7 +150,7 @@ Khi so sánh từng cặp công trình, nhóm còn thấy bốn chỗ mà cùng 
 
 \paragraph{Điểm 3: Thời gian chờ $W$.} Trong FATE \cite{huang2026fate}, đại lượng "chờ" là thời gian chờ thiết bị rảnh và được dùng để phạt, chứ không nhằm chống bỏ đói. TOPAS \cite{ni2026topas} và HexAGenT \cite{peng2026hexagent} đo thời gian đã trôi qua tính từ một mốc của tác vụ hoặc workflow, và TOPAS nhân hệ số này vào điểm ưu tiên theo hàm logarit. Đây là các lựa chọn thiết kế của từng công trình, chưa được chứng minh là tốt nhất, nên đề tài thử lại bằng cách thay đổi định nghĩa của $W$.
 
-\paragraph{Điểm 4: Độ bất định $U$.} SAGA \cite{guo2026saga} và Continuum \cite{li2027continuum} đều đo mức biến động của thời gian công cụ hoặc xác suất rẽ nhánh, nhưng chỉ dùng thông tin này để quyết định giữ hay xóa KV-Cache. Khi xếp hàng, cả hai vẫn dùng quy tắc không tính tới độ bất định.
+\paragraph{Điểm 4: Độ bất định $U$.} SAGA \cite{guo2026saga} và Continuum \cite{li2027continuum} đều đo mức biến động của thời gian công cụ hoặc xác suất rẽ nhánh, nhưng chỉ dùng thông tin này để quyết định giữ hay xóa KV-cache. Khi xếp hàng, cả hai vẫn dùng quy tắc không tính tới độ bất định.
 
 \section{Khoảng trống nghiên cứu}
 \label{sec:rw_research_gap}
@@ -161,7 +166,8 @@ Từ các phân tích trên, Bảng \ref{tab:research_gap} tổng hợp phần m
 \toprule
 \textbf{Công trình} & \textbf{Đã giải quyết} & \textbf{Còn bỏ ngỏ} & \textbf{Đồ án kế thừa / mở rộng} \\
 \midrule
-CPM \cite{kelley1959cpm}, HEFT \cite{topcuoglu2002heft} & Đường găng, upward rank, bộ sinh đồ thị tham số. & Một DG tĩnh, lập lịch ngoại tuyến, không có hàng đợi trực tuyến nhiều workflow, ưu tiên hay độ trễ công cụ. & Kế thừa upward rank, SLR, bộ sinh tham số, áp dụng trên phần đồ thị quan sát được. \\
+% [FIX] Giải thích rõ các ký hiệu viết tắt trong Bảng khoảng trống nghiên cứu và chuẩn hóa KV-cache.
+CPM \cite{kelley1959cpm}, HEFT \cite{topcuoglu2002heft} & Đường găng, upward rank, bộ sinh đồ thị tham số. & Một DG tĩnh, lập lịch ngoại tuyến, không có hàng đợi trực tuyến nhiều workflow, tăng ưu tiên theo thời gian chờ hay độ trễ công cụ. & Kế thừa upward rank, SLR, bộ sinh tham số, áp dụng trên phần đồ thị quan sát được. \\
 \addlinespace[3pt]
 KVFlow \cite{pan2025kvflow} & Đồ thị bước AND/OR, quản lý tiền tố KV-cache. & Không xếp hạng hàng đợi theo WCT, không mô hình hóa $T_{\text{tool}}$. & Kế thừa ngữ nghĩa hội tụ AND/OR. \\
 \addlinespace[3pt]
@@ -169,9 +175,9 @@ Continuum \cite{li2027continuum} & TTL cho KV-cache từ phân phối thực ngh
 \addlinespace[3pt]
 Helium \cite{wadlom2026helium} & Kế hoạch truy vấn DG tĩnh, ưu tiên theo độ sâu. & DG tĩnh, độ sâu không trọng số, hạn chế với nhánh động và $T_{\text{tool}}$ (§9). & Kế thừa 5 mẫu workflow tác nhân. \\
 \addlinespace[3pt]
-FATE \cite{huang2026fate} & CP-SAT trên biên sẵn sàng với tầm nhìn $H$ tầng. & DG mẫu cố định, không xét $T_{\text{tool}}$ đuôi nặng hay nhánh động. & Kế thừa tầm nhìn $H \in \{1, 2\}$, phép thử nhiễu $\times 0.5$/$\times 2.0$, trung bình hình học. \\
+FATE \cite{huang2026fate} & Quy hoạch ràng buộc CP-SAT trên biên sẵn sàng với tầm nhìn $H$ tầng. & DG mẫu cố định, không xét $T_{\text{tool}}$ đuôi nặng hay nhánh động. & Kế thừa tầm nhìn $H \in \{1, 2\}$, phép thử nhiễu nhân $\times 0.5$ và $\times 2.0$, trung bình hình học. \\
 \addlinespace[3pt]
-HexAGenT \cite{peng2026hexagent} & Đồ thị lộ dần và biên chạy trên kiến trúc tách P/D. & Không mô hình hóa $T_{\text{tool}}$, không có biến bất định. & Kế thừa mô hình biên chạy lộ dần, không phụ thuộc kiến trúc P/D. \\
+HexAGenT \cite{peng2026hexagent} & Đồ thị lộ dần và biên chạy trên kiến trúc tách pha tiền nạp và giải mã. & Không mô hình hóa $T_{\text{tool}}$, không có biến bất định. & Kế thừa mô hình biên chạy lộ dần, không phụ thuộc kiến trúc tách pha. \\
 \addlinespace[3pt]
 SAGA \cite{guo2026saga} & Lập lịch cấp phiên nhiều nút, chia sẻ công bằng theo $\text{work}_{\text{remain}}$. & Chưa kiểm tra tập đặc trưng nào là cần thiết. & Kế thừa chuẩn hóa có chặn và ngưỡng khởi động lạnh $K = 30$. \\
 \addlinespace[3pt]
@@ -182,6 +188,6 @@ Autellix \cite{luo2025autellix} & Lập lịch không biết trước theo dịc
 \end{tabularx}
 \end{table}
 
-Đọc theo cột "còn bỏ ngỏ", các khoảng trống tập trung ở ba chỗ. Chỗ thứ nhất là thời gian chờ công cụ: Helium, FATE, HexAGenT, KVFlow và TOPAS không đưa nó vào quyết định hay thời lượng, còn Continuum chỉ dùng nó để giữ bộ nhớ. Chỗ thứ hai là độ bất định, vốn chỉ được SAGA và Continuum dùng cho KV-Cache. Chỗ thứ ba là câu hỏi đặc trưng nào thật sự cần, chưa được SAGA hay TOPAS xét. Phần lớn các khoảng trống này đến từ phạm vi của từng công trình hoặc từ những điều chưa được khảo sát, chỉ một ít do chính công trình thừa nhận. Vì vậy không thể kết luận rằng các cách tiếp cận trước đây kém hiệu quả, chỉ có thể nói rằng chúng chưa trả lời các câu hỏi mà đề tài đặt ra.
+Đọc theo cột "còn bỏ ngỏ", các khoảng trống tập trung ở ba chỗ. Chỗ thứ nhất là thời gian chờ công cụ: Helium, FATE, HexAGenT, KVFlow và TOPAS không đưa nó vào quyết định hay thời lượng, còn Continuum chỉ dùng nó để giữ bộ nhớ. Chỗ thứ hai là độ bất định, vốn chỉ được SAGA và Continuum dùng cho KV-cache. Chỗ thứ ba là câu hỏi đặc trưng nào thật sự cần, chưa được SAGA hay TOPAS xét. Phần lớn các khoảng trống này đến từ phạm vi của từng công trình hoặc từ những điều chưa được khảo sát, chỉ một ít do chính công trình thừa nhận. Vì vậy không thể kết luận rằng các cách tiếp cận trước đây kém hiệu quả, chỉ có thể nói rằng chúng chưa trả lời các câu hỏi mà đề tài đặt ra.
 
 Tóm lại, trong phạm vi 9 công trình đã khảo sát, chưa có công trình nào làm được đồng thời hai việc. Việc thứ nhất là đưa độ bất định, cả về cấu trúc nhánh lẫn về thời gian công cụ, cùng với áp lực tải của GPU vào chính hàm ưu tiên của hàng đợi, trên các workflow nhiều nhánh mà bộ lập lịch chỉ biết một phần. Việc thứ hai là kiểm tra có kiểm soát xem tập đặc trưng nhỏ nhất đủ dùng là gì ở từng mức thông tin. Kết luận này chỉ giới hạn trong 9 công trình đã chọn, không khẳng định rằng chưa có nghiên cứu nào khác làm được. Chương \ref{chap:problem} phát biểu chính xác bài toán, và Chương \ref{chap:methodology} xây dựng giải pháp để kiểm chứng hai việc trên.

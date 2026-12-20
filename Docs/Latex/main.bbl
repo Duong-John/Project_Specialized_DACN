@@ -202,8 +202,9 @@ J.~Cho, H.~Choi, G.~Heo, and J.~Park, ``{LLMServingSim 2.0}: A unified
   \emph{arXiv preprint arXiv:2602.23036}, 2026.
 
 \bibitem{bambhaniya2024genz}
-A.~Bambhaniya, R.~Raj, G.~Jeong, S.~Kundu, S.~Srinivasan, S.~Midkiff, and
-  T.~Krishna, ``Demystifying platform requirements for diverse {LLM} inference
-  use cases,'' \emph{arXiv preprint arXiv:2406.01698}, 2024.
+A.~R. Bambhaniya, R.~Raj, G.~Jeong, S.~Kundu, S.~Srinivasan, S.~Subramanian,
+  M.~Elavazhagan, M.~Kumar, and T.~Krishna, ``Demystifying {AI} platform design
+  for distributed inference of next-generation {LLM} models,'' \emph{arXiv
+  preprint arXiv:2406.01698v3}, 2024.
 
 \end{thebibliography}

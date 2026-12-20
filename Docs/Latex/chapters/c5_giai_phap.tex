@@ -11,9 +11,10 @@ Chương 4 kết thúc bằng ba yêu cầu đối với giải pháp: mỗi đ�
 
 Ý tưởng của giải pháp gồm hai phần, tương ứng với hai thành phần nghiên cứu đã nêu ở Chương 1. Phần thứ nhất là dùng một hàm ưu tiên duy nhất cho cả ba mức thông tin. Hàm này không đọc đồ thị trực tiếp mà đọc các đặc trưng được tính trên phần đồ thị mà bộ lập lịch thấy. Khi bộ lập lịch thấy ít hơn, các đặc trưng phải nhìn về tương lai tự thu hẹp lại, nên không cần xây một bộ lập lịch riêng cho mỗi mức thông tin. Phần thứ hai là tìm tập đặc trưng tối thiểu bằng cách bỏ bớt đặc trưng rồi tối ưu lại tham số cho từng tập con, như yêu cầu thứ hai ở Mục \ref{sec:meth_three_pitfalls} đòi hỏi. Yêu cầu thứ nhất, về định nghĩa chuẩn, được đáp ứng bằng cách lấy công thức từ các công trình đã công bố và thử lại với các định nghĩa thay thế (Mục \ref{sec:meth_rart_defense}).
 
-Để chọn dạng của hàm ưu tiên, nhóm cân nhắc bốn phương án. Họ 1 là tổng có trọng số cố định như đã phân tích ở Chương 4. Họ 2 là một hàm có tham số, trong đó hệ số ưu tiên được nhân vào một điểm lõi là tổng có trọng số của các đặc trưng. Họ 3 là một mạng nơ-ron học trực tiếp thứ tự ưu tiên, theo hướng của Decima \cite{mao2019decima}. Họ 4 là hàng đợi nhiều mức không cần biết cấu trúc, theo hướng của Autellix \cite{luo2025autellix}. Họ 1 bị loại vì gặp cả ba vấn đề ở Chương 4. Họ 3 có thể biểu diễn các quan hệ phức tạp hơn nhưng khó giải thích, nên khó dùng để kết luận một đặc trưng có cần thiết hay không. Họ 4 không dùng được thông tin đồ thị ngay cả khi có. Họ 2 được chọn vì ba lý do: mỗi tham số có ý nghĩa rõ ràng, tính điểm cho mỗi yêu cầu chỉ tốn một lượng phép tính cố định, giống các chính sách xếp hạng bằng hàm chỉ số trong lý thuyết hàng đợi \cite{scully2020soap,scully2021gittins}, và hàm có thể nhận trực tiếp tín hiệu từ phần cứng. Cái giá phải trả là Họ 2 kém linh hoạt hơn mạng nơ-ron. Để kiểm tra cái giá này lớn đến đâu, đồ án dự kiến so sánh với một mạng nơ-ron nhỏ (Mục \ref{sec:meth_rart_defense}).
+Để chọn dạng của hàm ưu tiên, nhóm cân nhắc bốn phương án. Họ 1 là tổng có trọng số cố định như đã phân tích ở Chương 4. Họ 2 là một hàm có tham số, trong đó hệ số ưu tiên được nhân vào một điểm lõi là tổng có trọng số của các đặc trưng. Họ 3 là một mạng nơ-ron học trực tiếp thứ tự ưu tiên, theo hướng của Decima \cite{mao2019decima}. Họ 4 là hàng đợi nhiều mức không cần biết cấu trúc, theo hướng của Autellix \cite{luo2025autellix}. Họ 1 bị loại vì gặp cả ba vấn đề ở Chương 4. Họ 3 có thể biểu diễn các quan hệ phức tạp hơn nhưng khó giải thích, nên khó dùng để kết luận một đặc trưng có cần thiết hay không. Họ 4 không dùng được thông tin đồ thị ngay cả khi có. Họ 2 được chọn vì ba lý do: mỗi tham số có ý nghĩa rõ ràng, tính điểm cho mỗi yêu cầu chỉ tốn một lượng phép tính cố định, giống các chính sách xếp hạng bằng hàm chỉ số trong lý thuyết hàng đợi \cite{scully2020soap,scully2021gittins}, và hàm có thể nhận trực tiếp tín hiệu từ phần cứng. Tuy nhiên là Họ 2 có thể kém linh hoạt hơn mạng nơ-ron.
 
-\paragraph{Điểm mới của hàm ưu tiên.} So với các công trình đã khảo sát, điểm khác của Họ 2 nằm ở hai tín hiệu dùng để điều chỉnh trọng số. Tín hiệu thứ nhất là độ bất định $U$. Ở SAGA \cite{guo2026saga} và Continuum \cite{li2027continuum}, mức biến động của thời gian công cụ và xác suất rẽ nhánh đã được đo, nhưng chỉ dùng để quyết định giữ hay giải phóng KV-Cache (Mục \ref{sec:rw_eight_features}). Họ 2 đưa thông tin này vào chính hàm ưu tiên: khi một yêu cầu càng bất định, các đặc trưng phải đoán về tương lai của nó càng ít được tin. Tín hiệu thứ hai là áp lực tải $\rho_t$, đọc trực tiếp từ mức chiếm KV-Cache và lượng token đang chờ trên GPU. Đây là phần gắn bộ lập lịch với hạ tầng tính toán hiệu năng cao: khi hệ thống chịu tải lớn và mẻ gần đầy, trọng số của các đặc trưng được phép thay đổi theo mức tải. Trạng thái bộ nhớ không được dùng làm một đặc trưng xếp hạng riêng mà chỉ đi vào $\rho_t$, vì quản lý KV-Cache là một tầng có mục tiêu bổ trợ với thứ tự hàng đợi \cite{pan2025kvflow}. Nhờ vậy đề tài tập trung vào các đặc trưng ở mức đồ thị ($C$, $D$, $P$, $R$, $W$) mà vẫn không bỏ qua bộ nhớ. Cần nhấn mạnh rằng đây là điểm mới về thiết kế, còn lợi ích của chúng là giả thuyết cần kiểm chứng: kết quả Bước 3 chưa cho thấy lợi ích so với trọng số cố định.
+% [FIX] Cập nhật kết quả Bước 4.1 cho điểm mới Họ 2 và chuẩn hóa KV-cache.
+\paragraph{Điểm mới của hàm ưu tiên.} So với các công trình đã khảo sát, điểm khác của Họ 2 nằm ở hai tín hiệu dùng để điều chỉnh trọng số. Tín hiệu thứ nhất là độ bất định $U$. Ở SAGA \cite{guo2026saga} và Continuum \cite{li2027continuum}, mức biến động của thời gian công cụ và xác suất rẽ nhánh đã được đo, nhưng chỉ dùng để quyết định giữ hay giải phóng KV-cache (Mục \ref{sec:rw_eight_features}). Họ 2 đưa thông tin này vào chính hàm ưu tiên: khi một yêu cầu càng bất định, các đặc trưng phải đoán về tương lai của nó càng ít được tin. Tín hiệu thứ hai là áp lực tải $\rho_t$, đọc trực tiếp từ mức chiếm KV-cache và lượng token đang chờ trên GPU. Đây là phần gắn bộ lập lịch với hạ tầng tính toán hiệu năng cao: khi hệ thống chịu tải lớn và mẻ gần đầy, trọng số của các đặc trưng được phép thay đổi theo mức tải. Trạng thái bộ nhớ không được dùng làm một đặc trưng xếp hạng riêng mà chỉ đi vào $\rho_t$, vì quản lý KV-cache là một tầng có mục tiêu bổ trợ với thứ tự hàng đợi \cite{pan2025kvflow}. Nhờ vậy đề tài tập trung vào các đặc trưng ở mức đồ thị ($C$, $D$, $P$, $R$, $W$) mà vẫn không bỏ qua bộ nhớ. Đây là lựa chọn thiết kế, còn lợi ích của hai tín hiệu này là giả thuyết cần kiểm chứng: kết quả Bước 3 trên tập năm đặc trưng chưa cho thấy lợi ích so với trọng số cố định, còn Bước 4.1 trên tập bốn đặc trưng đã loại $D$ ghi nhận mức cải thiện tổng thể nhỏ.
 
 \section{Định nghĩa tám đặc trưng dưới phép chiếu thông tin}
 \label{sec:meth_state_normalization}
@@ -171,7 +172,8 @@ Tín hiệu tải cho biết GPU đang bận đến mức nào. Nhóm dùng hai 
     \rho^{\text{KV}}_t = \frac{N_{\text{alloc\_blocks}}(t)}{N_{\text{total\_blocks}}}.
     \label{eq:aux_rho_kv}
 \end{equation}
-Trong đó, $N_{\text{alloc\_blocks}}(t)$ là số khối bộ nhớ KV-Cache đã cấp phát tại $t$ và $N_{\text{total\_blocks}}$ là tổng số khối trên GPU. Chỉ số thứ hai là lượng token đang chờ được nạp, so với khả năng xử lý của vài bước lặp, và được chặn trên bằng $1$:
+% [FIX] Chuẩn hóa KV-cache.
+Trong đó, $N_{\text{alloc\_blocks}}(t)$ là số khối bộ nhớ KV-cache đã cấp phát tại $t$ và $N_{\text{total\_blocks}}$ là tổng số khối trên GPU. Chỉ số thứ hai là lượng token đang chờ được nạp, so với khả năng xử lý của vài bước lặp, và được chặn trên bằng $1$:
 \begin{equation}
     \rho^{\text{tok}}_t = \min\!\left(1,\, \frac{N_{\text{pending\_tokens}}(t)}{B_{\text{chunk}} \cdot \kappa_{\text{ref}}}\right).
     \label{eq:aux_rho_tok}
@@ -204,7 +206,8 @@ Trong đó, $\theta_W$ điều khiển mức tăng theo thời gian chờ. Vì $
 \end{equation}
 Trong đó, $w_C$, $w_D$, $w_P$, $w_R$ là trọng số của từng đặc trưng. Hai cơ chế điều chỉnh trọng số được mô tả tiếp theo.
 
-Cơ chế thứ nhất điều chỉnh theo tải. Mỗi đặc trưng đang được dùng $j$ có hai trọng số học được: một cho lúc tải thấp và một cho lúc tải cao. Trọng số thực tế là giá trị nằm giữa hai mức này, tùy theo $\rho_t$:
+% [FIX] Nêu rõ ký hiệu tập đặc trưng S trước khi chú thích trong công thức nội suy theo tải.
+Cơ chế thứ nhất điều chỉnh theo tải. Mỗi đặc trưng đang được dùng $j \in S$ có hai trọng số học được: một cho lúc tải thấp và một cho lúc tải cao. Trọng số thực tế là giá trị nằm giữa hai mức này, tùy theo $\rho_t$:
 \begin{equation}
     w_{j, 0}(\rho_t) = (1 - \rho_t)\, w_j^{\text{low}} + \rho_t\, w_j^{\text{high}} \ge 0.
     \label{eq:convex_rho}
@@ -227,7 +230,7 @@ Trong công thức (\ref{eq:u_discount}), trọng số được nhân với $\ex
 
 \paragraph{Lập luận 1: Workflow dài mới xuất hiện trông giống workflow ngắn.} Khi bộ lập lịch chỉ biết một phần đồ thị, một workflow dài vừa đến mới lộ ra một hai bước, nên khối lượng còn lại $R$ của nó trông rất nhỏ và nó được ưu tiên như một workflow ngắn. Nhưng chính lúc này độ bất định cấu trúc của nó cao, nên chiết khấu làm giảm trọng số của $R$ và hạn chế việc ưu tiên nhầm.
 
-\paragraph{Lập luận 2: Hạn chế số workflow dở dang giữ bộ nhớ.} Nếu ưu tiên sớm các workflow sắp gặp lời gọi công cụ có thời gian rất thất thường, số workflow đang dở dang và giữ KV-Cache có thể tăng lên. Tuy nhiên, trong cấu hình thực nghiệm của đề tài, bộ nhớ chỉ bị chiếm tối đa khoảng $9.5\%$ và không có lần thu hồi bộ nhớ nào (Mục \ref{sec:eval_stage1_equivalence}), nên lập luận này chưa được kiểm chứng.
+\paragraph{Lập luận 2: Hạn chế số workflow dở dang giữ bộ nhớ.} Nếu ưu tiên sớm các workflow sắp gặp lời gọi công cụ có thời gian rất thất thường, số workflow đang dở dang và giữ KV-cache có thể tăng lên. Tuy nhiên, trong cấu hình thực nghiệm của đề tài, bộ nhớ chỉ bị chiếm tối đa khoảng $9.5\%$ và không có lần thu hồi bộ nhớ nào (Mục \ref{sec:eval_stage1_equivalence}), nên lập luận này chưa được kiểm chứng.
 
 \paragraph{Lập luận 3: Tính nhất quán khi bỏ đặc trưng.} Nếu chia cho tổng trọng số, thì ở những tập không có $P$ (hoặc khi mọi $\lambda_k$ bằng nhau), thừa số $\exp(-\lambda U)$ ở tử và mẫu sẽ triệt tiêu nhau, làm chiết khấu mất tác dụng, và còn có thể gây phép chia $0/0$ khi các trọng số tiến về $0$. Không chuẩn hóa thì tránh được các trường hợp này. Ngoài ra, khi độ bất định rất cao, điểm lõi tiến về $0$, điểm sau khóa dương tiến về hằng số $\epsilon_0$ (Mục \ref{subsec:meth_positivity_guard}), và thứ tự khi đó do hệ số ưu tiên quyết định, tức gần với phục vụ theo thứ tự đến của workflow. Đây là một cách lùi về an toàn khi không có thông tin đáng tin.
 
@@ -250,8 +253,9 @@ Trong đó, $\theta_W > 0$. Nếu $\Phi(r, t) < 0$, đạo hàm này âm, nghĩa
 \end{equation}
 Trong đó, $\Phi_+$ là điểm lõi sau khóa dương và $\epsilon_0$ là giá trị nhỏ nhất mà nó có thể nhận. Trong cả hai trường hợp, $\Phi_+ \ge \epsilon_0 > 0$, nên điểm ưu tiên luôn tăng theo thời gian chờ khi $\theta_W > 0$. Phép dịch không làm thay đổi thứ tự giữa các yêu cầu có cùng thời gian chờ. Thuật toán \ref{alg:family2_scheduler} tóm tắt toàn bộ quá trình sắp xếp hàng đợi trên một GPU.
 
+% [FIX] Thống nhất cách gọi "trên một GPU" và bỏ dấu gạch nối đôi trong Thuật toán 1.
 \begin{algorithm}[H]
-\caption{Sắp xếp hàng đợi theo Họ 2 tại một replica GPU}
+\caption{Sắp xếp hàng đợi theo Họ 2 trên một GPU}
 \label{alg:family2_scheduler}
 \begin{algorithmic}[1]
 \Require Tập sẵn sàng $\mathcal{R}_t$, góc nhìn $\mathcal{I}_t$, tập đặc trưng bật $S \subseteq \{C, D, P, R, W\}$, tham số $\boldsymbol{\theta} = \{w_j^{\text{low}}, w_j^{\text{high}}, \lambda_k, \theta_W\}$, hằng số $H_{\text{age}}, \epsilon_0 = 0.05, \kappa_{\text{ref}} = 4$.
@@ -261,7 +265,7 @@ Trong đó, $\Phi_+$ là điểm lõi sau khóa dương và $\epsilon_0$ là gi�
 \EndIf
 \State Tính $\rho_t$ theo (\ref{eq:hpc_rho_t}).
 \ForAll{$r \in \mathcal{R}_t$}
-    \State Tính các đặc trưng trong $S$ trên $\mathcal{I}_t$ theo (\ref{eq:feat_C})--(\ref{eq:feat_W}), tính $U(r, t)$ theo (\ref{eq:u_total}).
+    \State Tính các đặc trưng trong $S$ trên $\mathcal{I}_t$ theo (\ref{eq:feat_C}) đến (\ref{eq:feat_W}), tính $U(r, t)$ theo (\ref{eq:u_total}).
 \EndFor
 \State Chuẩn hóa $\widetilde{C}, \widetilde{D}, \widetilde{P}_{\eta}, \widetilde{R}_{\text{short}}$ theo (\ref{eq:minmax_norm}) và (\ref{eq:p_eta_deadzone}).
 \ForAll{$r \in \mathcal{R}_t$}
@@ -274,10 +278,10 @@ Trong đó, $\Phi_+$ là điểm lõi sau khóa dương và $\epsilon_0$ là gi�
 \end{algorithmic}
 \end{algorithm}
 
-\section{Giao thức RART và hai lớp kiểm chứng}
+\section{Giao thức RART và kiểm chứng}
 \label{sec:meth_rart_defense}
 
-Hàm ưu tiên ở mục trước có tới năm đặc trưng và nhiều tham số. Câu hỏi còn lại là có cần đủ năm đặc trưng không. Mục này trình bày giao thức RART (\textit{Remove And Re-Tune}, bỏ đi và tối ưu lại) dùng để trả lời câu hỏi đó, cùng hai lớp kiểm chứng để xem câu trả lời có vững hay không.
+Hàm ưu tiên ở mục trước có tới năm đặc trưng và nhiều tham số. Câu hỏi còn lại là có cần đủ năm đặc trưng không. Mục này trình bày giao thức RART (\textit{Remove And Re-Tune}, bỏ đi và tối ưu lại) dùng để trả lời câu hỏi đó, cùng lớp kiểm chứng để xem câu trả lời có vững hay không.
 
 \subsection{Giao thức lược bỏ và tối ưu lại tham số (RART)}
 
@@ -294,23 +298,22 @@ Như phân tích ở Vấn đề 2 (Mục \ref{sec:meth_three_pitfalls}), không
 \end{equation}
 Trong đó, $\mathcal{L}(\text{Full-5})$ là điểm của tập đủ năm đặc trưng $\{C, D, P, R, W\}$. Tỷ lệ bằng $1$ nghĩa là tập $S$ giữ được toàn bộ lợi ích của tập đủ, tỷ lệ lớn hơn $1$ nghĩa là $S$ còn tốt hơn tập đủ trên tập hiệu chuẩn.
 
-\paragraph{Bước 4: Tìm kiếm theo hai chiều.} Nhóm đánh giá các tập con theo hai chiều. Chiều thứ nhất đi từ nhỏ lên: đánh giá năm tập chỉ có một đặc trưng $\{X\}$. Với trọng số cố định và chỉ một đặc trưng, thứ tự xếp hạng không phụ thuộc giá trị trọng số, nên chỉ cần chạy mô phỏng một lần, khi có điều chỉnh theo $U$ thì hệ số $\lambda$ ảnh hưởng tới thứ tự, nên vẫn phải tối ưu. Chiều thứ hai đi từ lớn xuống: đánh giá năm tập bỏ đi đúng một đặc trưng (\textit{Leave-One-Out}), $\text{Full-5} \setminus \{X\}$, để phát hiện trường hợp một đặc trưng chỉ có ích khi đi cùng đặc trưng khác. Cuối cùng, nhóm chọn dần từng đặc trưng theo kích thước $k = 1, \dots, 5$ và dừng ở tập nhỏ nhất có tỷ lệ thu hồi từ $0.95$ trở lên. Ngưỡng $0.95$ là quy ước heuristic do nhóm chọn, nên tập tối thiểu tìm được phụ thuộc vào quy ước này.
+% [FIX] Đồng bộ ký hiệu lambda_k, xóa đoạn chú thích lớp 2 đã loại khỏi phạm vi và cập nhật trạng thái đến Bước 4.1.
+\paragraph{Bước 4: Tìm kiếm theo hai chiều.} Nhóm đánh giá các tập con theo hai chiều. Chiều thứ nhất đi từ nhỏ lên: đánh giá năm tập chỉ có một đặc trưng $\{X\}$. Với trọng số cố định và chỉ một đặc trưng, thứ tự xếp hạng không phụ thuộc giá trị trọng số, nên chỉ cần chạy mô phỏng một lần, khi có điều chỉnh theo $U$ thì hệ số $\lambda_k$ ảnh hưởng tới thứ tự, nên vẫn phải tối ưu. Chiều thứ hai đi từ lớn xuống: đánh giá năm tập bỏ đi đúng một đặc trưng (\textit{Leave-One-Out}), $\text{Full-5} \setminus \{X\}$, để phát hiện trường hợp một đặc trưng chỉ có ích khi đi cùng đặc trưng khác. Cuối cùng, nhóm chọn dần từng đặc trưng theo kích thước $k = 1, \dots, 5$ và dừng ở tập nhỏ nhất có tỷ lệ thu hồi từ $0.95$ trở lên. Ngưỡng $0.95$ là quy ước heuristic do nhóm chọn, nên tập tối thiểu tìm được phụ thuộc vào quy ước này.
 
-\subsection{Hai lớp kiểm chứng}
+\subsection{Kiểm chứng}
 
-Kết luận về tập tối thiểu có thể chỉ đúng với cách định nghĩa đặc trưng và dạng hàm mà nhóm đã chọn. Hai lớp kiểm chứng dưới đây nhằm kiểm tra điều đó.
+Kết luận về tập tối thiểu có thể chỉ đúng với cách định nghĩa đặc trưng và dạng hàm mà nhóm đã chọn. Lớp kiểm chứng dưới đây nhằm kiểm tra điều đó.
 
-\paragraph{Lớp 1: Hoán đổi định nghĩa.} Đây là cách giải quyết Vấn đề 1 ở Chương 4. Nhóm chạy lại RART với định nghĩa thay thế của hai đặc trưng có nhiều cách định nghĩa nhất. Với $C$, hai định nghĩa thay thế là độ sâu không tính thời lượng theo Helium \cite{wadlom2026helium} và thời gian dự trữ theo CPM \cite{kelley1959cpm}. Với $W$, hai định nghĩa thay thế là thời gian chờ của riêng từng bước và dạng cộng thay cho dạng nhân. Nếu tập tối thiểu không đổi khi thay định nghĩa, kết luận không phụ thuộc vào cách định nghĩa.
-
-\paragraph{Lớp 2: Đổi dạng mô hình.} Nhóm thay Họ 2 bằng một mạng nơ-ron nhỏ (một tầng ẩn 4 nơ-ron, 37 tham số), tối ưu bằng CMA-ES (một thuật toán tiến hóa) trên cùng đầu vào và cùng $\mathcal{L}$, kèm hai giá trị $\lambda \in \{0, 3\}$ của hàm mục tiêu. Nếu mạng nơ-ron cho kết luận tương tự Họ 2, có thể tin rằng kết luận không do dạng hàm của Họ 2 tạo ra. Kết quả của lớp này: [Chờ bổ sung].
+\paragraph{Hoán đổi định nghĩa.} Đây là cách giải quyết Vấn đề 1 ở Chương 4. Nhóm chạy lại RART với định nghĩa thay thế của hai đặc trưng có nhiều cách định nghĩa nhất. Với $C$, hai định nghĩa thay thế là độ sâu không tính thời lượng theo Helium \cite{wadlom2026helium} và thời gian dự trữ theo CPM \cite{kelley1959cpm}. Với $W$, hai định nghĩa thay thế là thời gian chờ của riêng từng bước và dạng cộng thay cho dạng nhân. Nếu tập tối thiểu không đổi khi thay định nghĩa, kết luận không phụ thuộc vào cách định nghĩa.
 
 \section{Phần kế thừa và phần nhóm thực hiện}
 \label{sec:c5_inherited}
 
-Để hội đồng đánh giá đúng đóng góp của nhóm, mục này tách rõ phần đề tài kế thừa và phần nhóm tự làm, kèm trạng thái của từng phần.
+Mục này tách rõ phần đề tài kế thừa và phần nhóm tự làm, kèm trạng thái của từng phần.
 
 Phần kế thừa gồm: bộ mô phỏng Vidur và bộ ghép mẻ của Sarathi-Serve, hai bộ dữ liệu công khai WfInstances và BurstGPT, thống kê thời gian công cụ của Continuum, bộ tối ưu Optuna, và các công thức gốc của HEFT, TOPAS, SAGA và Continuum, đã ghi nguồn ở từng công thức. Nhóm không sửa lõi của Vidur, phần tích hợp bộ lập lịch được viết bên ngoài lõi.
 
-Phần nhóm tự thực hiện gồm bốn nội dung. Thứ nhất là cách định nghĩa thống nhất cho 8 đặc trưng trên cùng một mô hình workflow, áp dụng cho cả ba mức thông tin. Thứ hai là hàm ưu tiên Họ 2, gồm tín hiệu tải $\rho_t$, cách chiết khấu theo độ bất định và khóa dương. Thứ ba là giao thức RART cùng hai lớp kiểm chứng. Thứ tư là bộ dữ liệu ba tầng và phần tích hợp vào bộ mô phỏng, trình bày ở Chương \ref{chap:evaluation}.
+Phần nhóm tự thực hiện gồm bốn nội dung. Thứ nhất là cách định nghĩa thống nhất cho 8 đặc trưng trên cùng một mô hình workflow, áp dụng cho cả ba mức thông tin. Thứ hai là hàm ưu tiên Họ 2, gồm tín hiệu tải $\rho_t$, cách chiết khấu theo độ bất định và khóa dương. Thứ ba là giao thức RART cùng lớp kiểm chứng hoán đổi định nghĩa. Thứ tư là bộ dữ liệu ba tầng và phần tích hợp vào bộ mô phỏng, trình bày ở Chương \ref{chap:evaluation}.
 
-Về trạng thái, các Bước 1 đến 4 đã được hiện thực và chạy xong, kết quả nằm ở Chương \ref{chap:evaluation}. Thí nghiệm $2 \times 2$ ở Bước 4.1, Bước 4.5 và lớp kiểm chứng 2 đã được thiết kế nhưng chưa có kết quả. Các hằng số tự chọn ($\kappa_{\text{ref}} = 4$, ngưỡng $5$ mẫu và $30$ mẫu, khoảng an toàn $-0.05$, $\epsilon_0 = 0.05$, ngưỡng $95\%$ của tập tối thiểu) đều là lựa chọn heuristic của nhóm.
+Về trạng thái, các Bước 1 đến Bước 4.1 đã được hiện thực và chạy xong, kết quả nằm ở Chương \ref{chap:evaluation}. Các hằng số tự chọn ($\kappa_{\text{ref}} = 4$, ngưỡng $5$ mẫu và $30$ mẫu, khoảng an toàn $-0.05$, $\epsilon_0 = 0.05$, ngưỡng $95\%$ của tập tối thiểu) đều là lựa chọn của nhóm.

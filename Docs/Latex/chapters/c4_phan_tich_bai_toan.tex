@@ -101,7 +101,8 @@ Từ ba vấn đề trên có ba yêu cầu đối với giải pháp. Thứ nh�
 \section{Giả định của mô hình}
 \label{sec:c4_assumptions}
 
-Mọi kết luận của đề tài chỉ đúng trong phạm vi các giả định sau. Về môi trường, kết quả đến từ bộ mô phỏng Vidur \cite{agrawal2024vidur} với một GPU A100 80GB và mô hình \texttt{Meta-Llama-3-8B}, Vidur được công bố có sai số ước lượng độ trễ dưới $9\%$, nhưng kết quả vẫn không suy được trực tiếp sang hệ thống thật. Về bộ nhớ, bộ mô phỏng không tái sử dụng KV-Cache giữa các lần gọi, và cách quản lý bộ nhớ được giữ như nhau cho mọi chính sách (Mục \ref{sec:meth_state_normalization}), nên kết quả chỉ phản ánh tác động của thứ tự hàng đợi.
+Mọi kết luận của đề tài chỉ đúng trong phạm vi các giả định sau. Về môi trường, kết quả đến từ bộ mô phỏng Vidur \cite{agrawal2024vidur} với một GPU A100 80GB và mô hình \texttt{Meta-Llama-3-8B}, Vidur được công bố có sai số ước lượng độ trễ dưới $9\%$, nhưng kết quả vẫn không suy được trực tiếp sang hệ thống thật. % [FIX] Chuẩn hóa cách viết KV-cache.
+Về bộ nhớ, bộ mô phỏng không tái sử dụng KV-cache giữa các lần gọi, và cách quản lý bộ nhớ được giữ như nhau cho mọi chính sách (Mục \ref{sec:meth_state_normalization}), nên kết quả chỉ phản ánh tác động của thứ tự hàng đợi.
 
 Về thông tin cấu trúc, việc khung lập trình tác nhân báo trước các bước kế tiếp không được lấy từ một khung thật mà được giả lập bằng cách cho bộ lập lịch nhìn trước $H$ bước trong bộ mô phỏng (Định nghĩa \ref{def:observation}), thông báo thật có thể thiếu, sai hoặc đến muộn, và điều này chưa được xét.
 

@@ -40,9 +40,12 @@ H5 & Bước 4 & Dưới quan sát một phần có nhiễu, bỏ bớt các đ�
 \midrule
 RQ1 & Bước 1.5 & Không đặc trưng nào có tương quan hạng đáng kể với WCT, khi đó việc chọn đặc trưng không có căn cứ từ dữ liệu. \\
 \addlinespace[2pt]
-RQ2, RQ3 & Bước 1, Bước 2 & Chính sách không dùng đủ thông tin đồ thị không đạt hiệu năng sát chính sách tham chiếu. \\
+% [FIX] Bổ sung Bước 4 cho RQ2, RQ3 và bổ sung hàng RQ5 còn thiếu vào bảng ánh xạ nhận định.
+RQ2, RQ3 & Bước 1, Bước 2 và Bước 4 & Chính sách không dùng đủ thông tin đồ thị không đạt hiệu năng sát chính sách tham chiếu. \\
 \addlinespace[2pt]
 RQ4 & Bước 3 & Hiệu năng không thay đổi có hệ thống theo chế độ quan sát hay mức nhiễu, khiến việc phân biệt các chế độ này không cần thiết. \\
+\addlinespace[2pt]
+RQ5 & Bước 3 và Bước 4.1 & Việc bật riêng hay đồng thời $U$ và $\rho_t$ không tạo ra cải thiện rõ rệt so với bản trọng số tĩnh theo chế độ quan sát hay lát cắt tải. \\
 \addlinespace[2pt]
 RQ6 & Cổng kiểm định & Chi phí ra quyết định tăng nhanh theo lượng thông tin trạng thái đến mức không thể chấp nhận so với thời gian thực thi của mẻ. \\
 \bottomrule
@@ -163,11 +166,12 @@ Giao thức RART cần chạy mô phỏng hàng nghìn lần cho mỗi bước t
 \toprule
 \textbf{Phương án} & \textbf{Đặc điểm (theo bài báo gốc)} & \textbf{Đánh giá cho mục đích của đồ án} \\
 \midrule
-LLMServingSim 2.0 \cite{cho2026llmservingsim2} & Mô phỏng hạ tầng dị chủng và tách Prefill--Decode, sai số trung bình $0.95\%$ so với hệ thống thật, thời gian mô phỏng khoảng 10 phút cho cấu hình phức tạp, bài báo ghi nhận chi phí mô phỏng cao hơn Vidur. & Độ chi tiết phần cứng cao, nhưng thời gian mỗi lượt quá lớn cho vòng tối ưu RART. \\
+% [FIX] Bỏ dấu gạch nối đôi trong Bảng so sánh bộ mô phỏng.
+LLMServingSim 2.0 \cite{cho2026llmservingsim2} & Mô phỏng hạ tầng dị chủng và tách pha tiền nạp với giải mã, sai số trung bình $0.95\%$ so với hệ thống thật, thời gian mô phỏng khoảng 10 phút cho cấu hình phức tạp, bài báo ghi nhận chi phí mô phỏng cao hơn Vidur. & Độ chi tiết phần cứng cao, nhưng thời gian mỗi lượt quá lớn cho vòng tối ưu RART. \\
 \addlinespace[3pt]
 \textbf{Vidur} \cite{agrawal2024vidur} \textbf{(đã chọn)} & Mô phỏng hướng sự kiện viết bằng Python, dự đoán thời gian thực thi từ dữ liệu đo trên A100/H100, sai số dưới $9\%$, có sẵn nhiều chính sách ghép mẻ (gồm Sarathi), cấp phát KV-cache theo khối và thu hồi bộ nhớ. & Đủ cơ chế cần thiết, chạy nhanh, dễ mở rộng bằng cách kế thừa các thành phần Python. \\
 \addlinespace[3pt]
-Splitwise \cite{patel2024splitwise} & Bộ mô phỏng hướng sự kiện phục vụ nghiên cứu tách pha Prefill--Decode trên cụm. & Tập trung vào kiến trúc tách pha, ngoài phạm vi của đồ án. \\
+Splitwise \cite{patel2024splitwise} & Bộ mô phỏng hướng sự kiện phục vụ nghiên cứu tách pha tiền nạp với giải mã trên cụm. & Tập trung vào kiến trúc tách pha, ngoài phạm vi của đồ án. \\
 \addlinespace[3pt]
 GenZ \cite{bambhaniya2024genz} & Công cụ phân tích yêu cầu nền tảng dựa trên mô hình roofline. & Không mô phỏng hàng đợi và bộ nhớ theo thời gian, không dùng được để đánh giá lập lịch. \\
 \addlinespace[3pt]
@@ -176,7 +180,7 @@ Tự viết mô phỏng & Linh hoạt, nhanh. & Phải tự cài đặt ghép m�
 \end{tabularx}
 \end{table}
 
-Từ bảng so sánh, nhóm chọn Vidur, bộ mô phỏng được công bố tại hội nghị MLSys 2024 \cite{agrawal2024vidur}. Nhóm giữ nguyên các thành phần gốc của Vidur: bảng đo thời gian thực thi trên NVIDIA A100 80GB cho Meta-Llama-3-8B, bộ ghép mẻ của Sarathi-Serve, bộ quản lý bộ nhớ đệm và bộ phân phối yêu cầu giữa các GPU, mã lõi của Vidur không bị sửa. Một hạn chế cần biết là Vidur cấp phát bộ nhớ đệm theo khối nhưng không mô phỏng việc tái sử dụng bộ nhớ đệm giữa các lần gọi (giới hạn L2, Mục \ref{sec:conc_limitations}).
+Từ bảng so sánh, nhóm chọn Vidur, bộ mô phỏng được công bố tại hội nghị MLSys 2024 \cite{agrawal2024vidur}. Nhóm giữ nguyên các thành phần gốc của Vidur: bảng đo thời gian thực thi trên NVIDIA A100 80GB cho Meta-Llama-3-8B, bộ ghép mẻ của Sarathi-Serve, bộ quản lý bộ nhớ đệm, mã lõi của Vidur không bị sửa. Một hạn chế cần biết là Vidur cấp phát bộ nhớ đệm theo khối nhưng không mô phỏng việc tái sử dụng bộ nhớ đệm giữa các lần gọi (giới hạn L2, Mục \ref{sec:conc_limitations}).
 
 \subsubsection{Ba điểm can thiệp tích hợp}
 
@@ -191,7 +195,7 @@ Vidur vốn mô phỏng các yêu cầu độc lập, nên cần bổ sung khái
 \end{equation}
 Trong đó, $t_{\text{ready}}(v)$ là thời điểm nút $v$ sẵn sàng, $t_{\text{finish}}(u)$ là thời điểm nút cha $u$ chạy xong và $T_{\text{tool}}(u, v)$ là thời gian công cụ trên cạnh $(u, v)$. Công thức cho thấy nút chỉ sẵn sàng khi nhánh cha chậm nhất (kể cả thời gian công cụ) đã xong, đúng như ví dụ ở Hình \ref{fig:c2_planner_DG}.
 
-Điểm can thiệp thứ ba thay thứ tự hàng đợi. Bộ lập lịch của nhóm dùng lại bộ ghép mẻ của Sarathi-Serve, giữ nguyên cách chia khúc tiền nạp, cấp phát bộ nhớ và thu hồi bộ nhớ, và chỉ thay thứ tự hàng đợi theo Thuật toán \ref{alg:family2_scheduler} hoặc theo phương pháp đối chứng. Khi có nhiều GPU, bộ phân phối gốc của Vidur (gửi yêu cầu tới GPU có ít việc chưa xong nhất) được giữ nguyên, và mỗi GPU tự tính $\rho_t$ từ bộ nhớ của nó.
+Điểm can thiệp thứ ba thay thứ tự hàng đợi. Bộ lập lịch của nhóm dùng lại bộ ghép mẻ của Sarathi-Serve, giữ nguyên cách chia khúc tiền nạp, cấp phát bộ nhớ và thu hồi bộ nhớ, và chỉ thay thứ tự hàng đợi theo Thuật toán \ref{alg:family2_scheduler} hoặc theo phương pháp đối chứng.
 
 \subsection{Hiệu chuẩn tải và tối ưu tốc độ mô phỏng}
 \label{sec:sim_calibration_optimizations}
@@ -203,7 +207,7 @@ Khoảng cách đến ở Mục \ref{sec:data_three_tier_benchmark} được tí
     M_{\text{batch}} \approx \frac{B}{\gamma(B)}.
     \label{eq:aux_batch_throughput_gain}
 \end{equation}
-Trong đó, $M_{\text{batch}}$ là số lần thông lượng tăng so với phục vụ từng yêu cầu, $B$ là số chuỗi giải mã trong một mẻ và $\gamma(B) \ge 1$ cho biết mỗi bước lặp chậm đi bao nhiêu khi mẻ lớn hơn. Nhóm đặt trần kích thước mẻ là 16 yêu cầu và nhân tốc độ đến với hệ số $14.0$ (tương ứng $\gamma \approx 1.14$). Giá trị $14.0$ được chọn bằng cách thử nhiều hệ số trên tập hiệu chuẩn (Mục \ref{sec:eval_stage1_equivalence}), không dùng tập kiểm thử. Khi có nhiều GPU, hệ số này được nhân thêm với số GPU để tải trên mỗi GPU không đổi.
+Trong đó, $M_{\text{batch}}$ là số lần thông lượng tăng so với phục vụ từng yêu cầu, $B$ là số chuỗi giải mã trong một mẻ và $\gamma(B) \ge 1$ cho biết mỗi bước lặp chậm đi bao nhiêu khi mẻ lớn hơn. Nhóm đặt trần kích thước mẻ là 16 yêu cầu và nhân tốc độ đến với hệ số $14.0$ (tương ứng $\gamma \approx 1.14$). Giá trị $14.0$ được chọn bằng cách thử nhiều hệ số trên tập hiệu chuẩn (Mục \ref{sec:eval_stage1_equivalence}), không dùng tập kiểm thử.
 
 Hệ quả là ba mức $\rho \in \{0.4, 0.7, 0.9\}$ chỉ là nhãn tải danh nghĩa. Trên tập kiểm thử, với chính sách FIFO ở Bước 1, mức sử dụng GPU đo được lần lượt là $0.93$, $0.99$, $0.99$ và kích thước mẻ trung bình là $7.25$, $12.60$, $14.29$. Nghĩa là ở cả ba mức GPU đều khá bận, ba mức khác nhau chủ yếu ở độ đầy của mẻ và độ dài hàng đợi. Mọi so sánh theo $\rho$ trong chương này cần được hiểu theo nghĩa đó.
 
@@ -260,7 +264,8 @@ Ngân sách tối ưu RART & Optuna TPE trên 18 kịch bản đại diện củ
 \text{Score} = \frac{1 + \theta_{\text{req}}\ln\big(1 + \Delta t_{\text{call}}/H_{\text{age}}\big)}{\max(\hat{w}_v, 10^{-6})}.
 \label{eq:aux_req_priority_score}
 \end{equation}
-Trong đó, $\Delta t_{\text{call}}$ là thời gian chờ của yêu cầu, $H_{\text{age}}$ là hằng số thời gian ở (\ref{eq:feat_W}), $\hat{w}_v$ là thời gian chạy ước lượng của nút $v$, và $\theta_{\text{req}}$ là hệ số ưu tiên được tối ưu bằng RART (40 lượt). Giá trị $10^{-6}$ ở mẫu số chỉ để tránh chia cho $0$. Yêu cầu càng ngắn và chờ càng lâu thì điểm càng cao.
+% [FIX] Đồng bộ số lượt tối ưu của Req-Priority (25 lượt) với mã nguồn Simulator/run_vidur_experiments.py.
+Trong đó, $\Delta t_{\text{call}}$ là thời gian chờ của yêu cầu, $H_{\text{age}}$ là hằng số thời gian ở (\ref{eq:feat_W}), $\hat{w}_v$ là thời gian chạy ước lượng của nút $v$, và $\theta_{\text{req}}$ là hệ số ưu tiên được tối ưu bằng RART (25 lượt). Giá trị $10^{-6}$ ở mẫu số chỉ để tránh chia cho $0$. Yêu cầu càng ngắn và chờ càng lâu thì điểm càng cao.
 
 Bản cài đặt HEFT của nhóm đã được điều chỉnh so với bản gốc ở ba điểm, vì bài toán khác nhau như đã phân tích ở Mục \ref{sec:c2_heft}. Thứ nhất, nhóm chỉ giữ pha xếp hạng và bỏ pha chọn bộ xử lý, vì chỉ có một GPU. Thứ hai, thứ hạng hướng lên được tính lại liên tục trên phần đồ thị quan sát được. Thứ ba, các nút của nhiều workflow được xếp hạng chung trong một hàng đợi. Vì vậy kết quả của HEFT trong chương là kết quả của biến thể đã điều chỉnh, không phải của HEFT nguyên bản.
 
@@ -299,4 +304,5 @@ Trong đó, $K$ là số workflow trong một kịch bản, $\mathcal{J}$ đư�
 
 \paragraph{Chi phí ra quyết định.} Nhóm này đo thời gian bộ lập lịch cần để sắp xếp hàng đợi, tính trên mỗi yêu cầu ($\mu$s/yêu cầu), theo hai cách đã nêu ở mục trước.
 
-\paragraph{Kiểm định thống kê.} Chênh lệch giữa hai chính sách có thể do ngẫu nhiên. Vì vậy, với mỗi cặp chính sách, báo cáo nêu ba kết quả. Thứ nhất là khoảng tin cậy $95\%$ của $\mathcal{L}$, tính bằng phương pháp lấy mẫu lại (\textit{bootstrap}) 5{,}000 lần ở cấp kịch bản. Thứ hai là kiểm định Wilcoxon theo cặp, hai phía, trên $\ln(\mathcal{L}_m(A)/\mathcal{L}_m(B))$ qua 72 kịch bản, kiểm định này không giả định phân phối chuẩn, và giá trị $p$ nhỏ cho biết chênh lệch khó xảy ra do ngẫu nhiên. Thứ ba là số kịch bản mà chính sách thắng, hòa và thua (W/T/L), với chênh lệch trong khoảng $\pm 0.5\%$ được coi là hòa. Các kiểm định này chỉ phản ánh sự khác nhau giữa các kịch bản, sự khác nhau do bộ tối ưu (mỗi cấu hình chỉ tối ưu một lần) chưa được ước lượng.
+% [FIX] Sửa công thức thống kê của kiểm định Wilcoxon khớp mã nguồn Results/analysis_pkg/stats_utils.py (hiệu tuyến tính L_m(A) - L_m(B)).
+\paragraph{Kiểm định thống kê.} Chênh lệch giữa hai chính sách có thể do ngẫu nhiên. Vì vậy, với mỗi cặp chính sách, báo cáo nêu ba kết quả. Thứ nhất là khoảng tin cậy $95\%$ của $\mathcal{L}$, tính bằng phương pháp lấy mẫu lại (\textit{bootstrap}) 5{,}000 lần ở cấp kịch bản. Thứ hai là kiểm định Wilcoxon theo cặp, hai phía, trên hiệu $\mathcal{L}_m(A) - \mathcal{L}_m(B)$ qua 72 kịch bản, kiểm định này không giả định phân phối chuẩn, và giá trị $p$ nhỏ cho biết chênh lệch khó xảy ra do ngẫu nhiên. Thứ ba là số kịch bản mà chính sách thắng, hòa và thua (W/T/L), với chênh lệch trong khoảng $\pm 0.5\%$ được coi là hòa. Các kiểm định này chỉ phản ánh sự khác nhau giữa các kịch bản, sự khác nhau do bộ tối ưu (mỗi cấu hình chỉ tối ưu một lần) chưa được ước lượng.

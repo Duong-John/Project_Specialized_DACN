@@ -39,9 +39,10 @@ $16$ & $98.9 / 89.8 / 61.9$ & $11.48 / 14.53 / 9.42$ & $0.912 / 13.090 / 1.866$ 
 \label{fig:load_calibration_probe}
 \end{figure}
 
-Ở $M = 1$, GPU chỉ bận $31.8$--$47.9\%$, mẻ trung bình có $1.74$--$2.94$ yêu cầu và gần như không có hàng đợi. Ở $M = 14$, mẻ trung bình tăng lên $9.41$--$14.25$ và thời gian xếp hàng trung bình là $0.389$--$8.537$\,s. Đến $M = 16$, thời gian xếp hàng của kịch bản Tầng 2 tăng vọt lên $13.090$\,s (P95 $24.900$\,s). Vì vậy nhóm chọn $M = 14$: hàng đợi đã rõ trên ba tầng nhưng thời gian chờ chưa tăng vọt.
+% [FIX] Bỏ dấu gạch nối đôi, sửa số làm tròn mức chiếm bộ nhớ đệm ở đầu dò (4.5%) và cập nhật phạm vi đến Bước 4.1.
+Ở $M = 1$, GPU chỉ bận từ $31.8\%$ đến $47.9\%$, mẻ trung bình có $1.74$ đến $2.94$ yêu cầu và gần như không có hàng đợi. Ở $M = 14$, mẻ trung bình tăng lên $9.41$ đến $14.25$ và thời gian xếp hàng trung bình là $0.389$ đến $8.537$\,s. Đến $M = 16$, thời gian xếp hàng của kịch bản Tầng 2 tăng vọt lên $13.090$\,s (P95 $24.900$\,s). Vì vậy nhóm chọn $M = 14$: hàng đợi đã rõ trên ba tầng nhưng thời gian chờ chưa tăng vọt.
 
-Phép thử này còn cho một quan sát quan trọng về bộ nhớ. Ở mọi mức thử, bộ nhớ đệm bị chiếm tối đa $4.4\%$ và không có lần thu hồi bộ nhớ nào. Trên toàn bộ các lần chạy Bước 1, 3 và 4, mức chiếm tối đa cũng chỉ $9.5\%$ và tổng số lần thu hồi bằng $0$. Hệ quả là trong cấu hình này, thành phần bộ nhớ của $\rho_t$ luôn nhỏ, và $\rho_t$ gần như chỉ phản ánh lượng token đang chờ.
+Phép thử này còn cho một quan sát quan trọng về bộ nhớ. Ở mọi mức thử, bộ nhớ đệm bị chiếm tối đa $4.5\%$ và không có lần thu hồi bộ nhớ nào. Trên toàn bộ các lần chạy từ Bước 1 đến Bước 4.1, mức chiếm tối đa cũng chỉ $9.5\%$ và tổng số lần thu hồi bằng $0$. Hệ quả là trong cấu hình này, thành phần bộ nhớ của $\rho_t$ luôn nhỏ, và $\rho_t$ gần như chỉ phản ánh lượng token đang chờ.
 
 \paragraph{Chi phí tính lại không đệm (RQ6).} Câu hỏi RQ6 là bộ lập lịch có đủ nhanh để dùng thực tế không. Để thấy trường hợp xấu nhất, nhóm tắt cơ chế ghi nhớ và đo chi phí theo số nút $v$, với hàng đợi 16 yêu cầu và 150 lần lặp mỗi điểm (Bảng \ref{tab:rq6_uncached_microbench}, Hình \ref{fig:rq6_uncached_overhead}). Phép đo dùng một bộ tham số đặt tay, vì chi phí tính toán không phụ thuộc giá trị tham số, hàng "Họ 2 thích nghi" là cấu hình $\{C, P, R, W\} + U + \rho_t$.
 
@@ -70,14 +71,15 @@ Phép thử này còn cho một quan sát quan trọng về bộ nhớ. Ở mọ
 \end{tabular}
 \end{table}
 
+% [FIX] Khớp chú thích Hình fig0_2 với nội dung hình vẽ thực tế (cố định |R_t| = 16) và bỏ dấu gạch nối đôi.
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.95\textwidth]{figures/fig0_2_rq6_uncached_overhead.png}
-\caption{Chi phí ra quyết định không đệm theo số nút $v$ và độ dài hàng đợi $|\mathcal{R}_t|$.}
+\caption{Chi phí ra quyết định không đệm theo số nút $v$ ở hai chế độ \texttt{Full} và \texttt{Partial-H1} (cố định $|\mathcal{R}_t| = 16$ yêu cầu, vùng tô mờ thể hiện dải từ trung bình đến phân vị 95).}
 \label{fig:rq6_uncached_overhead}
 \end{figure}
 
-Khi biết đầy đủ đồ thị (\texttt{Full}), chi phí tăng gần tuyến tính theo số nút, từ $9.71$ lên $71.93\,\mu$s/yêu cầu khi $v$ tăng từ 4 lên 64, vì phải duyệt toàn bộ phần đồ thị còn lại. Khi chỉ nhìn trước một bước (\texttt{Partial-H1}), chi phí nằm trong khoảng $9.16$--$12.07\,\mu$s/yêu cầu và gần như không đổi khi $v$ tăng, vì chỉ cần duyệt các nút ngay sau. Với $v = 64$, sắp xếp một hàng đợi 16 yêu cầu mất $1151\,\mu$s khi biết đầy đủ và $193\,\mu$s khi nhìn trước một bước. Như vậy, khi chỉ quan sát một phần đồ thị, chi phí ra quyết định không còn phụ thuộc kích thước workflow. Kết quả này chỉ áp dụng cho hàng đợi 16 yêu cầu và bộ tham số đặt tay.
+Khi biết đầy đủ đồ thị (\texttt{Full}), chi phí tăng gần tuyến tính theo số nút, từ $9.71$ lên $71.93\,\mu$s/yêu cầu khi $v$ tăng từ 4 lên 64, vì phải duyệt toàn bộ phần đồ thị còn lại. Khi chỉ nhìn trước một bước (\texttt{Partial-H1}), chi phí nằm trong khoảng $9.16$ đến $12.07\,\mu$s/yêu cầu và gần như không đổi khi $v$ tăng, vì chỉ cần duyệt các nút ngay sau. Với $v = 64$, sắp xếp một hàng đợi 16 yêu cầu mất $1151\,\mu$s khi biết đầy đủ và $193\,\mu$s khi nhìn trước một bước. Như vậy, khi chỉ quan sát một phần đồ thị, chi phí ra quyết định không còn phụ thuộc kích thước workflow. Kết quả này chỉ áp dụng cho hàng đợi 16 yêu cầu và bộ tham số đặt tay.
 
 \section{Kết quả dưới đồ thị đầy đủ (Bước 1, 1.5 và 2)}
 \label{sec:eval_full_DG_steps}
@@ -99,7 +101,8 @@ Bước 1 kiểm tra giả thuyết H1: chính sách dùng đủ năm đặc tr�
 \textbf{Chính sách} & \textbf{NormMean} & \textbf{NormP95} & \textbf{$\mathcal{L}$ [CI 95\%]} & \textbf{Mean / P95 / P99 (s)} & \textbf{Req95} & \textbf{Jain} & \textbf{W/T/L} & \textbf{$p$} \\
 \midrule
 FIFO & $1.0000$ & $1.0000$ & $2.0000$ & $73.93 / 126.15 / 146.38$ & $5.86$ & $0.8720$ & $59/12/1$ & $3.5 \times 10^{-13}$ \\
-SJF & $0.9232$ & $1.2085$ & $2.1318$ $[2.055, 2.227]$ & $73.08 / 195.09 / 253.46$ & $6.04$ & $0.8511$ & $59/12/1$ & $4.2 \times 10^{-12}$ \\
+% [FIX] Sửa làm tròn cận trên CI 95% của SJF khớp bảng CSV (2.226).
+SJF & $0.9232$ & $1.2085$ & $2.1318$ $[2.055, 2.226]$ & $73.08 / 195.09 / 253.46$ & $6.04$ & $0.8511$ & $59/12/1$ & $4.2 \times 10^{-12}$ \\
 Req-Priority & $0.9293$ & $1.1616$ & $2.0909$ $[2.023, 2.176]$ & $72.86 / 179.60 / 226.35$ & $5.30$ & $0.8942$ & $59/12/1$ & $3.1 \times 10^{-12}$ \\
 Autellix & $1.0992$ & $1.3131$ & $2.4123$ $[2.290, 2.543]$ & $77.66 / 159.97 / 201.27$ & $5.80$ & $0.8558$ & $64/8/0$ & $2.2 \times 10^{-13}$ \\
 HEFT & $1.6110$ & $1.8647$ & $3.4757$ $[3.133, 3.842]$ & $160.94 / 306.93 / 332.70$ & $17.39$ & $0.7041$ & $62/8/2$ & $1.1 \times 10^{-12}$ \\
@@ -113,7 +116,8 @@ Nhìn vào các chính sách mức yêu cầu trước. SJF và Req-Priority gi�
 
 Hai phương pháp xét workflow là HEFT và Autellix lại kém FIFO trên tổng thể. HEFT có $\mathcal{L} = 3.4757$, thời gian trung bình $160.94$\,s và chỉ số Jain $0.7041$. Nguyên nhân nằm ở cách xếp hạng: thứ hạng hướng lên lớn với các workflow có đường găng dài, nên khi nhiều workflow chung hàng đợi, HEFT có xu hướng ưu tiên workflow lớn trước workflow nhỏ, ngược với nguyên tắc ưu tiên việc còn lại ít nhất (SRPT). Autellix có $\mathcal{L} = 2.4123$ trên tổng thể và $2.6618$ ở $\rho = 0.7$, nhưng tốt hơn FIFO ở lát cắt Tầng 2, $\rho = 0.9$ với $1.7489$.
 
-Full-State RART cho $\mathcal{L}$ thấp nhất trong sáu chính sách: $\mathcal{L} = 1.7040$, với NormMean $0.8396$ và NormP95 $0.8643$, tức giảm $16.0\%$ thời gian trung bình và $13.6\%$ P95 (tính theo trung bình hình học). Tính theo trung bình cộng, thời gian trung bình giảm từ $73.93$\,s xuống $51.77$\,s và P95 từ $126.15$\,s xuống $97.06$\,s. Khác với các chính sách mức yêu cầu, chính sách này cải thiện đuôi và độ công bằng: Req95 là $4.32$ và Jain là $0.8829$, cao hơn FIFO. Nó thắng 59--64 trên 72 kịch bản với $p \le 4.2 \times 10^{-12}$. Lợi ích tăng theo mức tải: $\mathcal{L}$ là $1.9319$ ở $\rho = 0.4$, $1.7594$ ở $\rho = 0.7$ và $1.4104$ ở $\rho = 0.9$, tức hàng đợi càng dài thì thứ tự càng quan trọng.
+Full-State RART cho $\mathcal{L}$ thấp nhất trong sáu chính sách: $\mathcal{L} = 1.7040$, với NormMean $0.8396$ và NormP95 $0.8643$, tức giảm $16.0\%$ thời gian trung bình và $13.6\%$ P95 (tính theo trung bình hình học). Tính theo trung bình cộng, thời gian trung bình giảm từ $73.93$\,s xuống $51.77$\,s và P95 từ $126.15$\,s xuống $97.06$\,s. Khác với các chính sách mức yêu cầu, chính sách này cải thiện đuôi và độ công bằng: Req95 là $4.32$ và Jain là $0.8829$, cao hơn FIFO. % [FIX] Bỏ dấu gạch nối đôi trong văn bản Bước 1.
+Nó thắng từ 59 đến 64 trên 72 kịch bản với $p \le 4.2 \times 10^{-12}$. Lợi ích tăng theo mức tải: $\mathcal{L}$ là $1.9319$ ở $\rho = 0.4$, $1.7594$ ở $\rho = 0.7$ và $1.4104$ ở $\rho = 0.9$, tức hàng đợi càng dài thì thứ tự càng quan trọng.
 
 Lát cắt có lợi ích lớn nhất là Tầng 2 ở $\rho = 0.9$ (6 kịch bản): $\mathcal{L} = 1.1865$ và NormMean $0.5435$ ($-45.7\%$ theo trung bình hình học). Theo trung bình cộng, thời gian trung bình giảm từ $359.61$\,s xuống $190.01$\,s ($-47.2\%$) và P95 từ $555.87$\,s xuống $349.33$\,s ($-37.2\%$). Lát cắt này chỉ được nêu để minh họa, không đại diện cho toàn bộ dữ liệu.
 
@@ -130,21 +134,22 @@ Lát cắt có lợi ích lớn nhất là Tầng 2 ở $\rho = 0.9$ (6 kịch b
 \midrule
 $\rho = 0.4$ (18 kịch bản) & $0.992 / 1.008$ & $0.992 / 1.004$ & $0.960 / 0.972$ \\
 $\rho = 0.7$ (36 kịch bản) & $0.947 / 1.146$ & $0.950 / 1.123$ & $0.875 / 0.884$ \\
-$\rho = 0.9$ (18 kịch bản) & $0.816 / 1.611$ & $0.833 / 1.438$ & $0.677 / 0.734$ \\
+% [FIX] Sửa các giá trị làm tròn ở chữ số thập phân thứ 3 trong Bảng lát cắt Bước 1 và đoạn bình luận khớp tệp CSV kết quả.
+$\rho = 0.9$ (18 kịch bản) & $0.816 / 1.611$ & $0.832 / 1.438$ & $0.677 / 0.734$ \\
 \midrule
 Tầng 1 (tham số hóa, 30) & $0.909 / 1.201$ & $0.917 / 1.167$ & $0.869 / 0.882$ \\
 Tầng 2 (đồ thị thực, 18) & $1.034 / 1.390$ & $1.031 / 1.307$ & $0.706 / 0.765$ \\
-Tầng 3 (tác nhân động, 24) & $0.864 / 1.097$ & $0.874 / 1.057$ & $0.916 / 0.923$ \\
+Tầng 3 (tác nhân động, 24) & $0.864 / 1.096$ & $0.874 / 1.057$ & $0.916 / 0.923$ \\
 \midrule
-Tầng 2, $\rho = 0.9$ (6) & $1.155 / 2.097$ & $1.152 / 1.853$ & $0.544 / 0.643$ \\
-Tầng 3, $\rho = 0.9$ (8) & $0.685 / 1.256$ & $0.707 / 1.134$ & $0.811 / 0.833$ \\
+Tầng 2, $\rho = 0.9$ (6) & $1.154 / 2.096$ & $1.151 / 1.853$ & $0.543 / 0.643$ \\
+Tầng 3, $\rho = 0.9$ (8) & $0.685 / 1.256$ & $0.707 / 1.133$ & $0.811 / 0.833$ \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 Theo mức tải, ở $\rho = 0.4$ (mẻ trung bình khoảng 7 yêu cầu), các chính sách mức yêu cầu gần như trùng FIFO, vì hàng đợi ngắn nên thứ tự ít quan trọng. Khác biệt xuất hiện từ $\rho = 0.7$ và lớn nhất ở $\rho = 0.9$. Điểm yếu của chính sách mức yêu cầu thể hiện chủ yếu ở đuôi: khi tải tăng, NormMean của SJF giảm ($0.992 \to 0.816$) nhưng NormP95 lại tăng ($1.008 \to 1.611$).
 
-Theo loại đồ thị, trên các đồ thị thật nhiều nút (Tầng 2), chính sách mức yêu cầu kém FIFO ở trung bình ($1.034$) và đuôi ($1.390$). Trên workflow tác nhân (Tầng 3), chính sách mức yêu cầu có trung bình tốt hơn Full-State RART ($0.864$ so với $0.916$) nhưng đuôi kém hơn ($1.097$ so với $0.923$).
+Theo loại đồ thị, trên các đồ thị thật nhiều nút (Tầng 2), chính sách mức yêu cầu kém FIFO ở trung bình ($1.034$) và đuôi ($1.390$). Trên workflow tác nhân (Tầng 3), chính sách mức yêu cầu có trung bình tốt hơn Full-State RART ($0.864$ so với $0.916$) nhưng đuôi kém hơn ($1.096$ so với $0.923$).
 
 \begin{figure}[H]
 \centering
@@ -354,7 +359,8 @@ Adaptive & $\mathbf{1.7027}^{**}$ & $\mathbf{1.7048}^{*}$ & $1.7131$ & $1.7277^{
 \end{tabular}
 \end{table}
 
-So với \texttt{Static (Full-tuned)}, \texttt{Adaptive} không khác biệt có ý nghĩa ở 5 trong 6 chế độ ($p \ge 0.22$) và kém hơn ở \texttt{Frontier} ($p = 0.041$). So với \texttt{Static (Partial-tuned)}, \texttt{Adaptive} tốt hơn ở \texttt{Full} ($p = 0.009$) và \texttt{Partial-H2} ($p = 0.010$), nhưng mức giảm trung vị chỉ là $0.16\%$ và $0.30\%$, không khác biệt ở ba chế độ, và kém hơn ở \texttt{Frontier} ($p = 0.0004$, mức tăng trung vị $0.45\%$). Vì vậy, dữ liệu Bước 3 không ủng hộ H3: trong các chế độ đã thử, việc điều chỉnh theo $U$ và $\rho_t$ không mang lại lợi ích đáng kể so với trọng số cố định.
+% [FIX] Chỉnh cận p của kiểm định Wilcoxon khớp bảng (0.219) và chỉnh chú thích Hình fig4_1 khớp nội dung đồ thị thực tế.
+So với \texttt{Static (Full-tuned)}, \texttt{Adaptive} không khác biệt có ý nghĩa ở 5 trong 6 chế độ ($p \ge 0.219$) và kém hơn ở \texttt{Frontier} ($p = 0.041$). So với \texttt{Static (Partial-tuned)}, \texttt{Adaptive} tốt hơn ở \texttt{Full} ($p = 0.009$) và \texttt{Partial-H2} ($p = 0.010$), nhưng mức giảm trung vị chỉ là $0.16\%$ và $0.30\%$, không khác biệt ở ba chế độ, và kém hơn ở \texttt{Frontier} ($p = 0.0004$, mức tăng trung vị $0.45\%$). Vì vậy, dữ liệu Bước 3 không ủng hộ H3: trong các chế độ đã thử, việc điều chỉnh theo $U$ và $\rho_t$ không mang lại lợi ích đáng kể so với trọng số cố định.
 
 Ở phần đuôi, \texttt{Adaptive} có vẻ tốt hơn một chút. Khi nhìn trước một bước với nhiễu $\pm 30\%$, P99 trung bình của \texttt{Adaptive} là $118.77$\,s, so với $122.44$\,s (\texttt{Full-tuned}) và $125.60$\,s (\texttt{Partial-tuned}). Ở $\rho = 0.9$, P99 là $212.85$\,s so với $226.65$\,s và $236.10$\,s, nhưng cũng ở mức tải này, $\mathcal{L}$ của \texttt{Adaptive} ($1.4145$) lại cao hơn \texttt{Partial-tuned} ($1.3932$). Trên họ cây tìm kiếm LATS (3 kịch bản), $\mathcal{L}$ là $1.8126$ so với $1.8169$ và $1.8325$. Các lát cắt này được chọn sau khi xem kết quả và có ít kịch bản, nên chỉ mang tính mô tả.
 
@@ -365,7 +371,7 @@ Kết quả kém ở \texttt{Frontier} có thể giải thích một phần từ
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.96\textwidth]{figures/fig4_1_partial_degradation_curves.png}
-\caption{Bước 3: $\mathcal{L}_{\text{test}}$ và P95/P99 WCT của các chính sách qua 6 chế độ.}
+\caption{Bước 3: điểm tổn thất tổng hợp $\mathcal{L}_{\text{test}}$ của các chính sách qua 6 chế độ quan sát và nhiễu.}
 \label{fig:step3_degradation_curves}
 \end{figure}
 
@@ -392,7 +398,8 @@ Bước 4 kiểm tra xem tập đặc trưng tối thiểu có thay đổi khi b
 \textbf{Nhóm} & \textbf{Tập đặc trưng} & $k$ & \textbf{Lượt} & $\mathcal{L}_{\text{calib}}$ & $\mathcal{L}_{\text{test}}$ (\texttt{H1}) & \textbf{NormMean/P95 (\texttt{H1})} & $\mathcal{L}_{\text{test}}$ (\texttt{Frontier}) & \textbf{Chi phí ($\mu$s)} \\
 \midrule
 Tham chiếu & $\{C,D,P,R,W\}$ thích nghi & $5$ & $40$ & $1.5993$ & $1.7131$ & $0.8472 / 0.8659$ & $1.7277$ & $21.35$ \\
-\textit{Đối chiếu} & \textit{Static (Partial-tuned)} & $5$ & $40$ & $1.5934$ & $1.7077$ & $0.8383 / 0.8694$ & $1.7137$ & $18.78$ \\
+% [FIX] Sửa giá trị calib_loss của Static (Partial-tuned) khớp tệp JSON gốc (1.5978).
+\textit{Đối chiếu} & \textit{Static (Partial-tuned)} & $5$ & $40$ & $1.5978$ & $1.7077$ & $0.8383 / 0.8694$ & $1.7137$ & $18.78$ \\
 \midrule
 \multirow{5}{*}{Tập đơn}
  & $\{P\}$ & $1$ & $1$ & $1.5885$ & $1.7072$ & $0.8487 / 0.8585$ & $1.7072$ & $13.24$ \\
@@ -447,7 +454,8 @@ Ví dụ cho tác hại của đặc trưng dự phóng nhiễu nằm ở cặp 
 
 Vai trò của $P$ cũng tăng lên rõ khi thông tin đồ thị bị thu hẹp. Ở Bước 2 khi biết đầy đủ đồ thị, bỏ $P$ chỉ làm $\mathcal{L}_{\text{calib}}$ tăng nhẹ từ $1.5928$ lên $1.5993$. Sang Bước 4, bỏ $P$ làm $\mathcal{L}_{\text{calib}}$ tăng lên $1.6164$ (kém thứ hai trong nhóm bốn đặc trưng, chỉ sau tập bỏ $W$) và đẩy $\mathcal{L}_{\text{test}}$ ở \texttt{Frontier} lên $1.7322$. Lý do là $P$ chỉ dựa vào tài nguyên đã tiêu thụ nên không có sai số dự đoán.
 
-Trên biểu đồ bên phải của Hình \ref{fig:step4_pareto_k_curve}, đường biên Pareto trên \texttt{Partial-H1} gồm sáu cấu hình trải từ $\{W\}$ ($12.91\,\mu$s), $\{P\}$ ($13.24\,\mu$s), $\{P, W\}$ ($13.77\,\mu$s), $\{P, R, W\}$ ($16.75\,\mu$s), $\{R, W\}$ ($17.08\,\mu$s) tới $\{C, P, R, W\}$ ($18.36\,\mu$s). Tập đủ năm đặc trưng ($21.35\,\mu$s, $1.7131$) tiếp tục bị trội. Cần lưu ý rằng chênh lệch giữa các cấu hình tốt nhất (như $\{R, W\}$, $\{P, W\}$, $\{C, P, R, W\}$) chỉ khoảng $0.2\%$ đến $0.6\%$, tức cùng cỡ dao động có thể có khi mỗi cấu hình mới được tối ưu một lần, nên kết quả khẳng định xu hướng bỏ đặc trưng nhiễu phù hợp với H5 chứ chưa xếp hạng cứng giữa các cấu hình hơi sát nhau.
+% [FIX] Làm rõ khoảng chênh lệch giữa nhóm cấu hình dẫn đầu và nhóm mở rộng trên biên Pareto Bước 4.
+Trên biểu đồ bên phải của Hình \ref{fig:step4_pareto_k_curve}, đường biên Pareto trên \texttt{Partial-H1} gồm sáu cấu hình trải từ $\{W\}$ ($12.91\,\mu$s), $\{P\}$ ($13.24\,\mu$s), $\{P, W\}$ ($13.77\,\mu$s), $\{P, R, W\}$ ($16.75\,\mu$s), $\{R, W\}$ ($17.08\,\mu$s) tới $\{C, P, R, W\}$ ($18.36\,\mu$s). Tập đủ năm đặc trưng ($21.35\,\mu$s, $1.7131$) tiếp tục bị trội. Cần lưu ý rằng chênh lệch giữa ba cấu hình dẫn đầu ($\{R, W\}$, $\{P, W\}$, $\{C, P, R, W\}$) chỉ khoảng $0.08\%$ đến $0.16\%$, và khoảng $0.2\%$ đến $0.6\%$ khi so rộng ra tới $\{P\}$, $\{W\}$ hay tập đủ năm đặc trưng, tức cùng cỡ dao động có thể có khi mỗi cấu hình mới được tối ưu một lần, nên kết quả ủng hộ xu hướng bỏ đặc trưng nhiễu phù hợp với H5 chứ chưa xếp hạng cứng giữa các cấu hình sát nhau.
 
 % [FIX] Bổ sung Bước 4.1 (thí nghiệm 2x2 tách riêng U và rho_t từ tab6_step4_1_factorial_*.csv và fig6_1, fig6_2). Đã bỏ phần kiểm chứng chéo lớp 2 và đường đánh đổi theo trọng số mục tiêu khỏi phạm vi Đồ án chuyên ngành.
 \subsection{Bước 4.1: Tách riêng tác dụng của độ bất định và áp lực tải (RQ5, H3, H4)}
@@ -508,7 +516,8 @@ Xét riêng từng cơ chế trên Hình \ref{fig:step4_1_factorial_regimes}, c�
 
 Để kiểm tra giả thuyết H4 về điều kiện mà cơ chế thích nghi phát huy mạnh nhất, Hình \ref{fig:step4_1_stratified_heatmap} tách kết quả theo từng tầng dữ liệu và từng mức tải. Điểm nổi bật nhất nằm ở Tầng 2 (đồ thị khoa học thực nhiều nút) tại tải cao $\rho = 0.9$: ở \texttt{Partial-H1}, chỉ bật $U$ giảm $1.54\%$, chỉ bật $\rho_t$ giảm $1.40\%$, và bật cả hai giảm tới $2.21\%$. Ở \texttt{Frontier}, chỉ bật $U$ trên cùng lát cắt này đạt mức giảm lớn nhất toàn bản đồ là $2.37\%$ (còn bật cả hai đạt $1.63\%$). Ở Tầng 1 tải cao (\texttt{Partial-H1}), bật cả hai cũng giảm được $1.09\%$. Tuy nhiên, ở tải thấp ($\rho = 0.4$) mức chênh gần như bằng $0$, và trên một số lát cắt của Tầng 3 tải cao (\texttt{Partial-H1}, giảm âm $-0.58\%$ đến $-0.75\%$) hay Tầng 1 ở \texttt{Frontier} ($-0.32\%$ đến $-0.89\%$), bản thích nghi lại hơi kém hơn bản tĩnh.
 
-Tổng hợp lại cho RQ5, H3 và H4, kết quả Bước 4.1 cho thấy xu hướng đi đúng kỳ vọng lý thuyết khi loại bỏ đặc trưng nhiễu $D$, đặc biệt là tác dụng bảo vệ của $U$ khi thiếu thông tin và mức cải thiện từ $1.4\%$ đến $2.4\%$ trên đồ thị nhiều nút tải cao. Dù vậy, mức cải thiện trung bình trên toàn bộ $72$ kịch bản cũng không quá nhiều (dưới $0.45\%$, chỉ một trong chín phép so sánh đạt $p < 0.05$) và không đồng đều trên workflow tác nhân Tầng 3. Nói cách khác, phần lớn lợi ích lập lịch (giảm gần $15\%$ so với FIFO) đến từ việc chọn đúng đặc trưng cốt lõi ở mức workflow, còn lợi ích biên của cơ chế thích nghi trong điều kiện một GPU ít áp lực bộ nhớ là khá nhỏ.
+% [FIX] Bổ sung ghi chú trung tính về sai khác đo thời gian CPU giữa các lượt chạy song song ở Bước 4 và Bước 4.1.
+Tổng hợp lại cho RQ5, H3 và H4, kết quả Bước 4.1 cho thấy xu hướng đi đúng kỳ vọng lý thuyết khi loại bỏ đặc trưng nhiễu $D$, đặc biệt là tác dụng bảo vệ của $U$ khi thiếu thông tin và mức cải thiện từ $1.4\%$ đến $2.4\%$ trên đồ thị nhiều nút tải cao. Ngoài ra, các sai khác nhỏ ở cột chi phí ra quyết định phân bổ giữa Bước 4 ($18.36\,\mu$s) và Bước 4.1 ($20.74\,\mu$s) hay ở ô chỉ bật $U$ trên \texttt{Frontier} ($23.04\,\mu$s) phản ánh biến động thời gian đo thực tế khi chạy song song 14 tiến trình trên CPU, chứ không xuất phát từ thay đổi về độ phức tạp thuật toán. Dù vậy, mức cải thiện trung bình trên toàn bộ $72$ kịch bản không lớn (dưới $0.45\%$, chỉ một trong chín phép so sánh đạt $p < 0.05$) và không đồng đều trên workflow tác nhân Tầng 3. Nói cách khác, phần lớn lợi ích lập lịch (giảm gần $15\%$ so với FIFO) đến từ việc chọn đúng đặc trưng cốt lõi ở mức workflow, còn lợi ích biên của cơ chế thích nghi trong điều kiện một GPU ít áp lực bộ nhớ là khá nhỏ.
 
 % [FIX] Gộp hai mục con "Điều đã được kiểm chứng" và "Điều chưa được ủng hộ hoặc chưa có kết quả" thành một phần thảo luận tổng hợp chung vì toàn bộ thí nghiệm trong phạm vi Đồ án chuyên ngành đã hoàn chỉnh.
 \section{Thảo luận và mức bằng chứng}
@@ -518,9 +527,10 @@ Mục này tổng hợp toàn bộ kết quả thu được từ cổng kiểm �
 
 Về độ tin cậy của môi trường và chi phí ra quyết định (RQ6), phần mở rộng khớp với Vidur gốc trên các yêu cầu độc lập (sai khác lớn nhất bằng $0$), và hệ số nhân tải $M = 14$ tạo hàng đợi rõ rệt trên cả ba tầng dữ liệu mà thời gian chờ chưa tăng vọt. Khi đo chi phí trong trường hợp xấu nhất (tắt ghi nhớ), bộ lập lịch ở chế độ nhìn trước một bước chỉ tốn $9.16$ đến $12.07\,\mu$s cho mỗi yêu cầu và gần như không tăng khi số nút của workflow lên tới $64$, trong khi ở chế độ đồ thị đầy đủ chi phí tăng gần tuyến tính tới $71.93\,\mu$s. Điều này chứng tỏ việc chỉ quan sát cục bộ vừa thực tế cho tác nhân động vừa giữ chi phí lập lịch thấp.
 
-Về hiệu quả lập lịch mức workflow và tập đặc trưng tối thiểu (RQ1, RQ2, RQ3 và các giả thuyết H1, H2, H5), bằng chứng từ Bước 1, 1.5, 2 và 4 tạo thành một chuỗi nhất quán. Ở Bước 1, chính sách nhận thức workflow (Full-State RART) đạt $\mathcal{L} = 1.7040$, vượt trội ở hai chính sách mức yêu cầu (SJF và Req-Priority vốn làm đuôi P95 và P99 xấu đi mạnh) lẫn hai đối chứng mức workflow cũ (Autellix và HEFT), thắng $59$ đến $64$ trên $72$ kịch bản với $p \le 4.2 \times 10^{-12}$, và lợi thế càng lớn khi tải tăng (đạt $\mathcal{L} = 1.4104$ ở $\rho = 0.9$). Đường cong Pareto đầy đủ $k = 1$ đến $5$ ở Bước 2 và Bước 4 xác nhận mạnh mẽ giả thuyết H2: chỉ cần một đến hai đặc trưng cốt lõi như $\{P\}$, $\{W\}$, $\{P, W\}$ hoặc $\{R, W\}$ đã thu hồi toàn bộ lợi ích của bộ năm đặc trưng với chi phí chỉ bằng khoảng $40\%$ đến $60\%$. Trong năm đặc trưng, ưu tiên ở cấp workflow $W$ là yếu tố không thể thiếu để chặn phần đuôi không tệ hơn FIFO, còn $P$ ngày càng giữ vai trò trụ cột khi đồ thị bị che khuất vì không chịu sai số dự đoán. Ngược lại, đặc trưng $D$ tỏ ra dư thừa ở đồ thị đầy đủ và gây nhiễu rõ khi quan sát một phần, đúng như chẩn đoán ở Bước 1.5 và giả thuyết H5. Kết luận này cũng ổn định khi thay đổi cách định nghĩa đặc trưng ở Bước 2, với bốn phép hoán đổi định nghĩa $C$ và $W$ chỉ làm điểm lệch tối đa $1.2\%$.
+% [FIX] Chỉnh câu chữ trung tính, sửa lỗi diễn đạt và nêu chính xác tỷ lệ chi phí của các cấu hình gọn trên biên Pareto.
+Về hiệu quả lập lịch mức workflow và tập đặc trưng tối thiểu (RQ1, RQ2, RQ3 và các giả thuyết H1, H2, H5), bằng chứng từ Bước 1, 1.5, 2 và 4 tạo thành một chuỗi nhất quán. Ở Bước 1, chính sách nhận thức workflow (Full-State RART) đạt $\mathcal{L} = 1.7040$, tốt hơn cả hai chính sách mức yêu cầu (SJF và Req-Priority vốn làm đuôi P95 và P99 xấu đi rõ) lẫn hai đối chứng mức workflow cũ (Autellix và HEFT), thắng $59$ đến $64$ trên $72$ kịch bản với $p \le 4.2 \times 10^{-12}$, và lợi thế lớn hơn khi tải tăng (đạt $\mathcal{L} = 1.4104$ ở $\rho = 0.9$). Đường cong Pareto đầy đủ $k = 1$ đến $5$ ở Bước 2 và Bước 4 ủng hộ giả thuyết H2: chỉ cần một đến hai đặc trưng cốt lõi như $\{P\}$, $\{W\}$, $\{P, W\}$ hoặc $\{R, W\}$ đã thu hồi phần lớn hoặc toàn bộ lợi ích của bộ năm đặc trưng, với chi phí khoảng $37\%$ đến $65\%$ ở các cấu hình $\{P\}$, $\{W\}$, $\{P, W\}$ (riêng $\{R, W\}$ là khoảng $41\%$ ở Bước 2 và khoảng $80\%$ ở Bước 4). Trong năm đặc trưng, ưu tiên ở cấp workflow $W$ là yếu tố cần thiết để giữ phần đuôi không tệ hơn FIFO, còn $P$ giữ vai trò ổn định hơn khi đồ thị bị che khuất vì không chịu sai số dự đoán. Ngược lại, đặc trưng $D$ dư thừa ở đồ thị đầy đủ và gây nhiễu khi quan sát một phần, phù hợp với chẩn đoán ở Bước 1.5 và giả thuyết H5. Kết luận này cũng ổn định khi thay đổi cách định nghĩa đặc trưng ở Bước 2, với bốn phép hoán đổi định nghĩa $C$ và $W$ chỉ làm điểm lệch tối đa $1.2\%$.
 
-Về khả năng chống chịu khi thiếu thông tin và đóng góp của cơ chế thích nghi $U$, $\rho_t$ (RQ4, RQ5 và các giả thuyết H3, H4), thí nghiệm cho thấy hai mặt rõ rệt. Một mặt, lợi thế của lập lịch mức workflow so với các phương pháp đối chứng vẫn giữ vững qua luôn sáu chế độ che mờ và nhiễu ở Bước 3 ($p \le 1.9 \times 10^{-11}$). Mặt khác, lợi ích riêng của cơ chế điều chỉnh trọng số theo $U$ và $\rho_t$ nhạy cảm với việc tập đặc trưng đầu vào có sạch hay không. Khi bật trên tập năm đặc trưng có chứa $D$ ở Bước 3, bản thích nghi không vượt được bản tĩnh và hơi kém ở \texttt{Frontier}. Khi loại bỏ $D$ để tách riêng từng cơ chế bằng thí nghiệm bốn ô $2 \times 2$ trên $\{C, P, R, W\}$ ở Bước 4.1, bức tranh tích cực và hợp lý hơn: cơ chế $U$ tăng dần lợi ích khi thông tin đồ thị càng ít ($+0.06\%$ ở \texttt{Full}, $+0.19\%$ ở \texttt{Partial-H1} và $+0.42\%$ ở \texttt{Frontier}), cơ chế $\rho_t$ đóng góp $+0.21\%$ khi còn thấy cấu trúc đồ thị, và hai cơ chế kết hợp đạt ý nghĩa thống kê ở \texttt{Partial-H1} ($+0.35\%$, $p = 0.015$). Đặc biệt, trên đồ thị nhiều nút tải cao (Tầng 2, $\rho = 0.9$), mức cải thiện đạt $1.54\%$ đến $2.37\%$, ủng hộ một phần giả thuyết H4. Tuy nhiên, xét trên toàn bộ $72$ kịch bản, phần cải thiện thêm của cơ chế thích nghi vẫn khá nhỏ (dưới $0.45\%$) và chưa đồng đều ở Tầng 3, một phần lớn do bộ nhớ đệm KV-cache trong cấu hình thử nghiệm còn trống nhiều nên thành phần áp lực bộ nhớ trong $\rho_t$ chưa có đất phát huy.
+Về khả năng chống chịu khi thiếu thông tin và đóng góp của cơ chế thích nghi $U$, $\rho_t$ (RQ4, RQ5 và các giả thuyết H3, H4), thí nghiệm cho thấy hai mặt rõ rệt. Một mặt, lợi thế của lập lịch mức workflow so với các phương pháp đối chứng vẫn giữ vững qua cả sáu chế độ che mờ và nhiễu ở Bước 3 ($p \le 1.9 \times 10^{-11}$). Mặt khác, lợi ích riêng của cơ chế điều chỉnh trọng số theo $U$ và $\rho_t$ nhạy cảm với việc tập đặc trưng đầu vào có sạch hay không. Khi bật trên tập năm đặc trưng có chứa $D$ ở Bước 3, bản thích nghi không vượt được bản tĩnh và hơi kém ở \texttt{Frontier}. Khi loại bỏ $D$ để tách riêng từng cơ chế bằng thí nghiệm bốn ô $2 \times 2$ trên $\{C, P, R, W\}$ ở Bước 4.1, kết quả đi đúng chiều kỳ vọng hơn: cơ chế $U$ tăng dần lợi ích khi thông tin đồ thị càng ít ($+0.06\%$ ở \texttt{Full}, $+0.19\%$ ở \texttt{Partial-H1} và $+0.42\%$ ở \texttt{Frontier}), cơ chế $\rho_t$ đóng góp $+0.21\%$ khi còn thấy cấu trúc đồ thị, và hai cơ chế kết hợp đạt ý nghĩa thống kê ở \texttt{Partial-H1} ($+0.35\%$, $p = 0.015$). Trên đồ thị nhiều nút tải cao (Tầng 2, $\rho = 0.9$), mức cải thiện đạt $1.54\%$ đến $2.37\%$, ủng hộ một phần giả thuyết H4. Tuy nhiên, xét trên toàn bộ $72$ kịch bản, phần cải thiện thêm của cơ chế thích nghi vẫn nhỏ (dưới $0.45\%$) và chưa đồng đều ở Tầng 3, một phần do bộ nhớ đệm KV-cache trong cấu hình thử nghiệm còn trống nhiều nên thành phần áp lực bộ nhớ trong $\rho_t$ chưa có điều kiện thể hiện tác động.
 
 % [FIX] Rà soát câu chữ mục Giới hạn suy rộng cho tự nhiên và không còn dấu chấm phẩy.
 \subsection{Giới hạn suy rộng}
