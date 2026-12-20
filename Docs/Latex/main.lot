@@ -1,0 +1,34 @@
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {1.1}{\ignorespaces Nhiệm vụ của giai đoạn Đồ án Chuyên ngành, mục tiêu liên quan và nơi thực hiện trong báo cáo.}}{4}{table.caption.5}%
+\contentsline {table}{\numberline {1.2}{\ignorespaces Ánh xạ giữa các bước thực nghiệm, câu hỏi nghiên cứu và trạng thái hoàn thành.}}{7}{table.caption.6}%
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {2.1}{\ignorespaces So sánh DG trong CPM, HEFT và DG của workflow tác nhân trong đề tài.}}{13}{table.caption.8}%
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {3.1}{\ignorespaces Tổng hợp từng công trình khảo sát và phương pháp đối chứng Autellix.}}{20}{table.3.1}%
+\contentsline {table}{\numberline {3.2}{\ignorespaces Mức độ mô hình hóa 8 đặc trưng trạng thái trong 9 công trình. $\bullet $: định nghĩa toán học tường minh và dùng trực tiếp trong quyết định, $\circ $: mô hình hóa một phần hoặc gián tiếp, $\triangle $: xuất hiện với ngữ nghĩa khác hoặc chỉ ở phương pháp đối chứng, $\varnothing $: không có.}}{24}{table.caption.10}%
+\contentsline {table}{\numberline {3.3}{\ignorespaces Đối chiếu các công trình khảo sát (và phương pháp đối chứng Autellix) với hướng nghiên cứu của đồ án.}}{26}{table.caption.11}%
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {6.1}{\ignorespaces Ánh xạ nhận định cần kiểm chứng sang thí nghiệm và kết quả bác bỏ.}}{47}{table.caption.12}%
+\contentsline {table}{\numberline {6.2}{\ignorespaces Luồng thí nghiệm: đầu vào, các bước, đầu ra và kết luận rút ra.}}{48}{table.caption.13}%
+\contentsline {table}{\numberline {6.3}{\ignorespaces Độ phủ thành phần dữ liệu của bốn nguồn mở đã kiểm tra.}}{49}{table.caption.14}%
+\contentsline {table}{\numberline {6.4}{\ignorespaces So sánh các phương án mô phỏng hệ thống phục vụ LLM.}}{52}{table.caption.15}%
+\contentsline {table}{\numberline {6.5}{\ignorespaces Cấu hình thực nghiệm.}}{55}{table.caption.16}%
+\contentsline {table}{\numberline {6.6}{\ignorespaces Đầu dò hiệu chuẩn tải trên tập hiệu chuẩn ($\rho = 0.9$, trần kích thước mẻ $= 16$ yêu cầu, ba kịch bản đại diện Tầng 1 / Tầng 2 / Tầng 3).}}{58}{table.caption.17}%
+\contentsline {table}{\numberline {6.7}{\ignorespaces Chi phí ra quyết định không đệm ($\mu $s/yêu cầu, $|\mathcal {R}_t| = 16$, 150 lần lặp) theo số nút $v$.}}{59}{table.caption.19}%
+\contentsline {table}{\numberline {6.8}{\ignorespaces Bước 1: kết quả trên 72 kịch bản kiểm thử (\texttt {Full}). Cột W/T/L và $p$ so sánh \texttt {Full-State RART} với từng chính sách (kiểm định Wilcoxon hai phía), hai cột này để trống ở hàng của chính sách được so sánh.}}{60}{table.caption.21}%
+\contentsline {table}{\numberline {6.9}{\ignorespaces Bước 1: NormMean / NormP95 theo mức tải danh nghĩa và theo tầng dữ liệu (FIFO $= 1$). Giá trị $> 1$ nghĩa là kém hơn FIFO.}}{61}{table.caption.22}%
+\contentsline {table}{\numberline {6.10}{\ignorespaces Bước 1.5: tương quan hạng giữa đặc trưng và WCT trên vết FIFO (tập kiểm thử).}}{63}{table.caption.26}%
+\contentsline {table}{\numberline {6.11}{\ignorespaces Bước 2: lược bỏ đặc trưng đầy đủ kích thước $k = 1$ đến $5$ bằng RART (\texttt {Full}) và hoán đổi định nghĩa. GainRet. tính trên tập hiệu chuẩn theo (\ref {eq:gain_retention}). Chi phí là chi phí ra quyết định phân bổ trung bình.}}{65}{table.caption.28}%
+\contentsline {table}{\numberline {6.12}{\ignorespaces Bước 3: $\mathcal {L}_{\text {test}}$ trên 72 kịch bản qua 6 chế độ. In đậm: thấp nhất mỗi cột. $^{*}$: \texttt {Adaptive} khác \texttt {Static (Partial-tuned)} với $p < 0.05$, $^{**}$: với $p < 0.01$ (Wilcoxon hai phía).}}{68}{table.caption.32}%
+\contentsline {table}{\numberline {6.13}{\ignorespaces Bước 3: so sánh theo cặp giữa \texttt {Adaptive} và hai biến thể tĩnh (W/T/L với ngưỡng hòa $\pm 0.5\%$, $p$ theo Wilcoxon hai phía).}}{68}{table.caption.33}%
+\contentsline {table}{\numberline {6.14}{\ignorespaces Bước 4: lược bỏ đặc trưng đầy đủ kích thước $k = 1$ đến $5$ với $U$ và $\rho _t$ bật, trên 72 kịch bản kiểm thử.}}{70}{table.caption.36}%
+\contentsline {table}{\numberline {6.15}{\ignorespaces Bước 4.1: thí nghiệm bốn ô $2 \times 2$ trên nền $S = \{C, P, R, W\}$ qua ba chế độ quan sát (72 kịch bản kiểm thử). Cột Giảm (\%), W/T/L và $p$ so sánh từng cấu hình thích nghi với bản Tĩnh cùng chế độ (kiểm định Wilcoxon hai phía).}}{72}{table.caption.39}%
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {7.1}{\ignorespaces Các cột mốc của giai đoạn Đồ án Tốt nghiệp.}}{77}{table.7.1}%
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {8.1}{\ignorespaces Tóm tắt câu trả lời cho các câu hỏi nghiên cứu và trạng thái các giả thuyết.}}{80}{table.caption.42}%
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {A.1}{\ignorespaces Các hằng số dùng khi sinh dữ liệu và chạy mô phỏng.}}{89}{table.A.1}%
+\addvspace {10\p@ }

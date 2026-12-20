@@ -46,4 +46,23 @@
         + Document thiết kế cần ghi lại sẽ đặt tại [Vidur Technical Document](../../Docs/Techincal_Docs/Simulator/vidur/) với tên là "Vidur_Implementation.md"
         + Bám theo Resolution ta đã đề ra, thì tôi lưu kết, kết quả chạy được thì sẽ được đặt tại [Results Vidur Simulator](../../Results/vidur/), trong đây ta sẽ tách ra thành nhiều folder là "Full_DAG" và folder "Partial_DAG"
     3.3. Với kết quả thí nghiệm tại [Results Vidur Simulator](../../Results/vidur/), nếu ta cần thực hiện bước phân tích số liệu, trực quan hóa, vân vân,... thì mã nguồn sẽ được đặt tại đó ngang cấp với thư mục "vidur" luôn.
+
+4. Viết tài liệu:
+    Thư mục tài liệu được viết được đặt tại [Tài liệu Latex Báo cáo](../../Docs/Latex/). Trong đó [Báo cáo các chương](../../Docs/Latex/chapters/) là nơi chứa nội dung latex các chương và các mục nhỏ, còn [Thư mục hình ảnh](../../Docs/Latex/figures/) là nơi chứa các hình ảnh có thể được dán vào Latex.
+    4.1. Nội dung hiện thực theo priority:
+        - Hiện thực theo yêu cầu trực tiếp từ người dùng cung cấp, nếu không rõ thì phải hỏi lại.
+        - Hiện thực theo các phần được chú thích trong các file Latex mà có cú pháp bắt đầu với "% [UPDATE] <nội dung>"
+    4.2. Văn phong, phong cách viết:
+        - KHÔNG ĐƯỢC dùng những từ ngữ tiếng Việt mang tính gộp từ, hoặc từ hiếm, từ lạ, hoặc quá văn chương.
+        - VẪN ĐƯỢC PHÉP dùng các thuật ngữ, tuy nhiên, những cái nào mà mang tính học thuật của riêng 1 paper nào, hay quá chuyên sâu thì PHẢI có 1 câu giải thích gọn nhẹ dễ hiểu về nó ngay kế bên.
+        - PHẢI TUÂN THEO cấu trúc có sẵn trong file Latex, không thêm các mục lớn, mục nhỏ, chỉ thay đổi nội dung trong mục lớn, mục nhỏ hoặc tên của mục lớn, mục nhỏ đó.
+        - Không được dùng cách dấu như ";" chấm phẩy hay "-" gạch ngang
+        - Sau khi điều chỉnh, bạn hãy để lại một chú thích tại phần đó với cú pháp "[FIX] <nội dung>" để tôi kiểm tra.
+    4.3. Độ xác thực:
+        - Với những phần mà có nhắc đến tài liệu tham khảo mà nằm trong phạm vi bạn cần chỉnh, phải kết hợp với [Thư mục phân Paper](../../Docs/Paper/) và [Thư mục phân tích Survey các Paper](../../Docs/Agent_Analyze_Paper/) để nắm dược ngữ cảnh và làm rõ, ghi tiếp, điều chỉnh nội dung để tránh lỗi
+        - Với những nhiệm vụ liên quan đến bổ sung số liệu, hình ảnh minh họa số liệu, dạng bảng thì:
+            + Với hình ảnh, khi cần dán hình ảnh, thì lấy hình ảnh từ: [Thư mục hình ảnh đã chốt cho Latex](../../Docs/Latex/figures/), và từ các hình ảnh nó mới tiến hành nhận xét, hoặc ghi nội dung nếu cần.
+            + Với những tác vụ liên quan đến bổ sung bảng, số liệu, thì lấy tại: [Thư mục CSV](../../Results/analysis_outputs/tables/) và từ những số liệu này mới tiến hành nhận xét, hoặc ghi nội dung nếu cần.
+    4.4. Phạm vị làm việc:
+        - KHÔNG ĐƯỢC ĐỌC HOẶC MỞ các file biên dịch của Latex vì nó sẽ tốn token, tốn thời gian vì không cần thiết, các file đó sẽ có đuôi như .aux, .bbl, .blg, .fdb_latexmk, .fls, .lof, .log, .lot, .out, .synctex.gz, .toc
 >Lưu ý: Hiện tại chỉ có 2 nhiệm vụ là 0., 1., 2. và 3. và những nhiệm vụ khác sẽ được cập nhật sau khi người dùng tuyên bố đi tiếp
